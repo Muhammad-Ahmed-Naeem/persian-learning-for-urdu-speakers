@@ -49,8 +49,9 @@ public class AppMain {
             ChapterContentView contentView = new ChapterContentView();
             GlossaryView glossaryView = new GlossaryView();
 
-            // Connect AdminView to ChapterView
+            // Connect chapter selection and the dashboard to the UC-02 editor.
             adminView.setChapterView(chapterView);
+            adminView.setStructureView(structureView);
 
             // Controllers
             ChapterController chapterController = new ChapterController(chapterBO, chapterView);
