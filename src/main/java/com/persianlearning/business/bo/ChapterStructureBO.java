@@ -2,14 +2,19 @@ package com.persianlearning.business.bo;
 
 import com.persianlearning.business.validation.StructureValidator;
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 public class ChapterStructureBO {
     private final IDALFacade dalFacade;
@@ -32,7 +37,46 @@ public class ChapterStructureBO {
     }
 
     public ValidationResult configureStructure(String id, List<ComponentType> types) {
-        // TODO: implement for UC-02
+        if (id == null || id.trim().isEmpty()) {
+            return ValidationResult.error("id", "Chapter ID is required.");
+        }
+
+        List<ComponentType> requestedTypes = types == null ? null : new ArrayList<>(types);
+        ValidationResult validation = validator.validateStructure(requestedTypes);
+        if (!validation.isValid()) {
+            return validation;
+        }
+
+        String chapterId = id.trim();
+        try {
+            if (dalFacade.getChapterById(chapterId) == null) {
+                return ValidationResult.error("id", "Chapter was not found or could not be loaded.");
+            }
+
+            Map<ComponentType, ChapterComponent> existingByType = new EnumMap<>(ComponentType.class);
+            for (ChapterComponent component : dalFacade.getComponentsByChapterId(chapterId)) {
+                existingByType.put(component.getType(), component);
+            }
+
+            List<ChapterComponent> configured = new ArrayList<>();
+            for (int index = 0; index < requestedTypes.size(); index++) {
+                ComponentType type = requestedTypes.get(index);
+                ChapterComponent existing = existingByType.get(type);
+                String componentId = existing == null
+                        ? UUID.randomUUID().toString() : existing.getComponentId();
+                String content = existing == null ? "" : existing.getContent();
+
+                // Build candidates without changing the objects loaded from persistence.
+                configured.add(new ChapterComponent(componentId, chapterId, type, index, content));
+            }
+
+            if (!dalFacade.saveStructure(chapterId, configured)) {
+                return ValidationResult.error("general", "Could not save the chapter structure. Please try again.");
+            }
+        } catch (DataAccessException e) {
+            return ValidationResult.error("general", "Could not configure the chapter structure. Please try again.");
+        }
+
         return ValidationResult.ok();
     }
 }
