@@ -4,14 +4,28 @@
 
 1. Run `com.persianlearning.AppMain` with the existing MySQL configuration.
 2. Choose **Configure Chapter Structure (UC-02)** on the administrator dashboard.
-3. Select a chapter in the chapter list, then choose **Configure Structure**.
+3. In the dedicated UC-02 chapter-selection screen, select an existing chapter,
+   then choose **Configure Structure**.
 4. Add, remove or reorder component types, then choose **Save Structure**.
 5. Close and reopen the chapter's editor to view its saved structure.
 
-The chapter-management screen also provides **Configure Structure** directly.
-The selection uses the chapter ID, so identical chapter titles do not cause the
-wrong chapter to open. The editor heading uses the saved chapter title, not an
-unsaved value in the rename field. Use **Refresh** to update the chapter list.
+**Manage Chapters (UC-01)** retains Create, Rename, Delete and Refresh. Its screen
+does not contain structure-editing controls. UC-02 has its own chapter list,
+Refresh, Configure Structure and Close actions, without chapter CRUD controls.
+Both flows use the same saved chapters through `ChapterBO` and the DAL facade.
+
+The UC-02 selector reloads chapters whenever it is opened from the dashboard;
+Refresh also reloads it while open. Loading runs in a background worker and
+clears the previous selection. Configure Structure requires a current selection.
+An empty list directs the administrator to create a chapter through UC-01.
+The selection uses the chapter ID, so identical titles do not open the wrong
+chapter. The editor heading uses the loaded title; unsaved UC-01 text is separate.
+
+The selector reuses the existing UC-01 chapter lookup. Its MySQL DAO currently
+logs SQL failures and returns an empty list, so check the application logs if
+chapters unexpectedly disappear; changing that shared DAO contract is separate
+from this navigation change. Exceptions propagated by the lookup show a retry
+message in the selector.
 
 ## Behavior
 
@@ -34,6 +48,9 @@ unsaved value in the rename field. Use **Refresh** to update the chapter list.
 ## Contracts for teammates
 
 - `ChapterStructureView.openForChapter(id, title)` opens an existing chapter.
+- `ChapterStructureSelectionView` is wired and opened on the Swing event thread.
+  Its controller uses `ChapterBO.getAllChapters()` for read-only chapter lookup;
+  the selector calls it in a worker and updates Swing controls on the event thread.
 - `ChapterStructureBO.getSupportedComponents()` returns the seven supported types.
 - `getStructure(id)` loads ordered components and propagates data-access failures.
 - `configureStructure(id, types)` validates and merges the requested structure,
@@ -60,14 +77,15 @@ scaffolded and require separate implementation and verification.
 
 ## Verification
 
-At this handoff, all 166 tests across 14 test classes passed: 142 unit/controller/
+At this handoff, all 171 tests across 14 test classes passed: 147 unit/controller/
 Swing tests and 24 tests using MySQL. Production and test sources compiled with
 Java 8 compatibility. Tests ran through the locally available JUnit runner after
 Maven compilation; the Maven test goal was not used for this verification.
 
 The test suite covers validation, BO merging, controller/view calls, Swing draft
 editing, transaction rollback, concurrent reading, chapter isolation, dashboard
-navigation, saving/reopening and UC-01 CRUD with child-record cascade deletion.
+navigation with separate UC-01/UC-02 screens, background selection loading,
+refresh/retry, saving/reopening and UC-01 CRUD with child-record cascade deletion.
 Integration tests use UUID-scoped fixtures and remove their own records.
 
 Maven tests require the configured MySQL schema and resolved test dependencies.

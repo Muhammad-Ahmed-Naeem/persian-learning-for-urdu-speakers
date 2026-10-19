@@ -17,7 +17,7 @@ public class AdminView {
     private JPanel mainPanel;
     private JButton structureButton;
     private ChapterView chapterView;
-    private ChapterStructureView structureView;
+    private ChapterStructureSelectionView structureSelectionView;
     private ChapterContentView contentView;
     private GlossaryView glossaryView;
 
@@ -60,24 +60,16 @@ public class AdminView {
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }
-        connectStructureNavigation();
+        structureButton.setEnabled(false);
     }
 
     public void setChapterView(ChapterView chapterView) {
         this.chapterView = chapterView;
-        connectStructureNavigation();
     }
 
-    public void setStructureView(ChapterStructureView structureView) {
-        this.structureView = structureView;
-        connectStructureNavigation();
-    }
-
-    private void connectStructureNavigation() {
-        if (chapterView != null) {
-            chapterView.setStructureView(structureView);
-        }
-        structureButton.setEnabled(chapterView != null && structureView != null);
+    public void setStructureSelectionView(ChapterStructureSelectionView selectionView) {
+        this.structureSelectionView = selectionView;
+        structureButton.setEnabled(selectionView != null);
     }
 
     JPanel getDashboardPanel() {
@@ -105,8 +97,8 @@ public class AdminView {
     }
 
     public void openStructureView() {
-        if (chapterView != null && structureView != null) {
-            chapterView.openForStructureSelection();
+        if (structureSelectionView != null) {
+            structureSelectionView.openForSelection();
         }
     }
 

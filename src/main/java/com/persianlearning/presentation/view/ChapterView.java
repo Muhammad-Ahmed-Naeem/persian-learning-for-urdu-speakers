@@ -24,12 +24,9 @@ import java.util.List;
 
 public class ChapterView {
     private ChapterController controller;
-    private ChapterStructureView structureView;
 
     private JFrame frame;
     private JPanel mainPanel;
-    private JButton configureStructureButton;
-    private JLabel structureHint;
     private DefaultListModel<String> listModel;
     private JList<String> chapterList;
     private JTextField titleField;
@@ -58,7 +55,6 @@ public class ChapterView {
                 } else {
                     selectedChapterId = null;
                 }
-                updateStructureAction();
             }
         });
 
@@ -126,16 +122,6 @@ public class ChapterView {
         centerPanel.add(new JLabel("All Chapters:"), BorderLayout.NORTH);
         centerPanel.add(new JScrollPane(chapterList), BorderLayout.CENTER);
 
-        JPanel structureActions = new JPanel(new BorderLayout(10, 0));
-        structureHint = new JLabel("Select a chapter to configure its structure.");
-        structureHint.setName("chapter.structureHint");
-        configureStructureButton = new JButton("Configure Structure");
-        configureStructureButton.setName("chapter.structure");
-        configureStructureButton.addActionListener(event -> openSelectedStructure());
-        structureActions.add(structureHint, BorderLayout.CENTER);
-        structureActions.add(configureStructureButton, BorderLayout.EAST);
-        centerPanel.add(structureActions, BorderLayout.SOUTH);
-
         mainPanel.add(inputPanel, BorderLayout.NORTH);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
         if (!GraphicsEnvironment.isHeadless()) {
@@ -145,46 +131,10 @@ public class ChapterView {
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }
-        updateStructureAction();
     }
 
     public void setController(ChapterController controller) {
         this.controller = controller;
-    }
-
-    public void setStructureView(ChapterStructureView structureView) {
-        this.structureView = structureView;
-        updateStructureAction();
-    }
-
-    public void openForStructureSelection() {
-        chapterList.clearSelection();
-        updateStructureAction();
-        setVisible(true);
-        chapterList.requestFocusInWindow();
-    }
-
-    private Chapter selectedChapter() {
-        int index = chapterList.getSelectedIndex();
-        return currentChapters != null && index >= 0 && index < currentChapters.size()
-                ? currentChapters.get(index) : null;
-    }
-
-    private void openSelectedStructure() {
-        Chapter chapter = selectedChapter();
-        if (structureView != null && chapter != null) {
-            structureView.openForChapter(chapter.getChapterId(), chapter.getTitle());
-        }
-    }
-
-    private void updateStructureAction() {
-        if (configureStructureButton == null) {
-            return;
-        }
-        boolean selected = selectedChapter() != null;
-        configureStructureButton.setEnabled(structureView != null && selected);
-        structureHint.setText(selected ? "Configure components for the selected chapter."
-                : "Select a chapter to configure its structure.");
     }
 
     JPanel getChapterPanel() {
@@ -198,7 +148,6 @@ public class ChapterView {
         for (Chapter c : currentChapters) {
             listModel.addElement(c.getTitle());
         }
-        updateStructureAction();
     }
 
     public void displayChapter(Chapter chapter) {
@@ -215,7 +164,6 @@ public class ChapterView {
             chapterList.setSelectedIndex(selectedIndex);
             this.selectedChapterId = chapter.getChapterId();
             titleField.setText(chapter.getTitle());
-            updateStructureAction();
         }
     }
 

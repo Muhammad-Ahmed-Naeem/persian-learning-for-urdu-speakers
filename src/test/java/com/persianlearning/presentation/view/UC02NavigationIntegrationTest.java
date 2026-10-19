@@ -12,6 +12,7 @@ import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 import com.persianlearning.presentation.controller.ChapterController;
 import com.persianlearning.presentation.controller.ChapterStructureController;
+import com.persianlearning.presentation.controller.ChapterStructureSelectionController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -43,6 +44,7 @@ public class UC02NavigationIntegrationTest {
     private String chapterTitle;
     private AdminView dashboard;
     private QuietChapterView chapters;
+    private ChapterStructureSelectionView selection;
     private DiscardingStructureView structure;
     private JPanel structurePanel;
     private ChapterController chapterController;
@@ -66,11 +68,13 @@ public class UC02NavigationIntegrationTest {
             dashboard = new AdminView();
             chapters = new QuietChapterView();
             structure = new DiscardingStructureView();
+            selection = new ChapterStructureSelectionView(structure);
             chapterController = new ChapterController(new ChapterBO(facade), chapters);
+            new ChapterStructureSelectionController(new ChapterBO(facade), selection);
             new ChapterStructureController(new ChapterStructureBO(facade), structure);
             structurePanel = structure.getEditorPanel();
             dashboard.setChapterView(chapters);
-            dashboard.setStructureView(structure);
+            dashboard.setStructureSelectionView(selection);
             chapterController.showChapterList();
             return null;
         });
@@ -79,6 +83,7 @@ public class UC02NavigationIntegrationTest {
     @AfterEach
     public void tearDown() throws Exception {
         try {
+            if (selection != null) { awaitSelection(selection); }
             if (structure != null) { awaitEditor(structure); }
         } finally {
             if (fixtureConnection != null) {
@@ -166,6 +171,9 @@ public class UC02NavigationIntegrationTest {
         assertEquals("Chapter renamed successfully.", chapters.message);
         assertEquals(renamed, chapterDAO.getChapterById(created.getChapterId()).getTitle());
         assertEquals(componentId, componentDAO.getComponentsByChapterId(created.getChapterId()).get(0).getComponentId());
+        openFromDashboard(renamed);
+        assertEquals(Arrays.asList(ComponentType.GLOSSARY), draft());
+        click(structurePanel, "structure.cancel");
         click(chapters.getChapterPanel(), "chapter.refresh");
         selectChapter(renamed);
 
@@ -193,14 +201,19 @@ public class UC02NavigationIntegrationTest {
 
     private void openFromDashboard(String title) throws Exception {
         click(dashboard.getDashboardPanel(), "admin.structure");
-        selectChapter(title);
-        click(chapters.getChapterPanel(), "chapter.structure");
+        awaitSelection(selection);
+        selectChapterIn(selection.getSelectionPanel(), "selection.list", title);
+        click(selection.getSelectionPanel(), "selection.configure");
         awaitEditor(structure);
     }
 
     private void selectChapter(String title) throws Exception {
+        selectChapterIn(chapters.getChapterPanel(), "chapter.list", title);
+    }
+
+    private void selectChapterIn(JPanel panel, String listName, String title) throws Exception {
         onEdt(() -> {
-            JList<?> list = named(chapters.getChapterPanel(), "chapter.list", JList.class);
+            JList<?> list = named(panel, listName, JList.class);
             for (int index = 0; index < list.getModel().getSize(); index++) {
                 if (title.equals(list.getModel().getElementAt(index))) {
                     list.setSelectedIndex(index);

@@ -37,6 +37,14 @@ final class NavigationTestSupport {
         }
     }
 
+    static void awaitSelection(ChapterStructureSelectionView view) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        while (!onEdt(() -> named(view.getSelectionPanel(), "selection.refresh", JButton.class).isEnabled())) {
+            if (System.nanoTime() > deadline) { throw new AssertionError("Chapter selection worker did not finish"); }
+            Thread.sleep(10);
+        }
+    }
+
     private static Component find(Component root, String name) {
         if (name.equals(root.getName())) { return root; }
         if (root instanceof Container) {
