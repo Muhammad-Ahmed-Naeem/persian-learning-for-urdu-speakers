@@ -3,49 +3,170 @@ package com.persianlearning.dal.dao.mysql;
 import com.persianlearning.dal.dao.IGlossaryEntryDAO;
 import com.persianlearning.model.GlossaryEntry;
 
-import java.util.Collections;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
 public class GlossaryEntryMySQLDAO implements IGlossaryEntryDAO {
 
     @Override
     public boolean addEntry(GlossaryEntry entry) {
-        // TODO: MySQL add glossary entry
-        return false;
+        // no point opening a connection if data is missing 
+        if (entry == null || entry.getEntryId() == null || entry.getChapterId() == null
+                || entry.getPersianWord() == null || entry.getUrduMeaning() == null) {
+            return false;
+        }
+
+        String sql = "INSERT INTO glossary_entry (entry_id, chapter_id, persian_word, urdu_meaning) "
+                + "VALUES (?, ?, ?, ?)";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, entry.getEntryId());
+            stmt.setString(2, entry.getChapterId());
+            stmt.setString(3, entry.getPersianWord());
+            stmt.setString(4, entry.getUrduMeaning());
+            return stmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     @Override
     public List<GlossaryEntry> getEntriesByChapterId(String chapterId) {
-        // TODO: MySQL get glossary entries for chapter
-        return Collections.emptyList();
+        List<GlossaryEntry> entries = new ArrayList<>();
+        if (chapterId == null) {
+            return entries;
+        }
+
+        String sql = "SELECT entry_id, chapter_id, persian_word, urdu_meaning "
+                + "FROM glossary_entry WHERE chapter_id = ? ORDER BY persian_word ASC";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, chapterId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    entries.add(readEntry(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return entries;
     }
 
     @Override
     public GlossaryEntry getEntryById(String id) {
-        // TODO: MySQL get glossary entry by id
-        return null;
+        if (id == null) {
+            return null;
+        }
+        String sql = "SELECT entry_id, chapter_id, persian_word, urdu_meaning "
+                + "FROM glossary_entry WHERE entry_id = ?";
+        return findOne(sql, id);
     }
 
     @Override
     public GlossaryEntry getEntryByPersianWord(String persian) {
-        // TODO: MySQL find entry by persian word
-        return null;
+        if (persian == null) {
+            return null;
+        }
+        String sql = "SELECT entry_id, chapter_id, persian_word, urdu_meaning "
+                + "FROM glossary_entry WHERE persian_word = ? LIMIT 1";
+        return findOne(sql, persian);
     }
 
     @Override
     public boolean updateEntry(GlossaryEntry entry) {
-        // TODO: MySQL update glossary entry
-        return false;
+        if (entry == null || entry.getEntryId() == null
+                || entry.getPersianWord() == null || entry.getUrduMeaning() == null) {
+            return false;
+        }
+
+        String sql = "UPDATE glossary_entry SET persian_word = ?, urdu_meaning = ? WHERE entry_id = ?";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, entry.getPersianWord());
+            stmt.setString(2, entry.getUrduMeaning());
+            stmt.setString(3, entry.getEntryId());
+            return stmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     @Override
     public boolean deleteEntry(String id) {
-        // TODO: MySQL delete glossary entry
-        return false;
+        if (id == null) {
+            return false;
+        }
+
+        String sql = "DELETE FROM glossary_entry WHERE entry_id = ?";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, id);
+            return stmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     @Override
     public boolean deleteEntriesByChapterId(String chapterId) {
-        return true;
+        if (chapterId == null) {
+            return false;
+        }
+
+        String sql = "DELETE FROM glossary_entry WHERE chapter_id = ?";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, chapterId);
+            stmt.executeUpdate();
+            // its fine if there were no words to delete anyway
+            return true;
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    // just a helper to avoid repeating the same code
+    private GlossaryEntry findOne(String sql, String value) {
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, value);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return readEntry(rs);
+                }
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    private GlossaryEntry readEntry(ResultSet rs) throws SQLException {
+        return new GlossaryEntry(
+                rs.getString("entry_id"),
+                rs.getString("chapter_id"),
+                rs.getString("persian_word"),
+                rs.getString("urdu_meaning"));
     }
 }
