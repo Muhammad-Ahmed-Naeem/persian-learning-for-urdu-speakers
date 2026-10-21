@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.UUID;
 
 public class GlossaryBO {
-    private static final String DUPLICATE_MESSAGE =
-            "This Persian word already exists in the glossary. Please enter a different word.";
+	//using a string so i dont have to baar baar re write this 
+    private static final String DUPLICATE_MESSAGE ="This Persian word already exists in the glossary. Please enter a different word.";
 
     private IDALFacade dalFacade;
     private GlossaryValidator validator;
@@ -48,12 +48,12 @@ public class GlossaryBO {
         String cleanPersian = persian.trim();
         String cleanUrdu = urdu.trim();
 
-        // BR-08, basically dont let the same word get added twice
+        // acha so basically dont let the same word get added twice so need a fucntion for that 
         if (isPersianWordTaken(cleanPersian, null)) {
             return ValidationResult.error("persian", DUPLICATE_MESSAGE);
         }
 
-        // id is made by the system, admin just enters the details
+        // id is made by the system  admin just enters the details
         String entryId = UUID.randomUUID().toString();
         GlossaryEntry entry = new GlossaryEntry(entryId, chapterId.trim(), cleanPersian, cleanUrdu);
 
@@ -94,7 +94,7 @@ public class GlossaryBO {
 
         ValidationResult validation = validator.validateEntry(persian, urdu);
         if (!validation.isValid()) {
-            // if validation fails just stop here and like keep old data as it is
+            // if validation fails just stop here and like keep old data as it is pheli ki tarah 
             return validation;
         }
 
@@ -147,7 +147,7 @@ public class GlossaryBO {
         if (found == null) {
             return false;
         }
-        // the same entry does not count as a duplicate
+        // ye fucntion tells the same entry does not count as a duplicate
         return !found.getEntryId().equals(excludeEntryId);
     }
 
