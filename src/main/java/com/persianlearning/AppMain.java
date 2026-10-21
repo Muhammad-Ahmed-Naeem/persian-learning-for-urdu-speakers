@@ -14,12 +14,10 @@ import com.persianlearning.dal.factory.IDAOFactory;
 import com.persianlearning.presentation.controller.ChapterContentController;
 import com.persianlearning.presentation.controller.ChapterController;
 import com.persianlearning.presentation.controller.ChapterStructureController;
-import com.persianlearning.presentation.controller.ChapterStructureSelectionController;
 import com.persianlearning.presentation.controller.GlossaryController;
 import com.persianlearning.presentation.view.AdminView;
 import com.persianlearning.presentation.view.ChapterContentView;
 import com.persianlearning.presentation.view.ChapterStructureView;
-import com.persianlearning.presentation.view.ChapterStructureSelectionView;
 import com.persianlearning.presentation.view.ChapterView;
 import com.persianlearning.presentation.view.GlossaryView;
 
@@ -48,18 +46,16 @@ public class AppMain {
             AdminView adminView = new AdminView();
             ChapterView chapterView = new ChapterView();
             ChapterStructureView structureView = new ChapterStructureView();
-            ChapterStructureSelectionView structureSelectionView = new ChapterStructureSelectionView(structureView);
             ChapterContentView contentView = new ChapterContentView();
             GlossaryView glossaryView = new GlossaryView();
 
-            // Keep UC-01 management and UC-02 chapter selection separate.
+            // UC-02 owns its chapter-selection dialog inside the existing structure view.
             adminView.setChapterView(chapterView);
-            adminView.setStructureSelectionView(structureSelectionView);
+            adminView.setStructureView(structureView);
 
             // Controllers
             ChapterController chapterController = new ChapterController(chapterBO, chapterView);
             ChapterStructureController structureController = new ChapterStructureController(structureBO, structureView);
-            new ChapterStructureSelectionController(chapterBO, structureSelectionView);
             ChapterContentController contentController = new ChapterContentController(contentBO, contentView);
             GlossaryController glossaryController = new GlossaryController(glossaryBO, glossaryView);
 
