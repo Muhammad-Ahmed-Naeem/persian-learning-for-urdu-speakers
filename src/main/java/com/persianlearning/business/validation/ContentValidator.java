@@ -3,7 +3,9 @@ package com.persianlearning.business.validation;
 public class ContentValidator {
 
     public ValidationResult validateContent(String content) {
-        // TODO: UC-03 content validation logic
+        if (content == null || content.trim().isEmpty()) {
+            return ValidationResult.error("content", "Content cannot be empty.");
+        }
         return ValidationResult.ok();
     }
 }

@@ -51,8 +51,11 @@ public class AppMain {
             GlossaryView glossaryView = new GlossaryView();
 
             // Wire views
+            adminView.setChapterBO(chapterBO);
             adminView.setChapterView(chapterView);
             adminView.setStructureView(structureView);
+            adminView.setContentView(contentView);
+            adminView.setGlossaryView(glossaryView);
 
             // controllers
             ChapterController chapterController = new ChapterController(chapterBO, chapterView);
