@@ -13,10 +13,25 @@ public class ChapterContentView {
     }
 
     public void displayConfiguredComponents(List<ChapterComponent> components) {
-        // TODO: display configured components
+        if (components == null || components.isEmpty()) {
+            System.out.println("No components configured for this chapter.");
+            return;
+        }
+        
+        System.out.println("Configured Components");
+        for (ChapterComponent c : components) {
+            String contentText = c.getContent();
+            if (contentText == null || contentText.isEmpty()) {
+                contentText = "(empty)";
+            }
+            
+            System.out.println(c.getOrderIndex() + ". [" + c.getType() + "] " + c.getComponentId()
+                    + " | Content: " + contentText);
+        }
     }
-
+    
     public void displayMessage(String message) {
-        // TODO: display message
+    	   System.out.println("[ChapterContentView] " + message);
+    	   
     }
 }

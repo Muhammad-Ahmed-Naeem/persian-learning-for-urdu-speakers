@@ -225,20 +225,53 @@ public class ChapterComponentMySQLDAO implements IChapterComponentDAO {
 
     @Override
     public ChapterComponent getComponentById(String id) {
-        // TODO: MySQL get component by id
+    	if (id == null || id.trim().isEmpty()) {
+            throw new IllegalArgumentException("Component ID is required.");
+        }
+        String sql = "SELECT component_id, chapter_id, component_type, order_index, content "
+                + "FROM chapter_component WHERE component_id = ?";
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, id);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (rows.next()) {
+                    return readComponent(rows);
+                }
         return null;
-    }
-
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Unable to retrieve component by ID.", e);
+        }
+        
     @Override
     public boolean updateComponentContent(String id, String content) {
-        // TODO: MySQL update content
-        return false;
+    	 if (id == null || id.trim().isEmpty()) {
+    	        throw new IllegalArgumentException("Component ID is required.");
+    	    }
+    	    String sql = "UPDATE chapter_component SET content = ? WHERE component_id = ?";
+    	    try (Connection connection = getConnection();
+    	         PreparedStatement statement = connection.prepareStatement(sql)) {
+    	        statement.setString(1, content == null ? "" : content);
+    	        statement.setString(2, id);
+    	        return statement.executeUpdate() == 1;
+    	    } catch (SQLException e) {
+    	        throw new DataAccessException("Unable to update component content.", e);
+    	    }
     }
 
     @Override
     public boolean deleteComponent(String id) {
-        // TODO: MySQL delete component
-        return false;
+    	 if (id == null || id.trim().isEmpty()) {
+    	        throw new IllegalArgumentException("Component ID is required.");
+    	    }
+    	    String sql = "DELETE FROM chapter_component WHERE component_id = ?";
+    	    try (Connection connection = getConnection();
+    	         PreparedStatement statement = connection.prepareStatement(sql)) {
+    	        statement.setString(1, id);
+    	        return statement.executeUpdate() == 1;
+    	    } catch (SQLException e) {
+    	        throw new DataAccessException("Unable to delete component.", e);
+    	    }
     }
 
     @Override
