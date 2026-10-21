@@ -19,7 +19,7 @@ public class AdminView {
     
     
     private ChapterView chapterView;
-    private ChapterStructureSelectionView structureSelectionView;
+    private ChapterStructureView structureView;
     private ChapterContentView contentView;
     private GlossaryView glossaryView;
 
@@ -72,9 +72,9 @@ public class AdminView {
         this.chapterView = chapterView;
     }
 
-    public void setStructureSelectionView(ChapterStructureSelectionView selectionView) {
-        this.structureSelectionView = selectionView;
-        structureButton.setEnabled(selectionView != null);
+    public void setStructureView(ChapterStructureView structureView) {
+        this.structureView = structureView;
+        structureButton.setEnabled(structureView != null);
     }
 
     JPanel getDashboardPanel() {
@@ -102,8 +102,8 @@ public class AdminView {
     }
 
     public void openStructureView() {
-        if (structureSelectionView != null) {
-            structureSelectionView.openForSelection();
+        if (structureView != null) {
+            structureView.openChapterSelection();
         }
     }
 
@@ -112,6 +112,8 @@ public class AdminView {
     }
 
     public void openGlossaryView() {
-        // Member 4 will connect their view
+    	if (glossaryView != null) {
+            glossaryView.setVisible(true);
+        }
     }
 }

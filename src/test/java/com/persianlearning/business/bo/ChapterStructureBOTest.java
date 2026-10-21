@@ -1,6 +1,7 @@
 package com.persianlearning.business.bo;
 
 import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 import com.persianlearning.stubs.InMemoryDALFacade;
@@ -52,6 +53,64 @@ public class ChapterStructureBOTest {
         assertThrows(UnsupportedOperationException.class, () -> supported.set(0, ComponentType.GLOSSARY));
         assertEquals(7, structureBO.getSupportedComponents().size());
         assertEquals(0, facade.readCalls);
+    }
+
+    @Test
+    public void availableChaptersPreserveIdsDuplicateTitlesUnicodeAndReturnedOrder() {
+        facade.seedChapter(new Chapter("chapter-2", "سلام اور تعارف"));
+        facade.seedChapter(new Chapter("chapter-1", "سلام اور تعارف"));
+
+        List<Chapter> chapters = structureBO.getAvailableChapters();
+
+        assertEquals(2, chapters.size());
+        assertEquals("chapter-2", chapters.get(0).getChapterId());
+        assertEquals("chapter-1", chapters.get(1).getChapterId());
+        assertEquals("سلام اور تعارف", chapters.get(0).getTitle());
+        assertEquals("سلام اور تعارف", chapters.get(1).getTitle());
+        assertEquals(1, facade.chapterReadCalls);
+        assertEquals(0, facade.readCalls, "Listing chapters must not load or configure their components");
+    }
+
+    @Test
+    public void noAvailableChaptersReturnsAnEmptyList() {
+        assertTrue(structureBO.getAvailableChapters().isEmpty());
+        assertEquals(1, facade.chapterReadCalls);
+        assertEquals(0, facade.readCalls);
+    }
+
+    @Test
+    public void availableChaptersAreReloadedInsteadOfCached() {
+        facade.seedChapter(new Chapter("chapter-1", "Original title"));
+        assertEquals("Original title", structureBO.getAvailableChapters().get(0).getTitle());
+        facade.seedChapter(new Chapter("chapter-1", "Updated title"));
+        facade.seedChapter(new Chapter("chapter-2", "New chapter"));
+
+        List<Chapter> chapters = structureBO.getAvailableChapters();
+
+        assertEquals(2, chapters.size());
+        assertEquals("Updated title", chapters.get(0).getTitle());
+        assertEquals("chapter-2", chapters.get(1).getChapterId());
+        assertEquals(2, facade.chapterReadCalls);
+    }
+
+    @Test
+    public void chapterLookupFailureIsPropagatedInsteadOfAnEmptyList() {
+        facade.chapterReadFailure = new DataAccessException("Test chapter lookup failure",
+                new SQLException("Test database failure"));
+
+        DataAccessException failure = assertThrows(DataAccessException.class,
+                () -> structureBO.getAvailableChapters());
+
+        assertSame(facade.chapterReadFailure, failure);
+        assertEquals(1, facade.chapterReadCalls);
+    }
+
+    @Test
+    public void nullChapterLookupIsReportedAsFailureRatherThanNoChapters() {
+        facade.nullChapterResult = true;
+
+        assertThrows(DataAccessException.class, () -> structureBO.getAvailableChapters());
+        assertEquals(1, facade.chapterReadCalls);
     }
 
     @Test
@@ -160,6 +219,37 @@ public class ChapterStructureBOTest {
         private int saveCalls;
         private String lastReadChapterId;
         private DataAccessException readFailure;
+        private int chapterReadCalls;
+        private DataAccessException chapterReadFailure;
+        private boolean nullChapterResult;
+
+        void seedChapter(Chapter chapter) {
+            super.addChapter(chapter);
+        }
+
+        @Override
+        public List<Chapter> getAllChapters() {
+            chapterReadCalls++;
+            if (chapterReadFailure != null) {
+                throw chapterReadFailure;
+            }
+            return nullChapterResult ? null : super.getAllChapters();
+        }
+
+        @Override
+        public boolean addChapter(Chapter chapter) {
+            throw new AssertionError("Read operations must not create chapters");
+        }
+
+        @Override
+        public boolean updateChapter(Chapter chapter) {
+            throw new AssertionError("Read operations must not update chapters");
+        }
+
+        @Override
+        public boolean deleteChapter(String id) {
+            throw new AssertionError("Read operations must not delete chapters");
+        }
 
         void seedStructure(String chapterId, List<ChapterComponent> components) {
             super.saveStructure(chapterId, components);
