@@ -9,7 +9,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
-/** Opens JDBC connections using the application's existing configuration keys. */
+// opens JDBC connections using app's existing config keys
 public final class MySQLConnectionFactory {
 
     private MySQLConnectionFactory() {
@@ -44,6 +44,7 @@ public final class MySQLConnectionFactory {
 
         if (url == null || url.trim().isEmpty()
                 || username == null || username.trim().isEmpty() || password == null) {
+        	
             throw new SQLException("Database configuration requires db.url, db.username and db.password "
                     + "or the corresponding PERSIAN_DB environment variables.");
         }

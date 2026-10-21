@@ -40,6 +40,7 @@ public class ChapterView {
     private void initUI() {
         mainPanel = new JPanel(new BorderLayout());
         listModel = new DefaultListModel<>();
+        
         chapterList = new JList<>(listModel);
         chapterList.setName("chapter.list");
         chapterList.setFont(new Font("SansSerif", Font.PLAIN, 14));
@@ -103,7 +104,7 @@ public class ChapterView {
             }
         });
 
-        // Top input panel
+        // top input panel
         JPanel inputPanel = new JPanel(new BorderLayout(5, 5));
         inputPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
         inputPanel.add(new JLabel("Chapter Title:"), BorderLayout.NORTH);
@@ -116,7 +117,7 @@ public class ChapterView {
         buttonPanel.add(refreshButton);
         inputPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        // Center list panel
+        // middle list panell
         JPanel centerPanel = new JPanel(new BorderLayout(5, 5));
         centerPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 10, 10));
         centerPanel.add(new JLabel("All Chapters:"), BorderLayout.NORTH);
@@ -141,6 +142,7 @@ public class ChapterView {
         return mainPanel;
     }
 
+    //showing all chapters..
     public void displayChapterList(List<Chapter> chapters) {
         this.currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
         listModel.clear();
@@ -167,6 +169,8 @@ public class ChapterView {
         }
     }
 
+    
+    //cascade delete warning msg
     public void displayDeleteWarning(String message) {
         int choice = JOptionPane.showConfirmDialog(
                 frame,

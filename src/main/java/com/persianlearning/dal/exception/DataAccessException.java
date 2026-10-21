@@ -1,6 +1,6 @@
 package com.persianlearning.dal.exception;
 
-/** Indicates a persistence failure rather than an empty or missing record. */
+// for persistence failure..
 public class DataAccessException extends RuntimeException {
 
     public DataAccessException(String message, Throwable cause) {

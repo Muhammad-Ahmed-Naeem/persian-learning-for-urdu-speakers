@@ -22,7 +22,7 @@ public class ChapterMySQLDAO implements IChapterDAO {
     private static String dbPassword;
 
     static {
-        // Read database configuration
+        // reading database config
         dbUrl = System.getenv("PERSIAN_DB_URL");
         dbUser = System.getenv("PERSIAN_DB_USER");
         dbPassword = System.getenv("PERSIAN_DB_PASSWORD");
@@ -35,12 +35,16 @@ public class ChapterMySQLDAO implements IChapterDAO {
                     props.load(new InputStreamReader(in, StandardCharsets.UTF_8));
                     in.close();
                 }
+                
                 if (dbUrl == null) {
                     dbUrl = props.getProperty("db.url");
                 }
+                
                 if (dbUser == null) {
                     dbUser = props.getProperty("db.username");
                 }
+                
+                
                 if (dbPassword == null) {
                     dbPassword = props.getProperty("db.password");
                 }
@@ -49,7 +53,7 @@ public class ChapterMySQLDAO implements IChapterDAO {
             }
         }
 
-        // Fallback default local settings
+        // local settings
         if (dbUrl == null) {
             dbUrl = "jdbc:mysql://localhost:3306/persian_learning?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC";
         }
@@ -149,7 +153,8 @@ public class ChapterMySQLDAO implements IChapterDAO {
 
     @Override
     public boolean deleteChapter(String id) {
-        if (id == null) {
+        if (id == null) 
+        {
             return false;
         }
 

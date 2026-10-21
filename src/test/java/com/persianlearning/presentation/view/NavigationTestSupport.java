@@ -14,14 +14,17 @@ final class NavigationTestSupport {
 
     static <T> T onEdt(Callable<T> action) throws Exception {
         FutureTask<T> task = new FutureTask<>(action);
-        if (SwingUtilities.isEventDispatchThread()) { task.run(); }
-        else { SwingUtilities.invokeAndWait(task); }
+        if (SwingUtilities.isEventDispatchThread()) 
+        { task.run(); }
+        else 
+        { SwingUtilities.invokeAndWait(task); }
         return task.get();
     }
 
     static <T extends Component> T named(Component root, String name, Class<T> type) {
         Component found = find(root, name);
-        if (found == null) { throw new AssertionError("Missing UI control: " + name); }
+        if (found == null) 
+        { throw new AssertionError("Missing UI control: " + name); }
         return type.cast(found);
     }
 
@@ -32,7 +35,8 @@ final class NavigationTestSupport {
     static void awaitEditor(ChapterStructureView view) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (!onEdt(() -> named(view.getEditorPanel(), "structure.cancel", JButton.class).isEnabled())) {
-            if (System.nanoTime() > deadline) { throw new AssertionError("Structure editor worker did not finish"); }
+            if (System.nanoTime() > deadline)
+            { throw new AssertionError("Structure editor worker did not finish"); }
             Thread.sleep(10);
         }
     }

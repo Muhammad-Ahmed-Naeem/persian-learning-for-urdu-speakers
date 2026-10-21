@@ -16,6 +16,8 @@ public class AdminView {
     private JFrame frame;
     private JPanel mainPanel;
     private JButton structureButton;
+    
+    
     private ChapterView chapterView;
     private ChapterStructureView structureView;
     private ChapterContentView contentView;
@@ -25,6 +27,8 @@ public class AdminView {
         initUI();
     }
 
+    
+    //starting Ui
     private void initUI() {
         mainPanel = new JPanel(new BorderLayout(10, 15));
         mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -63,6 +67,7 @@ public class AdminView {
         structureButton.setEnabled(false);
     }
 
+    
     public void setChapterView(ChapterView chapterView) {
         this.chapterView = chapterView;
     }
