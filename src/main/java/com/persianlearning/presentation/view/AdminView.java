@@ -107,6 +107,8 @@ public class AdminView {
     }
 
     public void openGlossaryView() {
-        // Member 4 will connect their view
+    	if (glossaryView != null) {
+            glossaryView.setVisible(true);
+        }
     }
 }
