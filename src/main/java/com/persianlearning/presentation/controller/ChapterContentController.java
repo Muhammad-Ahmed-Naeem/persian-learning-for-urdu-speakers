@@ -4,7 +4,6 @@ import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.presentation.view.ChapterContentView;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.model.ChapterComponent;
-import com.persianlearning.presentation.view.ChapterContentView;
 
 import java.util.List;
 
@@ -18,6 +17,11 @@ public class ChapterContentController {
         this.view.setController(this);
     }
 
+    public List<ChapterComponent> loadConfiguredComponents(String chapterId) {
+        return contentBO.getConfiguredComponents(chapterId);
+    }
+    
+    
     public void showConfiguredComponents(String id) {
     	List<ChapterComponent> components = contentBO.getConfiguredComponents(id);
         view.displayConfiguredComponents(components);

@@ -228,19 +228,29 @@ public class ChapterComponentMySQLDAO implements IChapterComponentDAO {
         if (id == null || id.trim().isEmpty()) {
             throw new IllegalArgumentException("Component ID is required.");
         }
-        String sql = "SELECT component_id, chapter_id, component_type, order_index, content "
-                + "FROM chapter_component WHERE component_id = ?";
+
+        String sql =
+                "SELECT component_id, chapter_id, component_type, "
+                        + "order_index, content "
+                        + "FROM chapter_component "
+                        + "WHERE component_id = ?";
+
         try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
+
             statement.setString(1, id);
+
             try (ResultSet rows = statement.executeQuery()) {
                 if (rows.next()) {
                     return readComponent(rows);
                 }
                 return null;
             }
-        } catch (SQLException e) {
-            throw new DataAccessException("Unable to retrieve component by ID.", e);
+        } catch (SQLException exception) {
+            throw new DataAccessException(
+                    "Unable to retrieve component by ID.",
+                    exception
+            );
         }
     }
         

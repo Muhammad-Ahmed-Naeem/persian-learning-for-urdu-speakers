@@ -3,6 +3,7 @@ package com.persianlearning.presentation.view;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 import com.persianlearning.presentation.controller.ChapterContentController;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -173,28 +174,54 @@ public class ChapterContentView {
     }
 
     public void openForChapter(String id, String title) {
-        this.chapterId = id;
+        if (id == null || id.trim().isEmpty()) {
+            throw new IllegalArgumentException("Chapter ID is required.");
+        }
+
+        this.chapterId = id.trim();
         this.chapterTitle = title;
-        chapterLabel.setText(title == null ? "Chapter Content" : title);
+
+        chapterLabel.setText(
+                title == null || title.trim().isEmpty()
+                        ? "Chapter Content"
+                        : title
+        );
+
         contentArea.setText("");
         contentArea.setEnabled(false);
         selectedComponentId = null;
         saveButton.setEnabled(false);
         removeButton.setEnabled(false);
         statusLabel.setText("Loading components...");
+
         if (frame != null) {
             frame.setVisible(true);
             frame.toFront();
         }
-        if (controller != null) {
-            new SwingWorker<Void, Void>() {
-                @Override
-                protected Void doInBackground() {
-                    controller.showConfiguredComponents(id);
-                    return null;
-                }
-            }.execute();
+
+        if (controller == null) {
+            statusLabel.setText("Content controller is not connected.");
+            return;
         }
+
+        new SwingWorker<List<ChapterComponent>, Void>() {
+            @Override
+            protected List<ChapterComponent> doInBackground() {
+                return controller.loadConfiguredComponents(chapterId);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    displayConfiguredComponents(get());
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    displayMessage("Loading content was interrupted.");
+                } catch (ExecutionException exception) {
+                    displayMessage("Could not load chapter content.");
+                }
+            }
+        }.execute();
     }
 
     public void displayConfiguredComponents(List<ChapterComponent> components) {
@@ -219,16 +246,32 @@ public class ChapterContentView {
 
     public void displayMessage(String message) {
         statusLabel.setText(message);
-        // refresh the list to show updated content markers
-        if (controller != null && chapterId != null) {
-            new SwingWorker<Void, Void>() {
-                @Override
-                protected Void doInBackground() {
-                    controller.showConfiguredComponents(chapterId);
-                    return null;
-                }
-            }.execute();
+
+        if (controller == null || chapterId == null) {
+            return;
         }
+
+        new SwingWorker<List<ChapterComponent>, Void>() {
+            @Override
+            protected List<ChapterComponent> doInBackground() {
+                return controller.loadConfiguredComponents(chapterId);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    displayConfiguredComponents(get());
+                    statusLabel.setText(message);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    statusLabel.setText("Refresh was interrupted.");
+                } catch (ExecutionException exception) {
+                    statusLabel.setText(
+                            message + " Refresh failed; reopen the chapter to reload it."
+                    );
+                }
+            }
+        }.execute();
     }
 
     public void setVisible(boolean visible) {
