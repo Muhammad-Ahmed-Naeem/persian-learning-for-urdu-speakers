@@ -225,7 +225,7 @@ public class ChapterComponentMySQLDAO implements IChapterComponentDAO {
 
     @Override
     public ChapterComponent getComponentById(String id) {
-    	if (id == null || id.trim().isEmpty()) {
+        if (id == null || id.trim().isEmpty()) {
             throw new IllegalArgumentException("Component ID is required.");
         }
         String sql = "SELECT component_id, chapter_id, component_type, order_index, content "
@@ -237,11 +237,12 @@ public class ChapterComponentMySQLDAO implements IChapterComponentDAO {
                 if (rows.next()) {
                     return readComponent(rows);
                 }
-        return null;
+                return null;
             }
         } catch (SQLException e) {
             throw new DataAccessException("Unable to retrieve component by ID.", e);
         }
+    }
         
     @Override
     public boolean updateComponentContent(String id, String content) {

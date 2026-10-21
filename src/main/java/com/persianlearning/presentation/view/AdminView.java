@@ -1,5 +1,9 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.model.Chapter;
+
+import java.util.List;
+import javax.swing.JComboBox;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -16,10 +20,8 @@ public class AdminView {
     private JFrame frame;
     private JPanel mainPanel;
     private JButton structureButton;
-    
-    
     private ChapterView chapterView;
-    private ChapterStructureView structureView;
+    private ChapterStructureSelectionView structureSelectionView;
     private ChapterContentView contentView;
     private GlossaryView glossaryView;
 
@@ -27,8 +29,6 @@ public class AdminView {
         initUI();
     }
 
-    
-    //starting Ui
     private void initUI() {
         mainPanel = new JPanel(new BorderLayout(10, 15));
         mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -67,14 +67,13 @@ public class AdminView {
         structureButton.setEnabled(false);
     }
 
-    
     public void setChapterView(ChapterView chapterView) {
         this.chapterView = chapterView;
     }
 
-    public void setStructureView(ChapterStructureView structureView) {
-        this.structureView = structureView;
-        structureButton.setEnabled(structureView != null);
+    public void setStructureSelectionView(ChapterStructureSelectionView selectionView) {
+        this.structureSelectionView = selectionView;
+        structureButton.setEnabled(selectionView != null);
     }
 
     JPanel getDashboardPanel() {
@@ -102,8 +101,8 @@ public class AdminView {
     }
 
     public void openStructureView() {
-        if (structureView != null) {
-            structureView.openChapterSelection();
+        if (structureSelectionView != null) {
+            structureSelectionView.openForSelection();
         }
     }
 
@@ -112,8 +111,6 @@ public class AdminView {
     }
 
     public void openGlossaryView() {
-    	if (glossaryView != null) {
-            glossaryView.setVisible(true);
-        }
+        // Member 4 will connect their view
     }
 }
