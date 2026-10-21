@@ -1,5 +1,6 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 import com.persianlearning.presentation.controller.ChapterStructureController;
@@ -8,6 +9,7 @@ import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -31,6 +33,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -63,6 +66,7 @@ public class ChapterStructureView {
     private String chapterId;
     private boolean loaded;
     private boolean busy;
+    private boolean selectingChapter;
     private boolean hasSavedStructure;
 
     public void setController(ChapterStructureController controller) {
@@ -71,6 +75,69 @@ public class ChapterStructureView {
             if (editorPanel != null) {
                 updateControls();
             }
+        });
+    }
+
+    /** Loads chapter choices in the background, then asks which chapter to open. */
+    public void openChapterSelection() {
+        runOnEdt(() -> {
+            ensureEditor();
+            if (controller == null) {
+                throw new IllegalStateException("Connect the structure controller before selecting a chapter.");
+            }
+            if (selectingChapter) {
+                return;
+            }
+            if (busy) {
+                setStatus("Please wait for the current operation to finish.");
+                return;
+            }
+            selectingChapter = true;
+            String previousStatus = statusArea.getText();
+            setStatus("Loading available chapters...");
+            updateControls();
+            ChapterStructureController activeController = controller;
+            new SwingWorker<List<Chapter>, Void>() {
+                @Override
+                protected List<Chapter> doInBackground() {
+                    List<Chapter> choices = new ArrayList<>();
+                    for (Chapter chapter : activeController.getAvailableChapters()) {
+                        if (chapter == null || chapter.getChapterId() == null
+                                || chapter.getChapterId().trim().isEmpty()) {
+                            throw new IllegalStateException("The chapter lookup returned an invalid chapter.");
+                        }
+                        choices.add(new Chapter(chapter.getChapterId(), chapter.getTitle()));
+                    }
+                    return choices;
+                }
+
+                @Override
+                protected void done() {
+                    Chapter selected = null;
+                    try {
+                        List<Chapter> choices = get();
+                        if (choices.isEmpty()) {
+                            showSelectionMessage("No chapters found. Create a chapter in Manage Chapters (UC-01).");
+                        } else {
+                            setStatus(previousStatus);
+                            selected = chooseChapter(choices);
+                            setStatus(previousStatus);
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        showSelectionMessage("Chapter selection was interrupted. Open UC-02 to try again.");
+                    } catch (ExecutionException | CancellationException e) {
+                        showSelectionMessage("Could not load chapters. Open UC-02 to try again.");
+                    } finally {
+                        selectingChapter = false;
+                        updateControls();
+                    }
+                    // Release the selection guard before starting the editor's own load worker.
+                    if (selected != null) {
+                        openForChapter(selected.getChapterId(), selected.getTitle());
+                    }
+                }
+            }.execute();
         });
     }
 
@@ -87,12 +154,13 @@ public class ChapterStructureView {
             if (controller == null) {
                 throw new IllegalStateException("Connect the structure controller before opening the editor.");
             }
-            if (busy) {
+            if (busy || selectingChapter) {
                 setStatus("Please wait for the current operation to finish.");
                 return;
             }
             String nextId = id.trim();
             if (nextId.equals(chapterId) && loaded) {
+                chapterLabel.setText(title == null || title.trim().isEmpty() ? "Selected chapter" : title);
                 showWindow();
                 return;
             }
@@ -187,6 +255,54 @@ public class ChapterStructureView {
                 "Remove component", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
+    // Tests control this native confirmation while exercising the real combobox.
+    protected boolean confirmChapterSelection(JPanel selectionPanel) {
+        return !GraphicsEnvironment.isHeadless() && JOptionPane.showOptionDialog(frame, selectionPanel,
+                "Select Chapter - UC-02", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
+                null, new Object[]{"Open", "Cancel"}, "Open") == 0;
+    }
+
+    private Chapter chooseChapter(List<Chapter> choices) {
+        JComboBox<Chapter> chapters = new JComboBox<>(choices.toArray(new Chapter[0]));
+        chapters.setName("structure.chapterChoice");
+        chapters.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        chapters.setPreferredSize(new Dimension(560, 34));
+        chapters.setMaximumRowCount(10);
+        Map<String, Integer> titleCounts = new HashMap<>();
+        for (Chapter chapter : choices) {
+            titleCounts.put(chapter.getTitle(), titleCounts.getOrDefault(chapter.getTitle(), 0) + 1);
+        }
+        chapters.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> source, Object value, int index,
+                                                          boolean selected, boolean focused) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(source, value, index, selected, focused);
+                label.putClientProperty("html.disable", Boolean.TRUE);
+                if (value instanceof Chapter) {
+                    Chapter chapter = (Chapter) value;
+                    String title = chapter.getTitle();
+                    label.setText((title == null || title.trim().isEmpty() ? "Untitled chapter" : title)
+                            + (titleCounts.getOrDefault(title, 0) > 1 ? " (" + chapter.getChapterId() + ")" : ""));
+                }
+                return label;
+            }
+        });
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        panel.setName("structure.chapterSelection");
+        JLabel label = new JLabel("Select an existing chapter to configure its structure:");
+        label.setLabelFor(chapters);
+        panel.add(label, BorderLayout.NORTH);
+        panel.add(chapters, BorderLayout.CENTER);
+        return confirmChapterSelection(panel) ? (Chapter) chapters.getSelectedItem() : null;
+    }
+
+    private void showSelectionMessage(String message) {
+        displayMessage(message);
+        if (!GraphicsEnvironment.isHeadless()) {
+            JOptionPane.showMessageDialog(frame, message, "Chapter Selection", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
     private void ensureEditor() {
         if (editorPanel != null) {
             return;
@@ -264,7 +380,7 @@ public class ChapterStructureView {
         upButton.addActionListener(event -> moveSelectedType(-1));
         downButton.addActionListener(event -> moveSelectedType(1));
         reloadButton.addActionListener(event -> {
-            if (!busy && (!isDirty() || confirmDiscardChanges())) {
+            if (!busy && !selectingChapter && (!isDirty() || confirmDiscardChanges())) {
                 loadChapter();
             }
         });
@@ -324,7 +440,7 @@ public class ChapterStructureView {
     }
 
     private void loadChapter() {
-        if (chapterId == null || controller == null || busy) {
+        if (chapterId == null || controller == null || busy || selectingChapter) {
             return;
         }
         loaded = false;
@@ -337,7 +453,7 @@ public class ChapterStructureView {
     }
 
     private void saveDraft() {
-        if (!loaded || busy || chapterId == null || controller == null) {
+        if (!loaded || busy || selectingChapter || chapterId == null || controller == null) {
             return;
         }
         String id = chapterId;
@@ -376,7 +492,7 @@ public class ChapterStructureView {
 
     private void addSelectedType() {
         ComponentType type = availableList.getSelectedValue();
-        if (!loaded || busy || type == null || draftTypes().contains(type)) {
+        if (!loaded || busy || selectingChapter || type == null || draftTypes().contains(type)) {
             return;
         }
         selectedModel.addElement(type);
@@ -386,7 +502,7 @@ public class ChapterStructureView {
 
     private void removeSelectedType() {
         int index = selectedList.getSelectedIndex();
-        if (!loaded || busy || index < 0) {
+        if (!loaded || busy || selectingChapter || index < 0) {
             return;
         }
         ComponentType type = selectedModel.get(index);
@@ -404,7 +520,7 @@ public class ChapterStructureView {
     private void moveSelectedType(int offset) {
         int index = selectedList.getSelectedIndex();
         int destination = index + offset;
-        if (!loaded || busy || index < 0 || destination < 0 || destination >= selectedModel.size()) {
+        if (!loaded || busy || selectingChapter || index < 0 || destination < 0 || destination >= selectedModel.size()) {
             return;
         }
         ComponentType type = selectedModel.get(index);
@@ -443,7 +559,7 @@ public class ChapterStructureView {
     }
 
     private void updateControls() {
-        boolean editable = loaded && !busy && chapterId != null && controller != null;
+        boolean editable = loaded && !busy && !selectingChapter && chapterId != null && controller != null;
         int index = selectedList.getSelectedIndex();
         availableList.setEnabled(editable);
         selectedList.setEnabled(editable);
@@ -452,15 +568,15 @@ public class ChapterStructureView {
         upButton.setEnabled(editable && index > 0);
         downButton.setEnabled(editable && index >= 0 && index < selectedModel.size() - 1);
         saveButton.setEnabled(editable && (!hasSavedStructure || isDirty()));
-        reloadButton.setEnabled(!busy && chapterId != null && controller != null);
-        cancelButton.setEnabled(!busy);
+        reloadButton.setEnabled(!busy && !selectingChapter && chapterId != null && controller != null);
+        cancelButton.setEnabled(!busy && !selectingChapter);
         selectedLabel.setText("Selected components (" + selectedModel.size() + ")");
         draftLabel.setText(!loaded ? (busy ? "Working..." : "Structure not loaded")
                 : isDirty() ? "Unsaved changes" : hasSavedStructure ? "Saved structure" : "Not saved yet");
     }
 
     private void closeEditor() {
-        if (busy) {
+        if (busy || selectingChapter) {
             setStatus("Please wait for the current operation to finish.");
             return;
         }
