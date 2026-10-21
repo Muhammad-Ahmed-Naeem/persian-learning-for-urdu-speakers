@@ -12,12 +12,14 @@ import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 import com.persianlearning.presentation.controller.ChapterController;
 import com.persianlearning.presentation.controller.ChapterStructureController;
-import com.persianlearning.presentation.controller.ChapterStructureSelectionController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
@@ -44,7 +46,6 @@ public class UC02NavigationIntegrationTest {
     private String chapterTitle;
     private AdminView dashboard;
     private QuietChapterView chapters;
-    private ChapterStructureSelectionView selection;
     private DiscardingStructureView structure;
     private JPanel structurePanel;
     private ChapterController chapterController;
@@ -68,13 +69,11 @@ public class UC02NavigationIntegrationTest {
             dashboard = new AdminView();
             chapters = new QuietChapterView();
             structure = new DiscardingStructureView();
-            selection = new ChapterStructureSelectionView(structure);
             chapterController = new ChapterController(new ChapterBO(facade), chapters);
-            new ChapterStructureSelectionController(new ChapterBO(facade), selection);
             new ChapterStructureController(new ChapterStructureBO(facade), structure);
             structurePanel = structure.getEditorPanel();
             dashboard.setChapterView(chapters);
-            dashboard.setStructureSelectionView(selection);
+            dashboard.setStructureView(structure);
             chapterController.showChapterList();
             return null;
         });
@@ -83,7 +82,6 @@ public class UC02NavigationIntegrationTest {
     @AfterEach
     public void tearDown() throws Exception {
         try {
-            if (selection != null) { awaitSelection(selection); }
             if (structure != null) { awaitEditor(structure); }
         } finally {
             if (fixtureConnection != null) {
@@ -107,7 +105,7 @@ public class UC02NavigationIntegrationTest {
     @Test
     public void dashboardSelectionSaveAndReopenPreservesIdsAndContent() throws Exception {
         List<ChapterComponent> original = componentDAO.getComponentsByChapterId(chapterId);
-        openFromDashboard(chapterTitle);
+        openFromDashboard(chapterId);
         selectStructureType("available", ComponentType.GRAMMAR_NOTE);
         click(structurePanel, "structure.add");
         click(structurePanel, "structure.up");
@@ -123,7 +121,7 @@ public class UC02NavigationIntegrationTest {
         assertEquals(original.get(1).getComponentId(), saved.get(2).getComponentId());
 
         click(structurePanel, "structure.cancel");
-        openFromDashboard(chapterTitle);
+        openFromDashboard(chapterId);
 
         assertEquals(Arrays.asList(ComponentType.EXAMPLES, ComponentType.GRAMMAR_NOTE, ComponentType.GLOSSARY), draft());
         assertEquals(saved.get(1).getComponentId(), componentDAO.getComponentsByChapterId(chapterId).get(1).getComponentId());
@@ -132,12 +130,12 @@ public class UC02NavigationIntegrationTest {
     @Test
     public void cancellingDraftDoesNotPersistChanges() throws Exception {
         List<ChapterComponent> original = componentDAO.getComponentsByChapterId(chapterId);
-        openFromDashboard(chapterTitle);
+        openFromDashboard(chapterId);
         selectStructureType("available", ComponentType.PERSIAN_DIALOGUE);
         click(structurePanel, "structure.add");
 
         click(structurePanel, "structure.cancel");
-        openFromDashboard(chapterTitle);
+        openFromDashboard(chapterId);
 
         assertEquals(Arrays.asList(ComponentType.EXAMPLES, ComponentType.GLOSSARY), draft());
         List<ChapterComponent> saved = componentDAO.getComponentsByChapterId(chapterId);
@@ -157,7 +155,7 @@ public class UC02NavigationIntegrationTest {
                 .filter(chapter -> title.equals(chapter.getTitle())).findFirst().orElse(null);
         assertNotNull(created);
         fixtureIds.add(created.getChapterId());
-        openFromDashboard(title);
+        openFromDashboard(created.getChapterId());
         click(structurePanel, "structure.save");
         awaitEditor(structure);
         String componentId = componentDAO.getComponentsByChapterId(created.getChapterId()).get(0).getComponentId();
@@ -171,7 +169,8 @@ public class UC02NavigationIntegrationTest {
         assertEquals("Chapter renamed successfully.", chapters.message);
         assertEquals(renamed, chapterDAO.getChapterById(created.getChapterId()).getTitle());
         assertEquals(componentId, componentDAO.getComponentsByChapterId(created.getChapterId()).get(0).getComponentId());
-        openFromDashboard(renamed);
+        openFromDashboard(created.getChapterId());
+        assertEquals(renamed, onEdt(() -> named(structurePanel, "structure.chapter", JLabel.class).getText()));
         assertEquals(Arrays.asList(ComponentType.GLOSSARY), draft());
         click(structurePanel, "structure.cancel");
         click(chapters.getChapterPanel(), "chapter.refresh");
@@ -199,11 +198,60 @@ public class UC02NavigationIntegrationTest {
         assertNotNull(chapterDAO.getChapterById(chapterId));
     }
 
-    private void openFromDashboard(String title) throws Exception {
+    @Test
+    public void cancellingTheDashboardDialogPreservesAnUnsavedDraftAndPersistedContent() throws Exception {
+        List<ChapterComponent> original = componentDAO.getComponentsByChapterId(chapterId);
+        openFromDashboard(chapterId);
+        selectStructureType("available", ComponentType.PERSIAN_DIALOGUE);
+        click(structurePanel, "structure.add");
+        List<ComponentType> previousDraft = draft();
+        String previousStatus = status();
+        onEdt(() -> { structure.acceptSelection = false; return null; });
+
         click(dashboard.getDashboardPanel(), "admin.structure");
-        awaitSelection(selection);
-        selectChapterIn(selection.getSelectionPanel(), "selection.list", title);
-        click(selection.getSelectionPanel(), "selection.configure");
+        awaitEditor(structure);
+
+        assertEquals(previousDraft, draft());
+        assertEquals(previousStatus, status());
+        assertTrue(onEdt(() -> named(structurePanel, "structure.save", JButton.class).isEnabled()));
+        List<ChapterComponent> saved = componentDAO.getComponentsByChapterId(chapterId);
+        assertEquals(2, saved.size());
+        assertEquals(original.get(0).getComponentId(), saved.get(0).getComponentId());
+        assertEquals("سلام — اردو مثال", saved.get(0).getContent());
+    }
+
+    @Test
+    public void switchingChaptersThroughTheDialogDoesNotPersistTheDiscardedDraft() throws Exception {
+        String otherId = UUID.randomUUID().toString();
+        fixtureIds.add(otherId);
+        assertTrue(chapterDAO.addChapter(new Chapter(otherId, "UC-02 switch " + otherId)));
+        String otherComponentId = UUID.randomUUID().toString();
+        assertTrue(componentDAO.saveStructure(otherId, Arrays.asList(
+                new ChapterComponent(otherComponentId, otherId, ComponentType.GLOSSARY, 0, ""))));
+        List<ChapterComponent> original = componentDAO.getComponentsByChapterId(chapterId);
+        openFromDashboard(chapterId);
+        selectStructureType("available", ComponentType.PERSIAN_DIALOGUE);
+        click(structurePanel, "structure.add");
+
+        openFromDashboard(otherId);
+
+        assertEquals(Arrays.asList(ComponentType.GLOSSARY), draft());
+        List<ChapterComponent> firstSaved = componentDAO.getComponentsByChapterId(chapterId);
+        assertEquals(2, firstSaved.size());
+        assertEquals(original.get(0).getComponentId(), firstSaved.get(0).getComponentId());
+        assertEquals("سلام — اردو مثال", firstSaved.get(0).getContent());
+        List<ChapterComponent> otherSaved = componentDAO.getComponentsByChapterId(otherId);
+        assertEquals(1, otherSaved.size());
+        assertEquals(otherComponentId, otherSaved.get(0).getComponentId());
+    }
+
+    private void openFromDashboard(String id) throws Exception {
+        onEdt(() -> {
+            structure.requestedChapterId = id;
+            structure.acceptSelection = true;
+            named(dashboard.getDashboardPanel(), "admin.structure", JButton.class).doClick(0);
+            return null;
+        });
         awaitEditor(structure);
     }
 
@@ -262,6 +310,22 @@ public class UC02NavigationIntegrationTest {
     }
 
     private static class DiscardingStructureView extends ChapterStructureView {
+        private String requestedChapterId;
+        private boolean acceptSelection = true;
+
+        @Override @SuppressWarnings("unchecked")
+        protected boolean confirmChapterSelection(JPanel panel) {
+            if (!acceptSelection) { return false; }
+            JComboBox<Chapter> choices = (JComboBox<Chapter>) named(panel, "structure.chapterChoice", JComboBox.class);
+            for (int index = 0; index < choices.getItemCount(); index++) {
+                if (requestedChapterId.equals(choices.getItemAt(index).getChapterId())) {
+                    choices.setSelectedIndex(index);
+                    return true;
+                }
+            }
+            throw new AssertionError("Fixture chapter is not present in the chapter dialog");
+        }
+
         @Override protected boolean confirmDiscardChanges() { return true; }
     }
 }

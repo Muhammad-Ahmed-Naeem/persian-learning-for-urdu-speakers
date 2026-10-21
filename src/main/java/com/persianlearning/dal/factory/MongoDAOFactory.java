@@ -14,16 +14,20 @@ public class MongoDAOFactory extends AbstractDAOFactory {
 
     @Override
     public IChapterDAO createChapterDAO() {
+    	
         return new ChapterMongoDAO();
     }
 
     @Override
-    public IChapterComponentDAO createChapterComponentDAO() {
+    public IChapterComponentDAO createChapterComponentDAO() 
+    {
         return new ChapterComponentMongoDAO();
     }
 
     @Override
     public IGlossaryEntryDAO createGlossaryEntryDAO() {
+    	
+    	
         return new GlossaryEntryMongoDAO();
     }
 }

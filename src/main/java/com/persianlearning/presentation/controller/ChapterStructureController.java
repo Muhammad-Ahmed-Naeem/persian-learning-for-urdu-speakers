@@ -3,6 +3,7 @@ package com.persianlearning.presentation.controller;
 import com.persianlearning.business.bo.ChapterStructureBO;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 import com.persianlearning.presentation.view.ChapterStructureView;
@@ -22,6 +23,11 @@ public class ChapterStructureController {
 
     public void showSupportedComponents() {
         view.displaySupportedComponents(structureBO.getSupportedComponents());
+    }
+
+    /** Returns chapter choices; lookup failures propagate to the selection caller. */
+    public List<Chapter> getAvailableChapters() {
+        return structureBO.getAvailableChapters();
     }
 
     /** Loads the saved structure when a chapter is opened in the UC-02 view. */
