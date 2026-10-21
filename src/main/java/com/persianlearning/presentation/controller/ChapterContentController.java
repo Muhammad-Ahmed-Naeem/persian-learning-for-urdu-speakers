@@ -2,6 +2,11 @@ package com.persianlearning.presentation.controller;
 
 import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.presentation.view.ChapterContentView;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.presentation.view.ChapterContentView;
+
+import java.util.List;
 
 public class ChapterContentController {
     private ChapterContentBO contentBO;
@@ -14,14 +19,25 @@ public class ChapterContentController {
     }
 
     public void showConfiguredComponents(String id) {
-        // TODO: show components for chapter
+    	List<ChapterComponent> components = contentBO.getConfiguredComponents(id);
+        view.displayConfiguredComponents(components);
     }
 
     public void saveContent(String componentId, String content) {
-        // TODO: save component content
+    	 ValidationResult result = contentBO.saveContent(componentId, content);
+         if (result.isValid()) {
+             view.displayMessage("Content saved successfully.");
+         } else {
+             view.displayMessage(result.getMessage());
+         }
     }
 
     public void removeContent(String componentId) {
-        // TODO: remove component content
+       ValidationResult result = contentBO.removeContent(componentId);
+       if (result.isValid()) {
+           view.displayMessage("Content removed.");
+       } else {
+           view.displayMessage(result.getMessage());
+       }
     }
 }
