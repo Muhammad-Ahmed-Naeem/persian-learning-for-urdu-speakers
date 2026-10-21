@@ -4,6 +4,7 @@ import com.persianlearning.business.validation.StructureValidator;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dal.facade.IDALFacade;
+import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 
@@ -27,6 +28,16 @@ public class ChapterStructureBO {
 
     public List<ComponentType> getSupportedComponents() {
         return Collections.unmodifiableList(Arrays.asList(ComponentType.values()));
+    }
+
+    /** Loads chapter choices without changing chapters or their saved structures. */
+    public List<Chapter> getAvailableChapters() {
+        List<Chapter> chapters = dalFacade.getAllChapters();
+        if (chapters == null) {
+            throw new DataAccessException("Unable to load available chapters.",
+                    new IllegalStateException("Chapter lookup returned null."));
+        }
+        return chapters;
     }
 
     public List<ChapterComponent> getStructure(String id) {
