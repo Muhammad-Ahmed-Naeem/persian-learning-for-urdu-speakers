@@ -61,6 +61,69 @@ public class ChapterStructureControllerTest {
     }
 
     @Test
+    public void availableChaptersAreReturnedWithoutReplacingTheEditorDraft() {
+        List<ChapterComponent> draft = structureBO.loaded;
+        view.structure = draft;
+
+        List<Chapter> chapters = controller.getAvailableChapters();
+
+        assertSame(structureBO.availableChapters, chapters);
+        assertEquals("chapter-1", chapters.get(0).getChapterId());
+        assertEquals("chapter-2", chapters.get(1).getChapterId());
+        assertEquals("سلام اور تعارف", chapters.get(0).getTitle());
+        assertEquals(chapters.get(0).getTitle(), chapters.get(1).getTitle());
+        assertSame(draft, view.structure);
+        assertNull(view.message);
+        assertEquals(Collections.singletonList("bo.chapters"), events);
+    }
+
+    @Test
+    public void noAvailableChaptersIsReturnedWithoutDisplayingAMessage() {
+        structureBO.availableChapters = Collections.emptyList();
+
+        assertTrue(controller.getAvailableChapters().isEmpty());
+
+        assertNull(view.message);
+        assertEquals(Collections.singletonList("bo.chapters"), events);
+    }
+
+    @Test
+    public void chapterLookupFailurePropagatesWithoutReplacingTheDraftOrDisplayingSuccess() {
+        List<ChapterComponent> draft = structureBO.loaded;
+        view.structure = draft;
+        structureBO.chapterLookupFailure = dataFailure();
+
+        DataAccessException failure = assertThrows(DataAccessException.class,
+                () -> controller.getAvailableChapters());
+
+        assertSame(structureBO.chapterLookupFailure, failure);
+        assertSame(draft, view.structure);
+        assertNull(view.message);
+        assertEquals(Collections.singletonList("bo.chapters"), events);
+    }
+
+    @Test
+    public void realBusinessObjectReturnsUpdatedChapterChoicesWithoutSavingStructure() {
+        FlowDALFacade facade = seededFacade();
+        List<ChapterComponent> savedStructure = facade.savedStructure();
+        ChapterStructureController flow = new ChapterStructureController(new ChapterStructureBO(facade), view);
+        assertEquals("فصل اول", flow.getAvailableChapters().get(0).getTitle());
+        facade.updateChapter(new Chapter("chapter-1", "نیا عنوان"));
+        facade.addChapter(new Chapter("chapter-2", "روزمرہ کی گفتگو"));
+
+        List<Chapter> chapters = flow.getAvailableChapters();
+
+        assertEquals(2, chapters.size());
+        assertEquals("chapter-1", chapters.get(0).getChapterId());
+        assertEquals("نیا عنوان", chapters.get(0).getTitle());
+        assertEquals("chapter-2", chapters.get(1).getChapterId());
+        assertEquals("روزمرہ کی گفتگو", chapters.get(1).getTitle());
+        assertEquals(savedStructure, facade.savedStructure());
+        assertEquals(0, facade.saveCalls);
+        assertTrue(events.isEmpty(), "Chapter lookup must not load or replace the editor view");
+    }
+
+    @Test
     public void savedStructureIsLoadedAndDisplayedWithExistingData() {
         controller.loadStructure("chapter-1");
 
@@ -295,6 +358,10 @@ public class ChapterStructureControllerTest {
     private static class RecordingStructureBO extends ChapterStructureBO {
         private final List<String> events;
         private final List<ComponentType> supported = Arrays.asList(ComponentType.values());
+        private List<Chapter> availableChapters = Arrays.asList(
+                new Chapter("chapter-1", "سلام اور تعارف"),
+                new Chapter("chapter-2", "سلام اور تعارف"));
+        private DataAccessException chapterLookupFailure;
         private List<ChapterComponent> loaded = Arrays.asList(
                 new ChapterComponent("examples-id", "chapter-1", ComponentType.EXAMPLES, 0, "سلام — اردو مثال"),
                 new ChapterComponent("glossary-id", "chapter-1", ComponentType.GLOSSARY, 1, ""));
@@ -314,6 +381,13 @@ public class ChapterStructureControllerTest {
         public List<ComponentType> getSupportedComponents() {
             events.add("bo.supported");
             return supported;
+        }
+
+        @Override
+        public List<Chapter> getAvailableChapters() {
+            events.add("bo.chapters");
+            if (chapterLookupFailure != null) { throw chapterLookupFailure; }
+            return availableChapters;
         }
 
         @Override
