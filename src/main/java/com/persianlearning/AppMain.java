@@ -29,8 +29,9 @@ public class AppMain {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            // Initialize DAO factory and DAOs
+            // initialize DAO factory and DAOs
             IDAOFactory factory = AbstractDAOFactory.getInstance();
+            
             IChapterDAO chapterDAO = factory.createChapterDAO();
             IChapterComponentDAO componentDAO = factory.createChapterComponentDAO();
             IGlossaryEntryDAO glossaryDAO = factory.createGlossaryEntryDAO();
@@ -38,13 +39,13 @@ public class AppMain {
             // Facade
             IDALFacade dalFacade = new DALFacade(chapterDAO, componentDAO, glossaryDAO);
 
-            // Business Objects
+            // all business objects
             ChapterBO chapterBO = new ChapterBO(dalFacade);
             ChapterStructureBO structureBO = new ChapterStructureBO(dalFacade);
             ChapterContentBO contentBO = new ChapterContentBO(dalFacade);
             GlossaryBO glossaryBO = new GlossaryBO(dalFacade);
 
-            // Views
+            // all views
             AdminView adminView = new AdminView();
             ChapterView chapterView = new ChapterView();
             ChapterStructureView structureView = new ChapterStructureView();
@@ -52,11 +53,11 @@ public class AppMain {
             ChapterContentView contentView = new ChapterContentView();
             GlossaryView glossaryView = new GlossaryView();
 
-            // Keep UC-01 management and UC-02 chapter selection separate.
+            // Keep uc1 management and uc2 chapter selection separate.
             adminView.setChapterView(chapterView);
             adminView.setStructureSelectionView(structureSelectionView);
 
-            // Controllers
+            // controllers
             ChapterController chapterController = new ChapterController(chapterBO, chapterView);
             ChapterStructureController structureController = new ChapterStructureController(structureBO, structureView);
             new ChapterStructureSelectionController(chapterBO, structureSelectionView);
@@ -66,7 +67,7 @@ public class AppMain {
             // Load initial chapter list
             chapterController.showChapterList();
 
-            // Show main window
+            // showing the main window
             adminView.showMainMenu();
         });
     }

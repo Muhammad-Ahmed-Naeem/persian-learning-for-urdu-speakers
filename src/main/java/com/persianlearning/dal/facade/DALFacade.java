@@ -10,11 +10,13 @@ import com.persianlearning.model.GlossaryEntry;
 import java.util.List;
 
 public class DALFacade implements IDALFacade {
+	
     private IChapterDAO chapterDAO;
     private IChapterComponentDAO componentDAO;
     private IGlossaryEntryDAO glossaryDAO;
 
     public DALFacade(IChapterDAO c, IChapterComponentDAO cc, IGlossaryEntryDAO g) {
+    	
         this.chapterDAO = c;
         this.componentDAO = cc;
         this.glossaryDAO = g;
@@ -22,21 +24,26 @@ public class DALFacade implements IDALFacade {
 
     @Override
     public boolean addChapter(Chapter chapter) {
+    	
         return chapterDAO.addChapter(chapter);
     }
 
     @Override
     public Chapter getChapterById(String id) {
+    	
+    	
         return chapterDAO.getChapterById(id);
     }
 
     @Override
     public List<Chapter> getAllChapters() {
+    	
         return chapterDAO.getAllChapters();
     }
 
     @Override
     public boolean updateChapter(Chapter chapter) {
+    	
         return chapterDAO.updateChapter(chapter);
     }
 
@@ -46,7 +53,8 @@ public class DALFacade implements IDALFacade {
     }
 
     @Override
-    public boolean saveStructure(String chapterId, List<ChapterComponent> components) {
+    public boolean saveStructure(String chapterId, List<ChapterComponent> components) 
+    {
         return componentDAO.saveStructure(chapterId, components);
     }
 
@@ -56,12 +64,15 @@ public class DALFacade implements IDALFacade {
     }
 
     @Override
-    public ChapterComponent getComponentById(String id) {
+    public ChapterComponent getComponentById(String id) 
+    {
         return componentDAO.getComponentById(id);
     }
 
     @Override
-    public boolean updateComponentContent(String id, String content) {
+    public boolean updateComponentContent(String id, String content) 
+    {
+    	
         return componentDAO.updateComponentContent(id, content);
     }
 
@@ -102,16 +113,19 @@ public class DALFacade implements IDALFacade {
 
     @Override
     public boolean deleteEntry(String id) {
+    	
         return glossaryDAO.deleteEntry(id);
     }
 
     @Override
     public boolean deleteEntriesByChapterId(String chapterId) {
+    	
         return glossaryDAO.deleteEntriesByChapterId(chapterId);
     }
 
     @Override
     public boolean deleteChapterCascade(String id) {
+    	
         glossaryDAO.deleteEntriesByChapterId(id);
         componentDAO.deleteComponentsByChapterId(id);
         return chapterDAO.deleteChapter(id);

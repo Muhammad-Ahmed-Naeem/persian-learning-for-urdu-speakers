@@ -14,16 +14,20 @@ public class MySQLDAOFactory extends AbstractDAOFactory {
 
     @Override
     public IChapterDAO createChapterDAO() {
+    
         return new ChapterMySQLDAO();
     }
 
     @Override
     public IChapterComponentDAO createChapterComponentDAO() {
+    	
+    	
         return new ChapterComponentMySQLDAO();
     }
 
     @Override
-    public IGlossaryEntryDAO createGlossaryEntryDAO() {
+    public IGlossaryEntryDAO createGlossaryEntryDAO() 
+    {
         return new GlossaryEntryMySQLDAO();
     }
 }
