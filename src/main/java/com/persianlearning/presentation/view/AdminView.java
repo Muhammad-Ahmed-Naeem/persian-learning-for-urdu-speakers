@@ -172,12 +172,12 @@ public class AdminView {
             return;
         }
 
+        // Yahan array mein ab sirf titles store honge
         String[] chapterChoices = new String[chapters.size()];
 
         for (int index = 0; index < chapters.size(); index++) {
             Chapter chapter = chapters.get(index);
-            chapterChoices[index] =
-                    chapter.getTitle() + " [" + chapter.getChapterId() + "]";
+            chapterChoices[index] = chapter.getTitle(); 
         }
 
         String selectedChoice = (String) JOptionPane.showInputDialog(
@@ -240,12 +240,12 @@ public class AdminView {
             return;
         }
 
+        // Yahan bhi array mein ab sirf titles rakhe hain
         String[] chapterChoices = new String[chapters.size()];
 
         for (int index = 0; index < chapters.size(); index++) {
             Chapter chapter = chapters.get(index);
-            chapterChoices[index] =
-                    chapter.getTitle() + " [" + chapter.getChapterId() + "]";
+            chapterChoices[index] = chapter.getTitle();
         }
 
         String selectedChoice = (String) JOptionPane.showInputDialog(
