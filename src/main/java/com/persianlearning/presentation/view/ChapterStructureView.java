@@ -68,6 +68,7 @@ public class ChapterStructureView {
     private boolean busy;
     private boolean selectingChapter;
     private boolean hasSavedStructure;
+    private Runnable onBack;
 
     public void setController(ChapterStructureController controller) {
         runOnEdt(() -> {
@@ -76,6 +77,10 @@ public class ChapterStructureView {
                 updateControls();
             }
         });
+    }
+
+    public void setOnBack(Runnable onBack) {
+        this.onBack = onBack;
     }
 
     /** Loads chapter choices in the background, then asks which chapter to open. */
@@ -234,7 +239,7 @@ public class ChapterStructureView {
         });
     }
 
-    // The panel can be exercised without constructing a native window.
+    // The panel can be used without makingg a frame, but the frame is needed for modal dialogs.
     JPanel getEditorPanel() {
         if (!SwingUtilities.isEventDispatchThread()) {
             throw new IllegalStateException("Access the editor panel on the Swing event thread.");
@@ -255,7 +260,7 @@ public class ChapterStructureView {
                 "Remove component", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
-    // Tests control this native confirmation while exercising the real combobox.
+    // umm tests control this dialog, so it is protected instead of private.igig
     protected boolean confirmChapterSelection(JPanel selectionPanel) {
         return !GraphicsEnvironment.isHeadless() && JOptionPane.showOptionDialog(frame, selectionPanel,
                 "Select Chapter - UC-02", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
@@ -307,72 +312,158 @@ public class ChapterStructureView {
         if (editorPanel != null) {
             return;
         }
-        editorPanel = new JPanel(new BorderLayout(14, 16));
-        editorPanel.setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
-        editorPanel.setPreferredSize(new Dimension(860, 520));
 
-        JPanel heading = new JPanel(new GridLayout(3, 1, 0, 5));
-        JLabel title = new JLabel("Configure Chapter Structure");
-        title.setFont(new Font("SansSerif", Font.BOLD, 20));
+        editorPanel = new JPanel(new BorderLayout(14, 16));
+        editorPanel.setBackground(AppTheme.BG_PAGE);
+        editorPanel.setPreferredSize(new Dimension(900, 560));
+ 
+        JPanel heading = new JPanel(new BorderLayout(0, 0));
+        heading.setBackground(AppTheme.ACCENT_LIGHT);
+        heading.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
+            BorderFactory.createEmptyBorder(12, 20, 12, 20)
+        ));
+
+        JPanel headingText = new JPanel(new GridLayout(3, 1, 0, 4));
+        headingText.setOpaque(false);
+
+        JLabel titleLbl = new JLabel("Configure Chapter Structure");
+        titleLbl.setFont(AppTheme.FONT_TITLE);
+        titleLbl.setForeground(AppTheme.ACCENT);
+
         chapterLabel = new JLabel("Select a chapter");
         chapterLabel.setName("structure.chapter");
-        chapterLabel.setFont(new Font("SansSerif", Font.BOLD, 14));
-        heading.add(title);
-        heading.add(chapterLabel);
-        heading.add(new JLabel("Choose each component once and arrange its order. Every chapter needs a glossary."));
+        chapterLabel.setFont(AppTheme.FONT_SUBTITLE);
+        chapterLabel.setForeground(AppTheme.TEXT_SECONDARY);
+
+        JLabel hintLbl = new JLabel("Choose each component once and arrange its order. Every chapter needs a glossary.");
+        hintLbl.setFont(AppTheme.FONT_SMALL);
+        hintLbl.setForeground(AppTheme.TEXT_SECONDARY);
+
+        headingText.add(titleLbl);
+        headingText.add(chapterLabel);
+        headingText.add(hintLbl);
+
+        cancelButton = AppTheme.backButton();
+        cancelButton.setName("structure.cancel");
+        JPanel backSlot = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        backSlot.setOpaque(false);
+        backSlot.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 16));
+        backSlot.add(cancelButton);
+
+        heading.add(backSlot, BorderLayout.WEST);
+        heading.add(headingText, BorderLayout.CENTER);
         editorPanel.add(heading, BorderLayout.NORTH);
 
+        
         availableModel = new DefaultListModel<>();
-        selectedModel = new DefaultListModel<>();
-        availableList = componentList(availableModel, "structure.available", false);
-        selectedList = componentList(selectedModel, "structure.selected", true);
-        addButton = button("Add to Structure", "structure.add");
-        removeButton = button("Remove", "structure.remove");
-        upButton = button("Move Up", "structure.up");
-        downButton = button("Move Down", "structure.down");
-        saveButton = button("Save Structure", "structure.save");
-        reloadButton = button("Reload", "structure.reload");
-        cancelButton = button("Cancel", "structure.cancel");
+        selectedModel  = new DefaultListModel<>();
 
-        JPanel lists = new JPanel(new GridLayout(1, 2, 18, 0));
-        JPanel available = new JPanel(new BorderLayout(0, 8));
-        available.add(new JLabel("Available components"), BorderLayout.NORTH);
-        available.add(new JScrollPane(availableList), BorderLayout.CENTER);
-        JPanel addActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        availableList = componentList(availableModel, "structure.available", false);
+        AppTheme.styleList(availableList);
+
+        selectedList  = componentList(selectedModel,  "structure.selected",  true);
+        AppTheme.styleList(selectedList);
+
+       
+        addButton    = AppTheme.secondaryButton("Add to Structure");
+        addButton.setName("structure.add");
+
+        removeButton = AppTheme.secondaryButton("Remove");
+        removeButton.setName("structure.remove");
+
+        upButton     = AppTheme.secondaryButton("Move Up");
+        upButton.setName("structure.up");
+
+        downButton   = AppTheme.secondaryButton("Move Down");
+        downButton.setName("structure.down");
+
+        saveButton   = AppTheme.primaryButton("Save Structure");
+        saveButton.setName("structure.save");
+
+        reloadButton = AppTheme.secondaryButton("Reload");
+        reloadButton.setName("structure.reload");
+
+        
+        JScrollPane availableScroll = new JScrollPane(availableList);
+        AppTheme.styleScrollPane(availableScroll);
+
+        JScrollPane selectedScroll = new JScrollPane(selectedList);
+        AppTheme.styleScrollPane(selectedScroll);
+
+       
+        JPanel availablePanel = new JPanel(new BorderLayout(0, 8));
+        availablePanel.setOpaque(false);
+
+        JLabel availableLbl = new JLabel("AVAILABLE COMPONENTS");
+        availableLbl.setFont(AppTheme.FONT_SMALL);
+        availableLbl.setForeground(AppTheme.TEXT_SECONDARY);
+        availablePanel.add(availableLbl, BorderLayout.NORTH);
+        availablePanel.add(availableScroll, BorderLayout.CENTER);
+
+        JPanel addActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4));
+        addActions.setOpaque(false);
         addActions.add(addButton);
-        available.add(addActions, BorderLayout.SOUTH);
-        JPanel selected = new JPanel(new BorderLayout(0, 8));
-        selectedLabel = new JLabel("Selected components");
-        selected.add(selectedLabel, BorderLayout.NORTH);
-        selected.add(new JScrollPane(selectedList), BorderLayout.CENTER);
-        JPanel editActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        availablePanel.add(addActions, BorderLayout.SOUTH);
+
+       
+        JPanel selectedPanel = new JPanel(new BorderLayout(0, 8));
+        selectedPanel.setOpaque(false);
+
+        selectedLabel = new JLabel("SELECTED COMPONENTS");
+        selectedLabel.setFont(AppTheme.FONT_SMALL);
+        selectedLabel.setForeground(AppTheme.TEXT_SECONDARY);
+        selectedPanel.add(selectedLabel, BorderLayout.NORTH);
+        selectedPanel.add(selectedScroll, BorderLayout.CENTER);
+
+        JPanel editActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        editActions.setOpaque(false);
         editActions.add(removeButton);
         editActions.add(upButton);
         editActions.add(downButton);
-        selected.add(editActions, BorderLayout.SOUTH);
-        lists.add(available);
-        lists.add(selected);
+        selectedPanel.add(editActions, BorderLayout.SOUTH);
+
+        JPanel lists = new JPanel(new GridLayout(1, 2, 18, 0));
+        lists.setOpaque(false);
+        lists.setBorder(BorderFactory.createEmptyBorder(14, 20, 0, 20));
+        lists.add(availablePanel);
+        lists.add(selectedPanel);
         editorPanel.add(lists, BorderLayout.CENTER);
 
+        
         JPanel footer = new JPanel(new BorderLayout(0, 8));
+        footer.setBackground(AppTheme.BG_PAGE);
+        footer.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_LIGHT),
+            BorderFactory.createEmptyBorder(10, 20, 14, 20)
+        ));
+
         draftLabel = new JLabel("No chapter loaded");
         draftLabel.setName("structure.draft");
+        draftLabel.setFont(AppTheme.FONT_SMALL);
+        draftLabel.setForeground(AppTheme.TEXT_SECONDARY);
         footer.add(draftLabel, BorderLayout.NORTH);
+
         statusArea = new JTextArea(2, 30);
         statusArea.setName("structure.status");
         statusArea.setEditable(false);
         statusArea.setLineWrap(true);
         statusArea.setWrapStyleWord(true);
-        statusArea.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        statusArea.setFont(AppTheme.FONT_SMALL);
+        statusArea.setForeground(AppTheme.TEXT_SECONDARY);
+        statusArea.setBackground(AppTheme.BG_PAGE);
         statusArea.setOpaque(false);
         footer.add(statusArea, BorderLayout.CENTER);
+
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
         actions.add(reloadButton);
         actions.add(saveButton);
-        actions.add(cancelButton);
         footer.add(actions, BorderLayout.SOUTH);
+
         editorPanel.add(footer, BorderLayout.SOUTH);
 
+        // for alltheWire listeners
         availableList.addListSelectionListener(event -> updateControls());
         selectedList.addListSelectionListener(event -> updateControls());
         addButton.addActionListener(event -> addSelectedType());
@@ -401,9 +492,17 @@ public class ChapterStructureView {
                                                           boolean selected, boolean focused) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(source, value, index, selected, focused);
                 ComponentType type = (ComponentType) value;
+                label.setOpaque(true);
                 label.setText((ordered ? (index + 1) + ". " : "") + componentName(type)
                         + (ordered && type == ComponentType.GLOSSARY ? " (required)" : ""));
-                label.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+                label.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+                if (selected) {
+                    label.setBackground(AppTheme.SELECTION_BG);
+                    label.setForeground(AppTheme.SELECTION_FG);
+                } else {
+                    label.setBackground(AppTheme.BG_LIST);
+                    label.setForeground(AppTheme.TEXT_PRIMARY);
+                }
                 return label;
             }
         });
@@ -411,9 +510,9 @@ public class ChapterStructureView {
     }
 
     private JButton button(String label, String name) {
-        JButton button = new JButton(label);
-        button.setName(name);
-        return button;
+        JButton btn = AppTheme.secondaryButton(label);
+        btn.setName(name);
+        return btn;
     }
 
     private void showWindow() {
@@ -595,6 +694,7 @@ public class ChapterStructureView {
         if (frame != null) {
             frame.setVisible(false);
         }
+        if (onBack != null) onBack.run();
     }
 
     private void setStatus(String message) {

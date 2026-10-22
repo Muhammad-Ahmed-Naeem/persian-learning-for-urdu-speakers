@@ -20,6 +20,7 @@ import com.persianlearning.presentation.view.ChapterContentView;
 import com.persianlearning.presentation.view.ChapterStructureView;
 import com.persianlearning.presentation.view.ChapterView;
 import com.persianlearning.presentation.view.GlossaryView;
+import com.persianlearning.presentation.view.AppTheme;
 
 import javax.swing.SwingUtilities;
 
@@ -28,6 +29,7 @@ public class AppMain {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             // initialize DAO factory and DAOs
+        	AppTheme.apply();
             IDAOFactory factory = AbstractDAOFactory.getInstance();
             
             IChapterDAO chapterDAO = factory.createChapterDAO();
@@ -66,7 +68,8 @@ public class AppMain {
             // Load initial chapter list
             chapterController.showChapterList();
 
-            // showing the main window
+            adminView.wireBackNavigation();
+
             adminView.showMainMenu();
         });
     }

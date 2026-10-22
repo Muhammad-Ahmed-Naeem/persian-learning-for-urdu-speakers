@@ -9,9 +9,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.util.List;
@@ -35,33 +33,36 @@ public class AdminView {
     }
 
     private void initUI() {
-        mainPanel = new JPanel(new BorderLayout(10, 15));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        mainPanel = new JPanel(new BorderLayout(10, 20));
+        mainPanel.setBackground(AppTheme.BG_PAGE);
+        mainPanel.setBorder(AppTheme.cardPadding());
 
-        JLabel titleLabel = new JLabel(
-                "Persian Learning App (Administration)",
-                SwingConstants.CENTER
-        );
-        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 16));
-        mainPanel.add(titleLabel, BorderLayout.NORTH);
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
+        headerPanel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
+            BorderFactory.createEmptyBorder(14, 20, 14, 20)
+        ));
 
-        JPanel buttonPanel = new JPanel(new GridLayout(4, 1, 10, 10));
+        JLabel titleLabel = AppTheme.headingLabel("فارسی کی پہلی کتاب");
+        titleLabel.setForeground(AppTheme.ACCENT);
+        JLabel subtitleLabel = AppTheme.subheadingLabel("Administration Dashboard");
 
-        JButton chapterButton = new JButton(
-                "1. Manage Chapters & Basic Details (UC-01)"
-        );
+        JPanel headerText = new JPanel(new GridLayout(2, 1, 0, 2));
+        headerText.setOpaque(false);
+        headerText.add(titleLabel);
+        headerText.add(subtitleLabel);
+        headerPanel.add(headerText, BorderLayout.CENTER);
+        mainPanel.add(headerPanel, BorderLayout.NORTH);
 
-        structureButton = new JButton(
-                "2. Configure Chapter Structure (UC-02)"
-        );
+        JPanel buttonPanel = new JPanel(new GridLayout(4, 1, 0, 12));
+        buttonPanel.setOpaque(false);
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
 
-        contentButton = new JButton(
-                "3. Manage Instructional Content (UC-03)"
-        );
-
-        JButton glossaryButton = new JButton(
-                "4. Manage Chapter Glossary (UC-04)"
-        );
+        JButton chapterButton   = AppTheme.primaryButton("1.  Manage Chapters & Basic Details");
+        structureButton         = AppTheme.primaryButton("2.  Configure Chapter Structure");
+        contentButton           = AppTheme.primaryButton("3.  Manage Instructional Content");
+        JButton glossaryButton  = AppTheme.primaryButton("4.  Manage Chapter Glossary");
 
         chapterButton.setName("admin.chapters");
         structureButton.setName("admin.structure");
@@ -77,17 +78,15 @@ public class AdminView {
         buttonPanel.add(structureButton);
         buttonPanel.add(contentButton);
         buttonPanel.add(glossaryButton);
-
         mainPanel.add(buttonPanel, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame(
-                    "Persian Learning App - Administrator Dashboard"
-            );
+            frame = new JFrame("Administrator Dashboard - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setSize(500, 380);
+            frame.setSize(540, 420);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
+            frame.getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
         }
 
         structureButton.setEnabled(false);
@@ -129,12 +128,14 @@ public class AdminView {
 
     public void openChapterView() {
         if (chapterView != null) {
+            if (frame != null) frame.setVisible(false);
             chapterView.setVisible(true);
         }
     }
 
     public void openStructureView() {
         if (structureView != null) {
+            if (frame != null) frame.setVisible(false);
             structureView.openChapterSelection();
         }
     }
@@ -156,7 +157,7 @@ public class AdminView {
             JOptionPane.showMessageDialog(
                     frame,
                     "Could not load chapters. Please try again.",
-                    "UC-03 Error",
+                    "Error: Manage Instructional Content",
                     JOptionPane.ERROR_MESSAGE
             );
             return;
@@ -165,25 +166,25 @@ public class AdminView {
         if (chapters == null || chapters.isEmpty()) {
             JOptionPane.showMessageDialog(
                     frame,
-                    "No chapters found. Create a chapter in UC-01 first.",
-                    "UC-03",
+                    "No chapters found. Create a chapter first.",
+                    "Manage Instructional Content",
                     JOptionPane.INFORMATION_MESSAGE
             );
             return;
         }
 
-        // Yahan array mein ab sirf titles store honge
+        // Only chapter titles are shown in the picker
         String[] chapterChoices = new String[chapters.size()];
 
         for (int index = 0; index < chapters.size(); index++) {
             Chapter chapter = chapters.get(index);
-            chapterChoices[index] = chapter.getTitle(); 
+            chapterChoices[index] = chapter.getTitle();
         }
 
         String selectedChoice = (String) JOptionPane.showInputDialog(
                 frame,
                 "Select a chapter to manage its instructional content:",
-                "Open UC-03",
+                "Open Manage Instructional Content",
                 JOptionPane.PLAIN_MESSAGE,
                 null,
                 chapterChoices,
@@ -202,6 +203,7 @@ public class AdminView {
                         selectedChapter.getChapterId(),
                         selectedChapter.getTitle()
                 );
+                if (frame != null) frame.setVisible(false);
                 return;
             }
         }
@@ -224,7 +226,7 @@ public class AdminView {
             JOptionPane.showMessageDialog(
                     frame,
                     "Could not load chapters. Please try again.",
-                    "UC-04 Error",
+                    "Error: Manage Chapter Glossary",
                     JOptionPane.ERROR_MESSAGE
             );
             return;
@@ -233,14 +235,14 @@ public class AdminView {
         if (chapters == null || chapters.isEmpty()) {
             JOptionPane.showMessageDialog(
                     frame,
-                    "No chapters found. Create a chapter in UC-01 first.",
-                    "UC-04",
+                    "No chapters found. Create a chapter first.",
+                    "Manage Chapter Glossary",
                     JOptionPane.INFORMATION_MESSAGE
             );
             return;
         }
 
-        // Yahan bhi array mein ab sirf titles rakhe hain
+        // Only chapter titles are shown in the picker
         String[] chapterChoices = new String[chapters.size()];
 
         for (int index = 0; index < chapters.size(); index++) {
@@ -251,7 +253,7 @@ public class AdminView {
         String selectedChoice = (String) JOptionPane.showInputDialog(
                 frame,
                 "Select a chapter to manage its glossary:",
-                "Open UC-04",
+                "Open Manage Chapter Glossary",
                 JOptionPane.PLAIN_MESSAGE,
                 null,
                 chapterChoices,
@@ -270,6 +272,7 @@ public class AdminView {
                         selectedChapter.getChapterId(),
                         selectedChapter.getTitle()
                 );
+                if (frame != null) frame.setVisible(false);
                 return;
             }
         }
@@ -277,5 +280,18 @@ public class AdminView {
 
     JPanel getDashboardPanel() {
         return mainPanel;
+    }
+
+    public void wireBackNavigation() {
+        Runnable showDashboard = () -> {
+            if (frame != null) {
+                frame.setVisible(true);
+                frame.toFront();
+            }
+        };
+        if (chapterView   != null) chapterView.setOnBack(showDashboard);
+        if (structureView != null) structureView.setOnBack(showDashboard);
+        if (contentView   != null) contentView.setOnBack(showDashboard);
+        if (glossaryView  != null) glossaryView.setOnBack(showDashboard);
     }
 }
