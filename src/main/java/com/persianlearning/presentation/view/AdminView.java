@@ -208,8 +208,70 @@ public class AdminView {
     }
 
     public void openGlossaryView() {
-        if (glossaryView != null) {
-            glossaryView.setVisible(true);
+        if (glossaryView == null || chapterBO == null) {
+            return;
+        }
+
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        List<Chapter> chapters;
+
+        try {
+            chapters = chapterBO.getAllChapters();
+        } catch (RuntimeException exception) {
+            JOptionPane.showMessageDialog(
+                    frame,
+                    "Could not load chapters. Please try again.",
+                    "UC-04 Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
+        if (chapters == null || chapters.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    frame,
+                    "No chapters found. Create a chapter in UC-01 first.",
+                    "UC-04",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        String[] chapterChoices = new String[chapters.size()];
+
+        for (int index = 0; index < chapters.size(); index++) {
+            Chapter chapter = chapters.get(index);
+            chapterChoices[index] =
+                    chapter.getTitle() + " [" + chapter.getChapterId() + "]";
+        }
+
+        String selectedChoice = (String) JOptionPane.showInputDialog(
+                frame,
+                "Select a chapter to manage its glossary:",
+                "Open UC-04",
+                JOptionPane.PLAIN_MESSAGE,
+                null,
+                chapterChoices,
+                chapterChoices[0]
+        );
+
+        if (selectedChoice == null) {
+            return;
+        }
+
+        for (int index = 0; index < chapterChoices.length; index++) {
+            if (chapterChoices[index].equals(selectedChoice)) {
+                Chapter selectedChapter = chapters.get(index);
+
+                glossaryView.openForChapter(
+                        selectedChapter.getChapterId(),
+                        selectedChapter.getTitle()
+                );
+                return;
+            }
         }
     }
 
