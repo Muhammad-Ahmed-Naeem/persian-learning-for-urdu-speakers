@@ -1,6 +1,7 @@
 package com.persianlearning.business.validation;
 
 import com.persianlearning.model.ComponentType;
+
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -13,6 +14,7 @@ public class StructureValidator {
                     "structure", "Select a chapter structure that includes GLOSSARY.");
         }
 
+        // Har type aik dafa - reject duplicate components.
         Set<ComponentType> selectedTypes = EnumSet.noneOf(ComponentType.class);
         for (ComponentType type : types) {
             if (type == null) {
@@ -25,6 +27,7 @@ public class StructureValidator {
             }
         }
 
+        // Glossary har chapter mein chahiye; reject structures without it.
         if (!selectedTypes.contains(ComponentType.GLOSSARY)) {
             return ValidationResult.error(
                     "structure", "Every chapter structure must include GLOSSARY.");

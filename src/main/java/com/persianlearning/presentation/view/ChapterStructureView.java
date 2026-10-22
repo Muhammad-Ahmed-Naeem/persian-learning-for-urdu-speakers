@@ -83,7 +83,7 @@ public class ChapterStructureView {
         this.onBack = onBack;
     }
 
-    /** Loads chapter choices in the background, then asks which chapter to open. */
+    /** Chapters background mein load karo, then show the selection dialog. */
     public void openChapterSelection() {
         runOnEdt(() -> {
             ensureEditor();
@@ -137,7 +137,7 @@ public class ChapterStructureView {
                         selectingChapter = false;
                         updateControls();
                     }
-                    // Release the selection guard before starting the editor's own load worker.
+                    // Selection flag reset hai; the editor can start loading now.
                     if (selected != null) {
                         openForChapter(selected.getChapterId(), selected.getTitle());
                     }
@@ -164,8 +164,15 @@ public class ChapterStructureView {
                 return;
             }
             String nextId = id.trim();
+            String chapterTitle;
+            if (title == null || title.trim().isEmpty()) {
+                chapterTitle = "Selected chapter";
+            } else {
+                chapterTitle = title;
+            }
+
             if (nextId.equals(chapterId) && loaded) {
-                chapterLabel.setText(title == null || title.trim().isEmpty() ? "Selected chapter" : title);
+                chapterLabel.setText(chapterTitle);
                 showWindow();
                 return;
             }
@@ -179,14 +186,15 @@ public class ChapterStructureView {
                 hasSavedStructure = false;
             }
             chapterId = nextId;
-            chapterLabel.setText(title == null || title.trim().isEmpty() ? "Selected chapter" : title);
+            chapterLabel.setText(chapterTitle);
             showWindow();
             loadChapter();
         });
     }
 
     public void displaySupportedComponents(List<ComponentType> types) {
-        List<ComponentType> snapshot = new ArrayList<>(Objects.requireNonNull(types, "Supported types are required."));
+        List<ComponentType> snapshot = new ArrayList<>(
+                Objects.requireNonNull(types, "Supported types are required."));
         runOnEdt(() -> {
             ensureEditor();
             supportedTypes.clear();
@@ -197,7 +205,8 @@ public class ChapterStructureView {
     }
 
     public void displayStructure(List<ChapterComponent> components) {
-        List<ChapterComponent> snapshot = new ArrayList<>(Objects.requireNonNull(components, "Structure is required."));
+        List<ChapterComponent> snapshot = new ArrayList<>(
+                Objects.requireNonNull(components, "Structure is required."));
         runOnEdt(() -> {
             ensureEditor();
             selectedModel.clear();
@@ -215,7 +224,7 @@ public class ChapterStructureView {
                 selectedModel.addElement(ComponentType.GLOSSARY);
             }
             if (!hasSavedStructure) {
-                // The default is a draft, not an automatic database write or a user edit.
+                // Glossary abhi sirf draft mein hai; the database changes after Save.
                 baselineTypes.add(ComponentType.GLOSSARY);
             }
             loaded = true;
@@ -235,11 +244,15 @@ public class ChapterStructureView {
     public void displayMessage(String message) {
         runOnEdt(() -> {
             ensureEditor();
-            setStatus(message == null ? "" : message);
+            if (message == null) {
+                setStatus("");
+            } else {
+                setStatus(message);
+            }
         });
     }
 
-    // The panel can be used without makingg a frame, but the frame is needed for modal dialogs.
+    // Panel alag rakha hai; tests can use it without a window.
     JPanel getEditorPanel() {
         if (!SwingUtilities.isEventDispatchThread()) {
             throw new IllegalStateException("Access the editor panel on the Swing event thread.");
@@ -260,11 +273,11 @@ public class ChapterStructureView {
                 "Remove component", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
-    // umm tests control this dialog, so it is protected instead of private.igig
+    // Protected rakha hai so tests can control the dialog response.
     protected boolean confirmChapterSelection(JPanel selectionPanel) {
         return !GraphicsEnvironment.isHeadless() && JOptionPane.showOptionDialog(frame, selectionPanel,
                 "Select Chapter - UC-02", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
-                null, new Object[]{"Open", "Cancel"}, "Open") == 0;
+                null, new Object[] {"Open", "Cancel"}, "Open") == 0;
     }
 
     private Chapter chooseChapter(List<Chapter> choices) {
@@ -279,15 +292,25 @@ public class ChapterStructureView {
         }
         chapters.setRenderer(new DefaultListCellRenderer() {
             @Override
-            public Component getListCellRendererComponent(JList<?> source, Object value, int index,
-                                                          boolean selected, boolean focused) {
-                JLabel label = (JLabel) super.getListCellRendererComponent(source, value, index, selected, focused);
+            public Component getListCellRendererComponent(
+                    JList<?> source, Object value, int index, boolean selected, boolean focused) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(
+                        source, value, index, selected, focused);
                 label.putClientProperty("html.disable", Boolean.TRUE);
                 if (value instanceof Chapter) {
                     Chapter chapter = (Chapter) value;
                     String title = chapter.getTitle();
-                    label.setText((title == null || title.trim().isEmpty() ? "Untitled chapter" : title)
-                            + (titleCounts.getOrDefault(title, 0) > 1 ? " (" + chapter.getChapterId() + ")" : ""));
+                    String displayTitle;
+                    if (title == null || title.trim().isEmpty()) {
+                        displayTitle = "Untitled chapter";
+                    } else {
+                        displayTitle = title;
+                    }
+
+                    if (titleCounts.getOrDefault(title, 0) > 1) {
+                        displayTitle = displayTitle + " (" + chapter.getChapterId() + ")";
+                    }
+                    label.setText(displayTitle);
                 }
                 return label;
             }
@@ -298,7 +321,11 @@ public class ChapterStructureView {
         label.setLabelFor(chapters);
         panel.add(label, BorderLayout.NORTH);
         panel.add(chapters, BorderLayout.CENTER);
-        return confirmChapterSelection(panel) ? (Chapter) chapters.getSelectedItem() : null;
+        if (confirmChapterSelection(panel)) {
+            return (Chapter) chapters.getSelectedItem();
+        } else {
+            return null;
+        }
     }
 
     private void showSelectionMessage(String message) {
@@ -463,7 +490,7 @@ public class ChapterStructureView {
 
         editorPanel.add(footer, BorderLayout.SOUTH);
 
-        // for alltheWire listeners
+        // Events yahan connect karo; buttons and lists use these listeners.
         availableList.addListSelectionListener(event -> updateControls());
         selectedList.addListSelectionListener(event -> updateControls());
         addButton.addActionListener(event -> addSelectedType());
@@ -480,7 +507,8 @@ public class ChapterStructureView {
         updateControls();
     }
 
-    private JList<ComponentType> componentList(DefaultListModel<ComponentType> model, String name, boolean ordered) {
+    private JList<ComponentType> componentList(
+            DefaultListModel<ComponentType> model, String name, boolean ordered) {
         JList<ComponentType> list = new JList<>(model);
         list.setName(name);
         list.setFont(new Font("SansSerif", Font.PLAIN, 14));
@@ -488,13 +516,20 @@ public class ChapterStructureView {
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer(new DefaultListCellRenderer() {
             @Override
-            public Component getListCellRendererComponent(JList<?> source, Object value, int index,
-                                                          boolean selected, boolean focused) {
-                JLabel label = (JLabel) super.getListCellRendererComponent(source, value, index, selected, focused);
+            public Component getListCellRendererComponent(
+                    JList<?> source, Object value, int index, boolean selected, boolean focused) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(
+                        source, value, index, selected, focused);
                 ComponentType type = (ComponentType) value;
                 label.setOpaque(true);
-                label.setText((ordered ? (index + 1) + ". " : "") + componentName(type)
-                        + (ordered && type == ComponentType.GLOSSARY ? " (required)" : ""));
+                String componentText = componentName(type);
+                if (ordered) {
+                    componentText = (index + 1) + ". " + componentText;
+                }
+                if (ordered && type == ComponentType.GLOSSARY) {
+                    componentText = componentText + " (required)";
+                }
+                label.setText(componentText);
                 label.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
                 if (selected) {
                     label.setBackground(AppTheme.SELECTION_BG);
@@ -565,6 +600,7 @@ public class ChapterStructureView {
         busy = true;
         setStatus(message);
         updateControls();
+        // Database ka kaam background mein - keep the UI responsive.
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
@@ -619,7 +655,8 @@ public class ChapterStructureView {
     private void moveSelectedType(int offset) {
         int index = selectedList.getSelectedIndex();
         int destination = index + offset;
-        if (!loaded || busy || selectingChapter || index < 0 || destination < 0 || destination >= selectedModel.size()) {
+        if (!loaded || busy || selectingChapter || index < 0
+                || destination < 0 || destination >= selectedModel.size()) {
             return;
         }
         ComponentType type = selectedModel.get(index);
@@ -632,7 +669,11 @@ public class ChapterStructureView {
     private void draftChanged() {
         refreshAvailable();
         selectedList.repaint();
-        setStatus(isDirty() ? "Unsaved changes. Save to apply this structure." : "Structure unchanged.");
+        if (isDirty()) {
+            setStatus("Unsaved changes. Save to apply this structure.");
+        } else {
+            setStatus("Structure unchanged.");
+        }
         updateControls();
     }
 
@@ -670,8 +711,22 @@ public class ChapterStructureView {
         reloadButton.setEnabled(!busy && !selectingChapter && chapterId != null && controller != null);
         cancelButton.setEnabled(!busy && !selectingChapter);
         selectedLabel.setText("Selected components (" + selectedModel.size() + ")");
-        draftLabel.setText(!loaded ? (busy ? "Working..." : "Structure not loaded")
-                : isDirty() ? "Unsaved changes" : hasSavedStructure ? "Saved structure" : "Not saved yet");
+
+        String draftStatus;
+        if (!loaded) {
+            if (busy) {
+                draftStatus = "Working...";
+            } else {
+                draftStatus = "Structure not loaded";
+            }
+        } else if (isDirty()) {
+            draftStatus = "Unsaved changes";
+        } else if (hasSavedStructure) {
+            draftStatus = "Saved structure";
+        } else {
+            draftStatus = "Not saved yet";
+        }
+        draftLabel.setText(draftStatus);
     }
 
     private void closeEditor() {
@@ -704,17 +759,26 @@ public class ChapterStructureView {
 
     private static String componentName(ComponentType type) {
         switch (type) {
-            case LEARNING_OBJECTIVES: return "Learning Objectives";
-            case PERSIAN_DIALOGUE: return "Persian Dialogue";
-            case PERSIAN_READING: return "Persian Reading";
-            case URDU_EXPLANATION: return "Urdu Explanation";
-            case GRAMMAR_NOTE: return "Grammar Note";
-            case EXAMPLES: return "Examples";
-            case GLOSSARY: return "Glossary";
-            default: throw new IllegalArgumentException("Unsupported component type");
+            case LEARNING_OBJECTIVES:
+                return "Learning Objectives";
+            case PERSIAN_DIALOGUE:
+                return "Persian Dialogue";
+            case PERSIAN_READING:
+                return "Persian Reading";
+            case URDU_EXPLANATION:
+                return "Urdu Explanation";
+            case GRAMMAR_NOTE:
+                return "Grammar Note";
+            case EXAMPLES:
+                return "Examples";
+            case GLOSSARY:
+                return "Glossary";
+            default:
+                throw new IllegalArgumentException("Unsupported component type");
         }
     }
 
+    // UI thread par chalao - keep Swing updates safe.
     private static void runOnEdt(Runnable action) {
         if (SwingUtilities.isEventDispatchThread()) {
             action.run();

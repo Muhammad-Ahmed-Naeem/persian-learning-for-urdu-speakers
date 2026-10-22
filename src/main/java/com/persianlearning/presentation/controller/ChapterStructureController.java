@@ -25,12 +25,12 @@ public class ChapterStructureController {
         view.displaySupportedComponents(structureBO.getSupportedComponents());
     }
 
-    /** Returns chapter choices; lookup failures propagate to the selection caller. */
+    /** Chapter choices return karo; the view handles lookup errors. */
     public List<Chapter> getAvailableChapters() {
         return structureBO.getAvailableChapters();
     }
 
-    /** Loads the saved structure when a chapter is opened in the UC-02 view. */
+    /** Chapter open hone par uska saved structure view mein dikhao. */
     public void loadStructure(String id) {
         List<ChapterComponent> components;
         try {
@@ -59,10 +59,12 @@ public class ChapterStructureController {
             return;
         }
 
+        // Save ke baad reload karo - display persisted IDs and order.
         List<ChapterComponent> savedStructure;
         try {
             savedStructure = structureBO.getStructure(id);
         } catch (DataAccessException | IllegalArgumentException e) {
+            // Save ho chuka hai - report the refresh failure separately.
             view.displayMessage("Chapter structure saved, but it could not be reloaded. "
                     + "Reopen the chapter to refresh the view.");
             return;
