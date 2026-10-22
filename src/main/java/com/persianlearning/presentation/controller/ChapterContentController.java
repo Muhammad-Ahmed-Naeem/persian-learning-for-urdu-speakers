@@ -37,11 +37,15 @@ public class ChapterContentController {
     }
 
     public void removeContent(String componentId) {
-       ValidationResult result = contentBO.removeContent(componentId);
-       if (result.isValid()) {
-           view.displayMessage("Content removed.");
-       } else {
-           view.displayMessage(result.getMessage());
-       }
+        if (componentId == null || componentId.trim().isEmpty()) {
+            view.displayMessage("Koi component select nahi hua.");
+            return;
+        }
+        ValidationResult result = contentBO.removeContent(componentId);
+        if (result.isValid()) {
+            view.displayMessage("Content hata diya gaya.");
+        } else {
+            view.displayMessage(result.getMessage());
+        }
     }
 }
