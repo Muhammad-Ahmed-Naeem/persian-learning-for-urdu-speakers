@@ -14,11 +14,14 @@ public class ValidationResult {
         this.message = message;
     }
 
-    public static ValidationResult ok() {
-        return new ValidationResult(true, null, null); }
+    public static ValidationResult ok() 
+    {
+        return new ValidationResult(true, null, null);
+    }
 
     public static ValidationResult error(String field, String message) {
-        return new ValidationResult(false, field, message); }
+        return new ValidationResult(false, field, message);
+    }
 
     public boolean isValid() {
         return valid;

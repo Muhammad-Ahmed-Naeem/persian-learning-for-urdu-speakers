@@ -48,19 +48,19 @@ public class AdminView {
         JPanel buttonPanel = new JPanel(new GridLayout(4, 1, 10, 10));
 
         JButton chapterButton = new JButton(
-                "1. Manage Chapters & Basic Details"
+                "1. Manage Chapters & Basic Details (UC-01)"
         );
 
         structureButton = new JButton(
-                "2. Configure Chapter Structure"
+                "2. Configure Chapter Structure (UC-02)"
         );
 
         contentButton = new JButton(
-                "3. Manage Instructional Content"
+                "3. Manage Instructional Content (UC-03)"
         );
 
         JButton glossaryButton = new JButton(
-                "4. Manage Chapter Glossary"
+                "4. Manage Chapter Glossary (UC-04)"
         );
 
         chapterButton.setName("admin.chapters");
@@ -82,8 +82,7 @@ public class AdminView {
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame(
-                    "Administrator Dashboard Persian Learning App"
-            		
+                    "Persian Learning App - Administrator Dashboard"
             );
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setSize(500, 380);
@@ -157,7 +156,7 @@ public class AdminView {
             JOptionPane.showMessageDialog(
                     frame,
                     "Could not load chapters. Please try again.",
-                    "Error: Manage Instructrucional Content",
+                    "UC-03 Error",
                     JOptionPane.ERROR_MESSAGE
             );
             return;
@@ -166,8 +165,8 @@ public class AdminView {
         if (chapters == null || chapters.isEmpty()) {
             JOptionPane.showMessageDialog(
                     frame,
-                    "No chapters found. Create a chapter first.",
-                    "Manage Instructrucional Content",
+                    "No chapters found. Create a chapter in UC-01 first.",
+                    "UC-03",
                     JOptionPane.INFORMATION_MESSAGE
             );
             return;
@@ -184,7 +183,7 @@ public class AdminView {
         String selectedChoice = (String) JOptionPane.showInputDialog(
                 frame,
                 "Select a chapter to manage its instructional content:",
-                "Open Manage Instructrucional Content",
+                "Open UC-03",
                 JOptionPane.PLAIN_MESSAGE,
                 null,
                 chapterChoices,
