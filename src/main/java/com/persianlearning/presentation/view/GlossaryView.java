@@ -37,9 +37,14 @@ public class GlossaryView {
     private List<Chapter> currentChapters = new ArrayList<>();
     private List<GlossaryEntry> currentEntries = new ArrayList<>();
     private boolean loadingChapters = false;
+    private Runnable onBack;
 
     public void setController(GlossaryController controller) {
         this.controller = controller;
+    }
+
+    public void setOnBack(Runnable onBack) {
+        this.onBack = onBack;
     }
 
     public void setVisible(boolean visible) {
@@ -128,7 +133,7 @@ public class GlossaryView {
     private void initUI() {
         Font rtlFont = AppTheme.FONT_RTL;
 
-        frame = new JFrame("Manage Chapter Glossary — Persian Learning App");
+        frame = new JFrame("Manage Chapter Glossary - Persian Learning App");
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         frame.setSize(740, 580);
         frame.setLocationRelativeTo(null);
@@ -141,8 +146,11 @@ public class GlossaryView {
             BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
             BorderFactory.createEmptyBorder(10, 16, 10, 16)
         ));
-        JButton backBtn = AppTheme.secondaryButton("← Back");
-        backBtn.addActionListener(e -> frame.setVisible(false));
+        JButton backBtn = AppTheme.backButton();
+        backBtn.addActionListener(e -> {
+            frame.setVisible(false);
+            if (onBack != null) onBack.run();
+        });
         JLabel heading = AppTheme.headingLabel("Manage Glossary");
         heading.setForeground(AppTheme.ACCENT);
         topBar.add(backBtn, BorderLayout.WEST);

@@ -32,6 +32,7 @@ public class ChapterView {
     private JTextField titleField;
     private List<Chapter> currentChapters;
     private String selectedChapterId;
+    private Runnable onBack;
 
     public ChapterView() {
         initUI();
@@ -46,22 +47,22 @@ public class ChapterView {
             BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
             BorderFactory.createEmptyBorder(10, 16, 10, 16)
         ));
-        JButton backBtn = AppTheme.secondaryButton("← Back");
-        backBtn.addActionListener(e -> { if (frame != null) frame.setVisible(false); });
+        JButton backBtn = AppTheme.backButton();
+        backBtn.addActionListener(e -> {
+            if (frame != null) frame.setVisible(false);
+            if (onBack != null) onBack.run();
+        });
         JLabel title = AppTheme.headingLabel("Manage Chapters");
         title.setForeground(AppTheme.ACCENT);
         topBar.add(backBtn, BorderLayout.WEST);
         topBar.add(title,   BorderLayout.CENTER);
-        mainPanel.add(topBar, BorderLayout.NORTH);
-
-      
         titleField = AppTheme.styledTextField();
         titleField.setName("chapter.title");
 
         JButton createButton  = AppTheme.primaryButton("Create Chapter");
         JButton renameButton  = AppTheme.secondaryButton("Rename");
         JButton deleteButton  = AppTheme.dangerButton("Delete");
-        JButton refreshButton = AppTheme.secondaryButton("↻ Refresh");
+        JButton refreshButton = AppTheme.secondaryButton("Refresh");
 
         createButton.setName("chapter.create");
         renameButton.setName("chapter.rename");
@@ -125,11 +126,15 @@ public class ChapterView {
         centerPanel.add(AppTheme.captionLabel("ALL CHAPTERS"), BorderLayout.NORTH);
         centerPanel.add(listScroll, BorderLayout.CENTER);
 
-        mainPanel.add(inputPanel,  BorderLayout.NORTH);
+        JPanel northStack = new JPanel(new BorderLayout(0, 0));
+        northStack.setOpaque(false);
+        northStack.add(topBar, BorderLayout.NORTH);
+        northStack.add(inputPanel, BorderLayout.CENTER);
+        mainPanel.add(northStack, BorderLayout.NORTH);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Chapters — Persian Learning App");
+            frame = new JFrame("Manage Chapters - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
             frame.setSize(640, 520);
             frame.setLocationRelativeTo(null);
@@ -139,6 +144,10 @@ public class ChapterView {
 
     public void setController(ChapterController controller) {
         this.controller = controller;
+    }
+
+    public void setOnBack(Runnable onBack) {
+        this.onBack = onBack;
     }
 
     JPanel getChapterPanel() {

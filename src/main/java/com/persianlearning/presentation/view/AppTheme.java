@@ -2,7 +2,7 @@ package com.persianlearning.presentation.view;
 
 import javax.swing.*;
 import javax.swing.border.Border;
-import javax.swing.plaf.basic.BasicScrollBarUI;
+import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.*;
 
 /**
@@ -18,9 +18,11 @@ public class AppTheme {
     public static final Color BG_LIST       = new Color(0xF9F8F7); // list background
     public static final Color BG_TABLE_ALT  = new Color(0xF3F1EF); // zebra-stripe in tables
 
-    public static final Color ACCENT        = new Color(0x7B3F2D); // maroon-brown primary
-    public static final Color ACCENT_HOVER  = new Color(0x5E2E1E); // darker on hover
+    public static final Color ACCENT        = new Color(0xA65F48); // lighter maroon-brown primary
+    public static final Color ACCENT_HOVER  = new Color(0x945443); // slightly darker on hover
     public static final Color ACCENT_LIGHT  = new Color(0xF3EAE6); // very light tint for header bg
+    /** Soft orange overlay when a button has keyboard focus. */
+    public static final Color FOCUS_HAZE    = new Color(255, 214, 178, 110);
 
     public static final Color TEXT_PRIMARY   = new Color(0x1E1512); // near-black warm
     public static final Color TEXT_SECONDARY = new Color(0x5C5048); // muted brown-grey
@@ -29,7 +31,7 @@ public class AppTheme {
 
     public static final Color BORDER_LIGHT  = new Color(0xDDD8D3);
     public static final Color BORDER_FOCUS  = new Color(0x7B3F2D);
-    public static final Color SELECTION_BG  = new Color(0xE8D5CC); // soft maroon selection
+    public static final Color SELECTION_BG  = new Color(0xFFF0E3); // light orange list/table selection
     public static final Color SELECTION_FG  = new Color(0x1E1512);
 
     public static final Color SUCCESS       = new Color(0x3B7A57);
@@ -57,18 +59,20 @@ public class AppTheme {
         return BorderFactory.createEmptyBorder(20, 24, 20, 24);
     }
 
-    // ── Component Builders ────────────────────────────────────────────────────
+    // Component builders
+
+    /** Consistent back control for screen headers (top-left). */
+    public static JButton backButton() {
+        return secondaryButton("Back");
+    }
 
     /** A styled primary (accent-coloured) button. */
     public static JButton primaryButton(String text) {
-        JButton btn = new JButton(text);
+        ThemedButton btn = new ThemedButton(text, ButtonKind.PRIMARY);
         btn.setFont(FONT_BUTTON);
         btn.setForeground(TEXT_ON_ACCENT);
         btn.setBackground(ACCENT);
-        btn.setOpaque(true);
-        btn.setFocusPainted(false);
         btn.setBorderPainted(false);
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
         btn.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseEntered(java.awt.event.MouseEvent e) { btn.setBackground(ACCENT_HOVER); }
@@ -79,17 +83,14 @@ public class AppTheme {
 
     /** A styled ghost / secondary button. */
     public static JButton secondaryButton(String text) {
-        JButton btn = new JButton(text);
+        ThemedButton btn = new ThemedButton(text, ButtonKind.SECONDARY);
         btn.setFont(FONT_BUTTON);
         btn.setForeground(ACCENT);
         btn.setBackground(BG_PAGE);
-        btn.setOpaque(true);
-        btn.setFocusPainted(false);
         btn.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(ACCENT, 1),
             BorderFactory.createEmptyBorder(7, 17, 7, 17)
         ));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseEntered(java.awt.event.MouseEvent e) { btn.setBackground(ACCENT_LIGHT); }
             public void mouseExited (java.awt.event.MouseEvent e) { btn.setBackground(BG_PAGE); }
@@ -99,18 +100,45 @@ public class AppTheme {
 
     /** A styled danger button (for Delete actions). */
     public static JButton dangerButton(String text) {
-        JButton btn = new JButton(text);
+        ThemedButton btn = new ThemedButton(text, ButtonKind.DANGER);
         btn.setFont(FONT_BUTTON);
         btn.setForeground(new Color(0xB33000));
         btn.setBackground(BG_PAGE);
-        btn.setOpaque(true);
-        btn.setFocusPainted(false);
         btn.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(new Color(0xB33000), 1),
             BorderFactory.createEmptyBorder(7, 17, 7, 17)
         ));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
+    }
+
+    private enum ButtonKind { PRIMARY, SECONDARY, DANGER }
+
+    /** Swing button that paints a full-size warm focus haze instead of the native blue ring. */
+    private static final class ThemedButton extends JButton {
+        ThemedButton(String text, ButtonKind kind) {
+            super(text);
+            setOpaque(true);
+            setFocusPainted(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setUI(new BasicButtonUI() {
+                @Override
+                protected void paintFocus(Graphics g, AbstractButton b, Rectangle viewRect,
+                                          Rectangle textRect, Rectangle iconRect) {
+                    // Focus is painted in paintComponent so it covers the full button.
+                }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (isFocusOwner()) {
+                Graphics2D overlay = (Graphics2D) g.create();
+                overlay.setColor(FOCUS_HAZE);
+                overlay.fillRect(0, 0, getWidth(), getHeight());
+                overlay.dispose();
+            }
+        }
     }
 
     /** A styled text field. */
@@ -157,6 +185,24 @@ public class AppTheme {
         list.setSelectionBackground(SELECTION_BG);
         list.setSelectionForeground(SELECTION_FG);
         list.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        list.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> source, Object value, int index,
+                                                          boolean selected, boolean focused) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(
+                        source, value, index, selected, focused);
+                label.setOpaque(true);
+                label.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+                if (selected) {
+                    label.setBackground(SELECTION_BG);
+                    label.setForeground(SELECTION_FG);
+                } else {
+                    label.setBackground(BG_LIST);
+                    label.setForeground(TEXT_PRIMARY);
+                }
+                return label;
+            }
+        });
     }
 
     /** Style a JScrollPane to look clean. */
@@ -215,6 +261,8 @@ public class AppTheme {
         UIManager.put("List.background",            BG_LIST);
         UIManager.put("List.selectionBackground",   SELECTION_BG);
         UIManager.put("List.selectionForeground",   SELECTION_FG);
+        UIManager.put("List.focusCellHighlightColor", SELECTION_BG);
+        UIManager.put("List.focusCellHighlightBorder", BorderFactory.createEmptyBorder());
         UIManager.put("Table.background",           BG_PANEL);
         UIManager.put("Table.selectionBackground",  SELECTION_BG);
         UIManager.put("Table.selectionForeground",  SELECTION_FG);

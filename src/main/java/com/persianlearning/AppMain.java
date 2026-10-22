@@ -68,7 +68,8 @@ public class AppMain {
             // Load initial chapter list
             chapterController.showChapterList();
 
-            // showing the main window
+            adminView.wireBackNavigation();
+
             adminView.showMainMenu();
         });
     }

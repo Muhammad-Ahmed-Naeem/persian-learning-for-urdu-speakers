@@ -83,7 +83,7 @@ public class AdminView {
         mainPanel.add(buttonPanel, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Administrator Dashboard — Persian Learning App");
+            frame = new JFrame("Administrator Dashboard - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setSize(540, 420);           // wider + taller
             frame.setLocationRelativeTo(null);
@@ -130,12 +130,14 @@ public class AdminView {
 
     public void openChapterView() {
         if (chapterView != null) {
+            if (frame != null) frame.setVisible(false);
             chapterView.setVisible(true);
         }
     }
 
     public void openStructureView() {
         if (structureView != null) {
+            if (frame != null) frame.setVisible(false);
             structureView.openChapterSelection();
         }
     }
@@ -203,6 +205,7 @@ public class AdminView {
                         selectedChapter.getChapterId(),
                         selectedChapter.getTitle()
                 );
+                if (frame != null) frame.setVisible(false);
                 return;
             }
         }
@@ -210,11 +213,25 @@ public class AdminView {
 
     public void openGlossaryView() {
         if (glossaryView != null) {
+            if (frame != null) frame.setVisible(false);
             glossaryView.setVisible(true);
         }
     }
 
     JPanel getDashboardPanel() {
         return mainPanel;
+    }
+
+    public void wireBackNavigation() {
+        Runnable showDashboard = () -> {
+            if (frame != null) {
+                frame.setVisible(true);
+                frame.toFront();
+            }
+        };
+        if (chapterView   != null) chapterView.setOnBack(showDashboard);
+        if (structureView != null) structureView.setOnBack(showDashboard);
+        if (contentView   != null) contentView.setOnBack(showDashboard);
+        if (glossaryView  != null) glossaryView.setOnBack(showDashboard);
     }
 }

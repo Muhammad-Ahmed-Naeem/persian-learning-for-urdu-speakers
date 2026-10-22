@@ -68,6 +68,7 @@ public class ChapterStructureView {
     private boolean busy;
     private boolean selectingChapter;
     private boolean hasSavedStructure;
+    private Runnable onBack;
 
     public void setController(ChapterStructureController controller) {
         runOnEdt(() -> {
@@ -76,6 +77,10 @@ public class ChapterStructureView {
                 updateControls();
             }
         });
+    }
+
+    public void setOnBack(Runnable onBack) {
+        this.onBack = onBack;
     }
 
     /** Loads chapter choices in the background, then asks which chapter to open. */
@@ -338,6 +343,15 @@ public class ChapterStructureView {
         headingText.add(titleLbl);
         headingText.add(chapterLabel);
         headingText.add(hintLbl);
+
+        cancelButton = AppTheme.backButton();
+        cancelButton.setName("structure.cancel");
+        JPanel backSlot = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        backSlot.setOpaque(false);
+        backSlot.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 16));
+        backSlot.add(cancelButton);
+
+        heading.add(backSlot, BorderLayout.WEST);
         heading.add(headingText, BorderLayout.CENTER);
         editorPanel.add(heading, BorderLayout.NORTH);
 
@@ -352,26 +366,23 @@ public class ChapterStructureView {
         AppTheme.styleList(selectedList);
 
        
-        addButton    = AppTheme.secondaryButton("Add to Structure ›");
+        addButton    = AppTheme.secondaryButton("Add to Structure");
         addButton.setName("structure.add");
 
         removeButton = AppTheme.secondaryButton("Remove");
         removeButton.setName("structure.remove");
 
-        upButton     = AppTheme.secondaryButton("▲ Move Up");
+        upButton     = AppTheme.secondaryButton("Move Up");
         upButton.setName("structure.up");
 
-        downButton   = AppTheme.secondaryButton("▼ Move Down");
+        downButton   = AppTheme.secondaryButton("Move Down");
         downButton.setName("structure.down");
 
         saveButton   = AppTheme.primaryButton("Save Structure");
         saveButton.setName("structure.save");
 
-        reloadButton = AppTheme.secondaryButton("↻ Reload");
+        reloadButton = AppTheme.secondaryButton("Reload");
         reloadButton.setName("structure.reload");
-
-        cancelButton = AppTheme.secondaryButton("← Back");
-        cancelButton.setName("structure.cancel");
 
         
         JScrollPane availableScroll = new JScrollPane(availableList);
@@ -447,7 +458,6 @@ public class ChapterStructureView {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
         actions.add(reloadButton);
-        actions.add(cancelButton);
         actions.add(saveButton);
         footer.add(actions, BorderLayout.SOUTH);
 
@@ -482,9 +492,17 @@ public class ChapterStructureView {
                                                           boolean selected, boolean focused) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(source, value, index, selected, focused);
                 ComponentType type = (ComponentType) value;
+                label.setOpaque(true);
                 label.setText((ordered ? (index + 1) + ". " : "") + componentName(type)
                         + (ordered && type == ComponentType.GLOSSARY ? " (required)" : ""));
-                label.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+                label.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+                if (selected) {
+                    label.setBackground(AppTheme.SELECTION_BG);
+                    label.setForeground(AppTheme.SELECTION_FG);
+                } else {
+                    label.setBackground(AppTheme.BG_LIST);
+                    label.setForeground(AppTheme.TEXT_PRIMARY);
+                }
                 return label;
             }
         });
@@ -676,6 +694,7 @@ public class ChapterStructureView {
         if (frame != null) {
             frame.setVisible(false);
         }
+        if (onBack != null) onBack.run();
     }
 
     private void setStatus(String message) {

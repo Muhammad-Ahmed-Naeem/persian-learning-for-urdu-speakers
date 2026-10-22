@@ -43,6 +43,7 @@ public class ChapterContentView {
     private String selectedComponentId;
     private String chapterId;
     private String chapterTitle;
+    private Runnable onBack;
 
     public ChapterContentView() {
         initUI();
@@ -58,9 +59,12 @@ public class ChapterContentView {
             BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
             BorderFactory.createEmptyBorder(10, 16, 10, 16)
         ));
-        closeButton = AppTheme.secondaryButton("← Back");  // reuses the existing closeButton field
+        closeButton = AppTheme.backButton();
         closeButton.setName("content.close");
-        closeButton.addActionListener(e -> { if (frame != null) frame.setVisible(false); });
+        closeButton.addActionListener(e -> {
+            if (frame != null) frame.setVisible(false);
+            if (onBack != null) onBack.run();
+        });
         chapterLabel = new JLabel("No chapter selected");
         chapterLabel.setFont(AppTheme.FONT_TITLE);
         chapterLabel.setForeground(AppTheme.ACCENT);
@@ -173,7 +177,7 @@ public class ChapterContentView {
         mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Instructional Content — Persian Learning App");
+            frame = new JFrame("Manage Instructional Content - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(860, 580);
             frame.setLocationRelativeTo(null);
@@ -183,6 +187,10 @@ public class ChapterContentView {
 
     public void setController(ChapterContentController controller) {
         this.controller = controller;
+    }
+
+    public void setOnBack(Runnable onBack) {
+        this.onBack = onBack;
     }
 
     public void openForChapter(String id, String title) {
@@ -255,7 +263,7 @@ public class ChapterContentView {
             String suffix = " (empty)";
             
             if (c.getContent() != null && !c.getContent().trim().isEmpty()) {
-                suffix = " ✓";
+                suffix = " (done)";
             }
             
             String label = getLabel(c.getType()) + suffix;
