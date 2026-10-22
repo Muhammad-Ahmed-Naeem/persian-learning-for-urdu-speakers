@@ -6,7 +6,6 @@ import com.persianlearning.presentation.controller.GlossaryController;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -28,49 +27,53 @@ public class GlossaryView {
     private GlossaryController controller;
 
     private JFrame frame;
-    private JComboBox<String> chapterCombo;
-    private DefaultTableModel tableModel;
     private JTable table;
+    private DefaultTableModel tableModel;
     private JTextField persianField;
     private JTextField urduField;
+    private JLabel currentChapterLabel;
 
-    private List<Chapter> currentChapters = new ArrayList<>();
+    private String selectedChapterId;
     private List<GlossaryEntry> currentEntries = new ArrayList<>();
-    private boolean loadingChapters = false;
 
     public void setController(GlossaryController controller) {
         this.controller = controller;
     }
 
+    public void openForChapter(String id, String title) {
+        createWindowIfNeeded();
+        if (id == null || id.trim().isEmpty()) {
+            throw new IllegalArgumentException("Chapter ID is required.");
+        }
+
+        this.selectedChapterId = id.trim();
+        
+        currentChapterLabel.setText(
+                title == null || title.trim().isEmpty()
+                        ? "Chapter Glossary"
+                        : "Glossary for: " + title
+        );
+
+        persianField.setText("");
+        urduField.setText("");
+
+        if (frame != null) {
+            frame.setVisible(true);
+            frame.toFront();
+        }
+
+        if (controller != null) {
+            controller.showGlossary(selectedChapterId);
+        }
+    }
+
     public void setVisible(boolean visible) {
         createWindowIfNeeded();
-        if (visible && controller != null) {
-            controller.showChapters();
-        }
         frame.setVisible(visible);
     }
 
     public void displayChapters(List<Chapter> chapters) {
-        createWindowIfNeeded();
-        if (chapters == null) {
-            currentChapters = new ArrayList<>();
-        } else {
-            currentChapters = chapters;
-        }
-
-        // the combo box fires events while we fill it basically just so ignore them
-        loadingChapters = true;
-        chapterCombo.removeAllItems();
-        for (Chapter chapter : currentChapters) {
-            chapterCombo.addItem(chapter.getTitle());
-        }
-        loadingChapters = false;
-
-        if (currentChapters.isEmpty()) {
-            displayGlossary(new ArrayList<GlossaryEntry>());
-        } else if (controller != null) {
-            controller.showGlossary(currentChapters.get(0).getChapterId());
-        }
+        // Managed via AdminView popup flow
     }
 
     public void displayGlossary(List<GlossaryEntry> entries) {
@@ -102,7 +105,6 @@ public class GlossaryView {
         JOptionPane.showMessageDialog(frame, message);
     }
 
-    // the window is created only when needed, so tests can run without a screen
     private void createWindowIfNeeded() {
         if (frame == null) {
             initUI();
@@ -110,11 +112,7 @@ public class GlossaryView {
     }
 
     private String getSelectedChapterId() {
-        int index = chapterCombo.getSelectedIndex();
-        if (index >= 0 && index < currentChapters.size()) {
-            return currentChapters.get(index).getChapterId();
-        }
-        return null;
+        return this.selectedChapterId;
     }
 
     private String getSelectedEntryId() {
@@ -126,21 +124,12 @@ public class GlossaryView {
     }
 
     private void initUI() {
-        // tahoma works for both languages
         Font font = new Font("Tahoma", Font.PLAIN, 16);
 
         frame = new JFrame("Manage Chapter Glossary - Persian Learning App");
-        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE); // Hide on close consistent with content view
         frame.setSize(680, 520);
         frame.setLocationRelativeTo(null);
-
-        chapterCombo = new JComboBox<>();
-        chapterCombo.setFont(font);
-        chapterCombo.addActionListener(e -> {
-            if (!loadingChapters && controller != null && getSelectedChapterId() != null) {
-                controller.showGlossary(getSelectedChapterId());
-            }
-        });
 
         tableModel = new DefaultTableModel(new Object[]{"Persian word", "Urdu meaning"}, 0);
         table = new JTable(tableModel);
@@ -154,7 +143,6 @@ public class GlossaryView {
             }
         });
 
-        // persian and urdu go right to left
         table.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         persianField = new JTextField();
         persianField.setFont(font);
@@ -166,6 +154,8 @@ public class GlossaryView {
         JButton addButton = new JButton("Add");
         JButton editButton = new JButton("Save changes");
         JButton deleteButton = new JButton("Delete");
+        JButton closeButton = new JButton("Close");
+        closeButton.setName("glossary.close");
 
         addButton.addActionListener(e -> {
             if (controller == null) {
@@ -200,16 +190,23 @@ public class GlossaryView {
                 displayMessage("Please select a glossary entry to delete.");
                 return;
             }
-            // just ask before deleting
             int choice = JOptionPane.showConfirmDialog(frame, controller.getDeleteWarning(entryId),
                     "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             controller.deleteEntry(entryId, choice == JOptionPane.YES_OPTION);
         });
 
+        closeButton.addActionListener(e -> {
+            if (frame != null) {
+                frame.setVisible(false);
+            }
+        });
+
+        currentChapterLabel = new JLabel("No chapter selected");
+        currentChapterLabel.setFont(new Font("SansSerif", Font.BOLD, 15));
+        
         JPanel topPanel = new JPanel(new BorderLayout(5, 5));
         topPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
-        topPanel.add(new JLabel("Chapter:"), BorderLayout.WEST);
-        topPanel.add(chapterCombo, BorderLayout.CENTER);
+        topPanel.add(currentChapterLabel, BorderLayout.CENTER);
 
         JPanel fieldsPanel = new JPanel(new GridLayout(2, 2, 5, 5));
         fieldsPanel.add(new JLabel("Persian word:"));
@@ -217,18 +214,22 @@ public class GlossaryView {
         fieldsPanel.add(new JLabel("Urdu meaning:"));
         fieldsPanel.add(urduField);
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttonPanel.add(addButton);
         buttonPanel.add(editButton);
         buttonPanel.add(deleteButton);
+        buttonPanel.add(closeButton);
 
-        JPanel bottomPanel = new JPanel(new BorderLayout(5, 5));
-        bottomPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 10, 10));
-        bottomPanel.add(fieldsPanel, BorderLayout.CENTER);
-        bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
+        JPanel formPanel = new JPanel(new BorderLayout(5, 5));
+        formPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 10, 10));
+        formPanel.add(fieldsPanel, BorderLayout.CENTER);
+        formPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        frame.getContentPane().add(topPanel, BorderLayout.NORTH);
-        frame.getContentPane().add(new JScrollPane(table), BorderLayout.CENTER);
-        frame.getContentPane().add(bottomPanel, BorderLayout.SOUTH);
+        JPanel mainPanel = new JPanel(new BorderLayout());
+        mainPanel.add(topPanel, BorderLayout.NORTH);
+        mainPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+        mainPanel.add(formPanel, BorderLayout.SOUTH);
+
+        frame.setContentPane(mainPanel);
     }
 }
