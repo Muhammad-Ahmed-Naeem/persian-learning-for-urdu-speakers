@@ -161,4 +161,41 @@ public class ChapterBOTest {
         ValidationResult result = chapterBO.deleteChapter("unknown-id", true);
         assertFalse(result.isValid());
     }
+
+    @Test
+    public void testCreateChapterDuplicateTitleFails() {
+        chapterBO.createChapter("Grammar Basics");
+        ValidationResult duplicate = chapterBO.createChapter("Grammar Basics");
+        assertFalse(duplicate.isValid());
+        assertEquals("title", duplicate.getField());
+        assertTrue(duplicate.getMessage().toLowerCase().contains("already exists"));
+    }
+
+    @Test
+    public void testCreateChapterDuplicateTitleCaseAndWhitespaceFails() {
+        chapterBO.createChapter("Vocabulary");
+        ValidationResult duplicate = chapterBO.createChapter("  vocabulary  ");
+        assertFalse(duplicate.isValid());
+        assertEquals("title", duplicate.getField());
+    }
+
+    @Test
+    public void testRenameChapterDuplicateTitleFails() {
+        chapterBO.createChapter("Chapter Alpha");
+        chapterBO.createChapter("Chapter Beta");
+        String idB = dalFacade.getAllChapters().get(1).getChapterId();
+
+        ValidationResult result = chapterBO.renameChapter(idB, "Chapter Alpha");
+        assertFalse(result.isValid());
+        assertEquals("title", result.getField());
+    }
+
+    @Test
+    public void testRenameChapterSameTitlePasses() {
+        chapterBO.createChapter("Chapter Alpha");
+        String idA = dalFacade.getAllChapters().get(0).getChapterId();
+
+        ValidationResult result = chapterBO.renameChapter(idA, "Chapter Alpha");
+        assertTrue(result.isValid());
+    }
 }
