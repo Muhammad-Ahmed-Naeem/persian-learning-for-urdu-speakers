@@ -76,8 +76,11 @@ public class ChapterContentView {
                         statusLabel.setText("Glossary content is managed in UC-04.");
                     } else {
                         contentArea.setEnabled(true);
-                        contentArea.setText(
-                            selected.getContent() == null ? "" : selected.getContent());
+                        if (selected.getContent() == null) {
+                            contentArea.setText("");
+                        } else {
+                            contentArea.setText(selected.getContent());
+                        }
                         saveButton.setEnabled(true);
                         removeButton.setEnabled(
                             selected.getContent() != null
@@ -161,7 +164,7 @@ public class ChapterContentView {
         mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Instructional Content - Persian Learning App");
+            frame = new JFrame("Manage Instructional Content  Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(750, 500);
             frame.setLocationRelativeTo(null);
@@ -181,11 +184,13 @@ public class ChapterContentView {
         this.chapterId = id.trim();
         this.chapterTitle = title;
 
-        chapterLabel.setText(
-                title == null || title.trim().isEmpty()
-                        ? "Chapter Content"
-                        : title
-        );
+        String displayTitle;
+        if (title == null || title.trim().isEmpty()) {
+            displayTitle = "Chapter Content";
+        } else {
+            displayTitle = title;
+        }
+        chapterLabel.setText(displayTitle);
 
         contentArea.setText("");
         contentArea.setEnabled(false);
@@ -225,23 +230,35 @@ public class ChapterContentView {
     }
 
     public void displayConfiguredComponents(List<ChapterComponent> components) {
-        this.currentComponents = components == null
-            ? Collections.emptyList() : new ArrayList<>(components);
+    	if (components == null) {
+    	    this.currentComponents = Collections.emptyList();
+    	} else {
+    	    this.currentComponents = new ArrayList<>(components);
+    	}
         listModel.clear();
         selectedComponentId = null;
         contentArea.setText("");
         contentArea.setEnabled(false);
         saveButton.setEnabled(false);
         removeButton.setEnabled(false);
+     // list k message ko update karna hai
         for (ChapterComponent c : currentComponents) {
-            String label = formatComponentName(c.getType())
-                + (c.getContent() != null && !c.getContent().trim().isEmpty()
-                    ? " ✓" : " (empty)");
+            String suffix = " (empty)";
+            
+            if (c.getContent() != null && !c.getContent().trim().isEmpty()) {
+                suffix = " ✓";
+            }
+            
+            String label = getLabel(c.getType()) + suffix;
             listModel.addElement(label);
         }
-        statusLabel.setText(currentComponents.isEmpty()
-            ? "No components configured. Configure structure in UC-02 first."
-            : "Select a component to edit its content.");
+
+        // similarly , update status based on whether there are components or not
+        if (currentComponents.isEmpty()) {
+            statusLabel.setText("No components configured. Configure structure of chapter first.");
+        } else {
+            statusLabel.setText("Select a component to edit its content.");
+        }
     }
 
     public void displayMessage(String message) {
@@ -287,16 +304,21 @@ public class ChapterContentView {
         return mainPanel;
     }
 
-    private static String formatComponentName(ComponentType type) {
-        switch (type) {
-            case LEARNING_OBJECTIVES: return "Learning Objectives";
-            case PERSIAN_DIALOGUE:    return "Persian Dialogue";
-            case PERSIAN_READING:     return "Persian Reading";
-            case URDU_EXPLANATION:    return "Urdu Explanation";
-            case GRAMMAR_NOTE:        return "Grammar Note";
-            case EXAMPLES:            return "Examples";
-            case GLOSSARY:            return "Glossary";
-            default: return type.name();
-        }
+    private static String getLabel(ComponentType type) {
+        if (type == ComponentType.LEARNING_OBJECTIVES) 
+        	return "Learning Objectives";
+        if (type == ComponentType.PERSIAN_DIALOGUE) 
+        	return "Persian Dialogue";
+        if (type == ComponentType.PERSIAN_READING) 
+        	return "Persian Reading";
+        if (type == ComponentType.URDU_EXPLANATION) 
+        	return "Urdu Explanation";
+        if (type == ComponentType.GRAMMAR_NOTE) 
+        	return "Grammar Note";
+        if (type == ComponentType.EXAMPLES) 
+        	return "Examples";
+        if (type == ComponentType.GLOSSARY) 
+        	return "Glossary";
+        return type.name();
     }
 }
