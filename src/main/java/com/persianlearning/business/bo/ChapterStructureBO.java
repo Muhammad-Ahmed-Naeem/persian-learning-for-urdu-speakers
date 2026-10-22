@@ -30,7 +30,7 @@ public class ChapterStructureBO {
         return Collections.unmodifiableList(Arrays.asList(ComponentType.values()));
     }
 
-    /** Loads chapter choices without changing chapters or their saved structures. */
+    // Chapter list lo - no saved data is changed.
     public List<Chapter> getAvailableChapters() {
         List<Chapter> chapters = dalFacade.getAllChapters();
         if (chapters == null) {
@@ -52,7 +52,14 @@ public class ChapterStructureBO {
             return ValidationResult.error("id", "Chapter ID is required.");
         }
 
-        List<ComponentType> requestedTypes = types == null ? null : new ArrayList<>(types);
+        // List ki copy lo - keep the caller's selection unchanged.
+        List<ComponentType> requestedTypes;
+        if (types == null) {
+            requestedTypes = null;
+        } else {
+            requestedTypes = new ArrayList<>(types);
+        }
+
         ValidationResult validation = validator.validateStructure(requestedTypes);
         if (!validation.isValid()) {
             return validation;
@@ -73,19 +80,29 @@ public class ChapterStructureBO {
             for (int index = 0; index < requestedTypes.size(); index++) {
                 ComponentType type = requestedTypes.get(index);
                 ChapterComponent existing = existingByType.get(type);
-                String componentId = existing == null
-                        ? UUID.randomUUID().toString() : existing.getComponentId();
-                String content = existing == null ? "" : existing.getContent();
+                String componentId;
+                String content;
 
-                // Build candidates without changing the objects loaded from persistence.
+                if (existing == null) {
+                    componentId = UUID.randomUUID().toString();
+                    content = "";
+                } else {
+                    // Purana component rakho - preserve its ID and content.
+                    componentId = existing.getComponentId();
+                    content = existing.getContent();
+                }
+
+                // Naya object banao - leave loaded components unchanged.
                 configured.add(new ChapterComponent(componentId, chapterId, type, index, content));
             }
 
             if (!dalFacade.saveStructure(chapterId, configured)) {
-                return ValidationResult.error("general", "Could not save the chapter structure. Please try again.");
+                return ValidationResult.error(
+                        "general", "Could not save the chapter structure. Please try again.");
             }
         } catch (DataAccessException e) {
-            return ValidationResult.error("general", "Could not configure the chapter structure. Please try again.");
+            return ValidationResult.error(
+                    "general", "Could not configure the chapter structure. Please try again.");
         }
 
         return ValidationResult.ok();

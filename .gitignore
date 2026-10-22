@@ -20,3 +20,6 @@ docs/assumptions-log.md
 # Large reference books & PDFs (not committed to git)
 docs/reference/
 *.pdf
+
+# Local tests - excluded from iteration submissions
+/src/test/
