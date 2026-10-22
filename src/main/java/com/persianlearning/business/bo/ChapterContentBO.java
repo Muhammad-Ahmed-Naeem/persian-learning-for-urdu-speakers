@@ -5,6 +5,7 @@ import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
+import com.persianlearning.model.GlossaryEntry;
 
 import java.util.List;
 
@@ -53,7 +54,7 @@ public class ChapterContentBO {
         for (ChapterComponent c : components) {
             if (c.getType() == ComponentType.GLOSSARY) {
                 // GLOSSARY is complete when it has at least one entry
-                List<?> entries = dalFacade.getEntriesByChapterId(id);
+                List<GlossaryEntry> entries = dalFacade.getEntriesByChapterId(id);
                 if (entries == null || entries.isEmpty()) {
                     return false;
                 }
