@@ -30,7 +30,11 @@ public class ChapterStructureBO {
         return Collections.unmodifiableList(Arrays.asList(ComponentType.values()));
     }
 
+<<<<<<< Updated upstream
     // Chapter list lo - no saved data is changed.
+=======
+    /** Chapter choices load karo; saved structures stay unchanged. */
+>>>>>>> Stashed changes
     public List<Chapter> getAvailableChapters() {
         List<Chapter> chapters = dalFacade.getAllChapters();
         if (chapters == null) {
@@ -83,6 +87,7 @@ public class ChapterStructureBO {
                 String componentId;
                 String content;
 
+<<<<<<< Updated upstream
                 if (existing == null) {
                     componentId = UUID.randomUUID().toString();
                     content = "";
@@ -93,6 +98,9 @@ public class ChapterStructureBO {
                 }
 
                 // Naya object banao - leave loaded components unchanged.
+=======
+                // Naya object banao; keep the saved ID and content for existing types.
+>>>>>>> Stashed changes
                 configured.add(new ChapterComponent(componentId, chapterId, type, index, content));
             }
 

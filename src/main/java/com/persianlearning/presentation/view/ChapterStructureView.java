@@ -78,7 +78,15 @@ public class ChapterStructureView {
         });
     }
 
+<<<<<<< Updated upstream
     /** Below Function will load chapter choices in the background, also it checks which chapter will be open */
+=======
+    public void setOnBack(Runnable onBack) {
+        this.onBack = onBack;
+    }
+
+    /** Chapters background mein load karo, then show the selection dialog. */
+>>>>>>> Stashed changes
     public void openChapterSelection() {
         runOnEdt(() -> {
             ensureEditor();
@@ -132,7 +140,11 @@ public class ChapterStructureView {
                         selectingChapter = false;
                         updateControls();
                     }
+<<<<<<< Updated upstream
                     // Guard hatao - editor loading can now start.
+=======
+                    // Selection flag reset hai; the editor can start loading now.
+>>>>>>> Stashed changes
                     if (selected != null) {
                         openForChapter(selected.getChapterId(), selected.getTitle());
                     }
@@ -219,7 +231,11 @@ public class ChapterStructureView {
                 selectedModel.addElement(ComponentType.GLOSSARY);
             }
             if (!hasSavedStructure) {
+<<<<<<< Updated upstream
                 // Sirf draft banao - no database write yet.
+=======
+                // Glossary abhi sirf draft mein hai; the database changes after Save.
+>>>>>>> Stashed changes
                 baselineTypes.add(ComponentType.GLOSSARY);
             }
             loaded = true;
@@ -247,7 +263,11 @@ public class ChapterStructureView {
         });
     }
 
+<<<<<<< Updated upstream
     // Panel alag rakho - tests can run without a window.
+=======
+    // Panel alag rakha hai; tests can use it without a window.
+>>>>>>> Stashed changes
     JPanel getEditorPanel() {
         if (!SwingUtilities.isEventDispatchThread()) {
             throw new IllegalStateException("Access the editor panel on the Swing event thread.");
@@ -268,7 +288,11 @@ public class ChapterStructureView {
                 "Remove component", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
+<<<<<<< Updated upstream
     // Test mein response do - the real combobox still runs.
+=======
+    // Protected rakha hai so tests can control the dialog response.
+>>>>>>> Stashed changes
     protected boolean confirmChapterSelection(JPanel selectionPanel) {
         return !GraphicsEnvironment.isHeadless() && JOptionPane.showOptionDialog(frame, selectionPanel,
                 "Select Chapter - UC-02", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
@@ -400,6 +424,10 @@ public class ChapterStructureView {
         footer.add(actions, BorderLayout.SOUTH);
         editorPanel.add(footer, BorderLayout.SOUTH);
 
+<<<<<<< Updated upstream
+=======
+        // Events yahan connect karo; buttons and lists use these listeners.
+>>>>>>> Stashed changes
         availableList.addListSelectionListener(event -> updateControls());
         selectedList.addListSelectionListener(event -> updateControls());
         addButton.addActionListener(event -> addSelectedType());
