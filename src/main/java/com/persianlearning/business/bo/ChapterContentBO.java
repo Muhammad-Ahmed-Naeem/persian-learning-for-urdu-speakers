@@ -5,7 +5,6 @@ import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
-import com.persianlearning.model.GlossaryEntry;
 
 import java.util.List;
 
@@ -36,7 +35,7 @@ public class ChapterContentBO {
     }
 
     public ValidationResult removeContent(String componentId) {
-        // removeContent bypasses validator is gonna set content to empty string
+        // removeContent bypasses validater is gonna set content to empty string
         // shouldnt call deleteComponent as that would break chapter structure
         boolean done = dalFacade.updateComponentContent(componentId, "");
         if (done) {
@@ -52,28 +51,17 @@ public class ChapterContentBO {
             return false;
         }
         for (ChapterComponent c : components) {
-            boolean componentDone = checkComponentDone(c, id);
-            if (!componentDone) {
-                return false;
+            if (c.getType() == ComponentType.GLOSSARY) {
+                // GLOSSARY is complete when it has at least one entry
+                List<?> entries = dalFacade.getEntriesByChapterId(id);
+                if (entries == null || entries.isEmpty()) {
+                    return false;
+                }
+            } else {
+                if (c.getContent() == null || c.getContent().trim().isEmpty()) {
+                    return false;
+                }
             }
-        }
-        return true;
-    }
-
-    private boolean checkComponentDone(ChapterComponent c, String chapterId) {
-        if (c.getType() == ComponentType.GLOSSARY) {
-            List<GlossaryEntry> entries = dalFacade.getEntriesByChapterId(chapterId);
-            if (entries == null || entries.isEmpty()) {
-                return false;
-            }
-            return true;
-        }
-        String text = c.getContent();
-        if (text == null) {
-            return false;
-        }
-        if (text.trim().isEmpty()) {
-            return false;
         }
         return true;
     }
