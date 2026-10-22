@@ -49,18 +49,31 @@ public class ChapterContentView {
     }
 
     private void initUI() {
-        mainPanel = new JPanel(new BorderLayout(10, 10));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        mainPanel = new JPanel(new BorderLayout(0, 0));
+        mainPanel.setBackground(AppTheme.BG_PAGE);
 
+        JPanel topBar = new JPanel(new BorderLayout(12, 0));
+        topBar.setBackground(AppTheme.ACCENT_LIGHT);
+        topBar.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
+            BorderFactory.createEmptyBorder(10, 16, 10, 16)
+        ));
+        closeButton = AppTheme.secondaryButton("← Back");  // reuses the existing closeButton field
+        closeButton.setName("content.close");
+        closeButton.addActionListener(e -> { if (frame != null) frame.setVisible(false); });
         chapterLabel = new JLabel("No chapter selected");
-        chapterLabel.setFont(new Font("SansSerif", Font.BOLD, 15));
-        mainPanel.add(chapterLabel, BorderLayout.NORTH);
+        chapterLabel.setFont(AppTheme.FONT_TITLE);
+        chapterLabel.setForeground(AppTheme.ACCENT);
+        topBar.add(closeButton,   BorderLayout.WEST);
+        topBar.add(chapterLabel,  BorderLayout.CENTER);
+        mainPanel.add(topBar, BorderLayout.NORTH);
 
-        // Left — component list
+        
         listModel = new DefaultListModel<>();
         componentList = new JList<>(listModel);
         componentList.setName("content.componentList");
-        componentList.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        AppTheme.styleList(componentList);
+        componentList.setFixedCellHeight(38);
         componentList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         componentList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -69,104 +82,100 @@ public class ChapterContentView {
                     ChapterComponent selected = currentComponents.get(index);
                     selectedComponentId = selected.getComponentId();
                     if (selected.getType() == ComponentType.GLOSSARY) {
-                        contentArea.setText("");
-                        contentArea.setEnabled(false);
-                        saveButton.setEnabled(false);
-                        removeButton.setEnabled(false);
+                        contentArea.setText(""); contentArea.setEnabled(false);
+                        saveButton.setEnabled(false); removeButton.setEnabled(false);
                         statusLabel.setText("Glossary content is managed in UC-04.");
                     } else {
                         contentArea.setEnabled(true);
-                        if (selected.getContent() == null) {
-                            contentArea.setText("");
-                        } else {
-                            contentArea.setText(selected.getContent());
-                        }
+                        contentArea.setText(selected.getContent() == null ? "" : selected.getContent());
                         saveButton.setEnabled(true);
-                        removeButton.setEnabled(
-                            selected.getContent() != null
-                            && !selected.getContent().trim().isEmpty());
+                        removeButton.setEnabled(selected.getContent() != null && !selected.getContent().trim().isEmpty());
                         statusLabel.setText("Select a component and edit its content.");
                     }
                 } else {
                     selectedComponentId = null;
-                    contentArea.setText("");
-                    contentArea.setEnabled(false);
-                    saveButton.setEnabled(false);
-                    removeButton.setEnabled(false);
+                    contentArea.setText(""); contentArea.setEnabled(false);
+                    saveButton.setEnabled(false); removeButton.setEnabled(false);
                 }
             }
         });
 
         JScrollPane listScroll = new JScrollPane(componentList);
-        listScroll.setPreferredSize(new java.awt.Dimension(200, 0));
+        AppTheme.styleScrollPane(listScroll);
+        listScroll.setPreferredSize(new java.awt.Dimension(210, 0));
 
-        // Right — content editor
         contentArea = new JTextArea();
         contentArea.setName("content.editor");
-        contentArea.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        contentArea.setFont(AppTheme.FONT_BODY);
+        contentArea.setForeground(AppTheme.TEXT_PRIMARY);
+        contentArea.setBackground(AppTheme.BG_INPUT);
+        contentArea.setCaretColor(AppTheme.ACCENT);
         contentArea.setLineWrap(true);
         contentArea.setWrapStyleWord(true);
         contentArea.setEnabled(false);
-        JScrollPane contentScroll = new JScrollPane(contentArea);
+        contentArea.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
 
-        JPanel centerPanel = new JPanel(new BorderLayout(10, 0));
-        centerPanel.add(listScroll, BorderLayout.WEST);
-        centerPanel.add(contentScroll, BorderLayout.CENTER);
+        JScrollPane contentScroll = new JScrollPane(contentArea);
+        AppTheme.styleScrollPane(contentScroll);
+
+        JPanel centerPanel = new JPanel(new BorderLayout(12, 0));
+        centerPanel.setOpaque(false);
+        centerPanel.setBorder(BorderFactory.createEmptyBorder(14, 16, 0, 16));
+
+        JPanel listWrapper = new JPanel(new BorderLayout(0, 6));
+        listWrapper.setOpaque(false);
+        listWrapper.add(AppTheme.captionLabel("COMPONENTS"), BorderLayout.NORTH);
+        listWrapper.add(listScroll, BorderLayout.CENTER);
+
+        JPanel editorWrapper = new JPanel(new BorderLayout(0, 6));
+        editorWrapper.setOpaque(false);
+        editorWrapper.add(AppTheme.captionLabel("CONTENT"), BorderLayout.NORTH);
+        editorWrapper.add(contentScroll, BorderLayout.CENTER);
+
+        centerPanel.add(listWrapper,  BorderLayout.WEST);
+        centerPanel.add(editorWrapper, BorderLayout.CENTER);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
-        // Bottom — status and buttons
+        
         statusLabel = new JLabel("Select a component to edit its content.");
         statusLabel.setName("content.status");
+        statusLabel.setFont(AppTheme.FONT_SMALL);
+        statusLabel.setForeground(AppTheme.TEXT_SECONDARY);
 
-        saveButton = new JButton("Save Content");
-        saveButton.setName("content.save");
-        saveButton.setEnabled(false);
-
-        removeButton = new JButton("Remove Content");
-        removeButton.setName("content.remove");
-        removeButton.setEnabled(false);
-
-        closeButton = new JButton("Close");
-        closeButton.setName("content.close");
+        saveButton   = AppTheme.primaryButton("Save Content");
+        removeButton = AppTheme.secondaryButton("Remove Content");
+        saveButton.setName("content.save");     saveButton.setEnabled(false);
+        removeButton.setName("content.remove"); removeButton.setEnabled(false);
 
         saveButton.addActionListener(e -> {
-            if (controller != null && selectedComponentId != null) {
-                String content = contentArea.getText();
-                controller.saveContent(selectedComponentId, content);
-            }
+            if (controller != null && selectedComponentId != null)
+                controller.saveContent(selectedComponentId, contentArea.getText());
         });
-
         removeButton.addActionListener(e -> {
             if (controller != null && selectedComponentId != null) {
                 int choice = JOptionPane.showConfirmDialog(frame,
                     "Remove content for this component?",
                     "Confirm Remove", JOptionPane.YES_NO_OPTION);
-                if (choice == JOptionPane.YES_OPTION) {
-                    controller.removeContent(selectedComponentId);
-                }
+                if (choice == JOptionPane.YES_OPTION) controller.removeContent(selectedComponentId);
             }
         });
 
-        closeButton.addActionListener(e -> {
-            if (frame != null) {
-                frame.setVisible(false);
-            }
-        });
+        JPanel footerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footerButtons.setOpaque(false);
+        footerButtons.add(removeButton);
+        footerButtons.add(saveButton);
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        buttonPanel.add(removeButton);
-        buttonPanel.add(saveButton);
-        buttonPanel.add(closeButton);
-
-        JPanel footer = new JPanel(new BorderLayout(0, 5));
-        footer.add(statusLabel, BorderLayout.NORTH);
-        footer.add(buttonPanel, BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new BorderLayout(0, 8));
+        footer.setBackground(AppTheme.BG_PAGE);
+        footer.setBorder(BorderFactory.createEmptyBorder(10, 16, 14, 16));
+        footer.add(statusLabel,    BorderLayout.NORTH);
+        footer.add(footerButtons,  BorderLayout.SOUTH);
         mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Instructional Content  Persian Learning App");
+            frame = new JFrame("Manage Instructional Content — Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
-            frame.setSize(750, 500);
+            frame.setSize(860, 580);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }

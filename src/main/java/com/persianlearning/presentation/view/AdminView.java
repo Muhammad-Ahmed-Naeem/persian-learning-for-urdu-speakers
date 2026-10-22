@@ -35,33 +35,36 @@ public class AdminView {
     }
 
     private void initUI() {
-        mainPanel = new JPanel(new BorderLayout(10, 15));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        mainPanel = new JPanel(new BorderLayout(10, 20));
+        mainPanel.setBackground(AppTheme.BG_PAGE);
+        mainPanel.setBorder(AppTheme.cardPadding());
 
-        JLabel titleLabel = new JLabel(
-                "Persian Learning App (Administration)",
-                SwingConstants.CENTER
-        );
-        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 16));
-        mainPanel.add(titleLabel, BorderLayout.NORTH);
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
+        headerPanel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
+            BorderFactory.createEmptyBorder(14, 20, 14, 20)
+        ));
 
-        JPanel buttonPanel = new JPanel(new GridLayout(4, 1, 10, 10));
+        JLabel titleLabel = AppTheme.headingLabel("فارسی کی پہلی کتاب");
+        titleLabel.setForeground(AppTheme.ACCENT);
+        JLabel subtitleLabel = AppTheme.subheadingLabel("Administration Dashboard");
 
-        JButton chapterButton = new JButton(
-                "1. Manage Chapters & Basic Details"
-        );
+        JPanel headerText = new JPanel(new GridLayout(2, 1, 0, 2));
+        headerText.setOpaque(false);
+        headerText.add(titleLabel);
+        headerText.add(subtitleLabel);
+        headerPanel.add(headerText, BorderLayout.CENTER);
+        mainPanel.add(headerPanel, BorderLayout.NORTH);
 
-        structureButton = new JButton(
-                "2. Configure Chapter Structure"
-        );
+        JPanel buttonPanel = new JPanel(new GridLayout(4, 1, 0, 12));
+        buttonPanel.setOpaque(false);
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
 
-        contentButton = new JButton(
-                "3. Manage Instructional Content"
-        );
-
-        JButton glossaryButton = new JButton(
-                "4. Manage Chapter Glossary"
-        );
+        JButton chapterButton   = AppTheme.primaryButton("1.  Manage Chapters & Basic Details");
+        structureButton         = AppTheme.primaryButton("2.  Configure Chapter Structure");
+        contentButton           = AppTheme.primaryButton("3.  Manage Instructional Content");
+        JButton glossaryButton  = AppTheme.primaryButton("4.  Manage Chapter Glossary");
 
         chapterButton.setName("admin.chapters");
         structureButton.setName("admin.structure");
@@ -77,18 +80,15 @@ public class AdminView {
         buttonPanel.add(structureButton);
         buttonPanel.add(contentButton);
         buttonPanel.add(glossaryButton);
-
         mainPanel.add(buttonPanel, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame(
-                    "Administrator Dashboard Persian Learning App"
-            		
-            );
+            frame = new JFrame("Administrator Dashboard — Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setSize(500, 380);
+            frame.setSize(540, 420);           // wider + taller
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
+            frame.getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
         }
 
         structureButton.setEnabled(false);

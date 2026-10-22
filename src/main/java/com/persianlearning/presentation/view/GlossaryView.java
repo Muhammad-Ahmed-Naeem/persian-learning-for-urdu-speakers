@@ -126,109 +126,117 @@ public class GlossaryView {
     }
 
     private void initUI() {
-        // tahoma works for both languages
-        Font font = new Font("Tahoma", Font.PLAIN, 16);
+        Font rtlFont = AppTheme.FONT_RTL;
 
-        frame = new JFrame("Manage Chapter Glossary - Persian Learning App");
+        frame = new JFrame("Manage Chapter Glossary — Persian Learning App");
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        frame.setSize(680, 520);
+        frame.setSize(740, 580);
         frame.setLocationRelativeTo(null);
+        frame.getContentPane().setBackground(AppTheme.BG_PAGE);
+        frame.getContentPane().setLayout(new BorderLayout(0, 0));
 
+        JPanel topBar = new JPanel(new BorderLayout(12, 0));
+        topBar.setBackground(AppTheme.ACCENT_LIGHT);
+        topBar.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
+            BorderFactory.createEmptyBorder(10, 16, 10, 16)
+        ));
+        JButton backBtn = AppTheme.secondaryButton("← Back");
+        backBtn.addActionListener(e -> frame.setVisible(false));
+        JLabel heading = AppTheme.headingLabel("Manage Glossary");
+        heading.setForeground(AppTheme.ACCENT);
+        topBar.add(backBtn, BorderLayout.WEST);
+        topBar.add(heading, BorderLayout.CENTER);
+
+        // Chapter selector
         chapterCombo = new JComboBox<>();
-        chapterCombo.setFont(font);
+        AppTheme.styleComboBox(chapterCombo);
         chapterCombo.addActionListener(e -> {
             if (!loadingChapters && controller != null && getSelectedChapterId() != null) {
                 controller.showGlossary(getSelectedChapterId());
             }
         });
+        JPanel chapterRow = new JPanel(new BorderLayout(8, 0));
+        chapterRow.setOpaque(false);
+        chapterRow.add(AppTheme.captionLabel("CHAPTER:"), BorderLayout.WEST);
+        chapterRow.add(chapterCombo, BorderLayout.CENTER);
+        topBar.add(chapterRow, BorderLayout.EAST);
+        frame.getContentPane().add(topBar, BorderLayout.NORTH);
 
+        //words meanings tabble 
         tableModel = new DefaultTableModel(new Object[]{"Persian word", "Urdu meaning"}, 0);
         table = new JTable(tableModel);
         table.setDefaultEditor(Object.class, null);
-        table.setFont(font);
-        table.setRowHeight(28);
+        AppTheme.styleTable(table);
+        table.setRowHeight(32);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && controller != null && getSelectedEntryId() != null) {
                 controller.viewEntry(getSelectedEntryId());
             }
         });
+        JScrollPane tableScroll = new JScrollPane(table);
+        AppTheme.styleScrollPane(tableScroll);
+        tableScroll.setBorder(BorderFactory.createEmptyBorder());
+        frame.getContentPane().add(tableScroll, BorderLayout.CENTER);
 
-        // persian and urdu go right to left
-        table.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+      
         persianField = new JTextField();
-        persianField.setFont(font);
+        persianField.setFont(rtlFont);
         persianField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        urduField = new JTextField();
-        urduField.setFont(font);
-        urduField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        persianField.setBackground(AppTheme.BG_INPUT);
+        persianField.setForeground(AppTheme.TEXT_PRIMARY);
+        persianField.setBorder(AppTheme.inputBorder());
 
-        JButton addButton = new JButton("Add");
-        JButton editButton = new JButton("Save changes");
-        JButton deleteButton = new JButton("Delete");
+        urduField = new JTextField();
+        urduField.setFont(rtlFont);
+        urduField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        urduField.setBackground(AppTheme.BG_INPUT);
+        urduField.setForeground(AppTheme.TEXT_PRIMARY);
+        urduField.setBorder(AppTheme.inputBorder());
+
+        JButton addButton    = AppTheme.primaryButton("Add");
+        JButton editButton   = AppTheme.secondaryButton("Save Changes");
+        JButton deleteButton = AppTheme.dangerButton("Delete");
 
         addButton.addActionListener(e -> {
-            if (controller == null) {
-                return;
-            }
+            if (controller == null) return;
             String chapterId = getSelectedChapterId();
-            if (chapterId == null) {
-                displayMessage("Please select a chapter first.");
-                return;
-            }
+            if (chapterId == null) { displayMessage("Please select a chapter first."); return; }
             controller.addEntry(chapterId, persianField.getText(), urduField.getText());
         });
-
         editButton.addActionListener(e -> {
-            if (controller == null) {
-                return;
-            }
+            if (controller == null) return;
             String entryId = getSelectedEntryId();
-            if (entryId == null) {
-                displayMessage("Please select a glossary entry from the table to edit.");
-                return;
-            }
+            if (entryId == null) { displayMessage("Please select a glossary entry from the table to edit."); return; }
             controller.editEntry(entryId, persianField.getText(), urduField.getText());
         });
-
         deleteButton.addActionListener(e -> {
-            if (controller == null) {
-                return;
-            }
+            if (controller == null) return;
             String entryId = getSelectedEntryId();
-            if (entryId == null) {
-                displayMessage("Please select a glossary entry to delete.");
-                return;
-            }
-            // just ask before deleting
+            if (entryId == null) { displayMessage("Please select a glossary entry to delete."); return; }
             int choice = JOptionPane.showConfirmDialog(frame, controller.getDeleteWarning(entryId),
                     "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             controller.deleteEntry(entryId, choice == JOptionPane.YES_OPTION);
         });
 
-        JPanel topPanel = new JPanel(new BorderLayout(5, 5));
-        topPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
-        topPanel.add(new JLabel("Chapter:"), BorderLayout.WEST);
-        topPanel.add(chapterCombo, BorderLayout.CENTER);
+        JPanel fieldsPanel = new JPanel(new GridLayout(2, 2, 8, 8));
+        fieldsPanel.setOpaque(false);
+        fieldsPanel.add(AppTheme.captionLabel("Persian word:"));  fieldsPanel.add(persianField);
+        fieldsPanel.add(AppTheme.captionLabel("Urdu meaning:"));  fieldsPanel.add(urduField);
 
-        JPanel fieldsPanel = new JPanel(new GridLayout(2, 2, 5, 5));
-        fieldsPanel.add(new JLabel("Persian word:"));
-        fieldsPanel.add(persianField);
-        fieldsPanel.add(new JLabel("Urdu meaning:"));
-        fieldsPanel.add(urduField);
-
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(addButton);
-        buttonPanel.add(editButton);
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttonPanel.setOpaque(false);
         buttonPanel.add(deleteButton);
+        buttonPanel.add(editButton);
+        buttonPanel.add(addButton);
 
-        JPanel bottomPanel = new JPanel(new BorderLayout(5, 5));
-        bottomPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 10, 10));
-        bottomPanel.add(fieldsPanel, BorderLayout.CENTER);
-        bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
-
-        frame.getContentPane().add(topPanel, BorderLayout.NORTH);
-        frame.getContentPane().add(new JScrollPane(table), BorderLayout.CENTER);
+        JPanel bottomPanel = new JPanel(new BorderLayout(0, 10));
+        bottomPanel.setBackground(AppTheme.BG_PAGE);
+        bottomPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
+        bottomPanel.add(fieldsPanel,  BorderLayout.CENTER);
+        bottomPanel.add(buttonPanel,  BorderLayout.SOUTH);
         frame.getContentPane().add(bottomPanel, BorderLayout.SOUTH);
     }
 }

@@ -38,14 +38,71 @@ public class ChapterView {
     }
 
     private void initUI() {
-        mainPanel = new JPanel(new BorderLayout());
+        mainPanel = new JPanel(new BorderLayout(0, 0));
+        mainPanel.setBackground(AppTheme.BG_PAGE);
+        JPanel topBar = new JPanel(new BorderLayout());
+        topBar.setBackground(AppTheme.ACCENT_LIGHT);
+        topBar.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
+            BorderFactory.createEmptyBorder(10, 16, 10, 16)
+        ));
+        JButton backBtn = AppTheme.secondaryButton("← Back");
+        backBtn.addActionListener(e -> { if (frame != null) frame.setVisible(false); });
+        JLabel title = AppTheme.headingLabel("Manage Chapters");
+        title.setForeground(AppTheme.ACCENT);
+        topBar.add(backBtn, BorderLayout.WEST);
+        topBar.add(title,   BorderLayout.CENTER);
+        mainPanel.add(topBar, BorderLayout.NORTH);
+
+      
+        titleField = AppTheme.styledTextField();
+        titleField.setName("chapter.title");
+
+        JButton createButton  = AppTheme.primaryButton("Create Chapter");
+        JButton renameButton  = AppTheme.secondaryButton("Rename");
+        JButton deleteButton  = AppTheme.dangerButton("Delete");
+        JButton refreshButton = AppTheme.secondaryButton("↻ Refresh");
+
+        createButton.setName("chapter.create");
+        renameButton.setName("chapter.rename");
+        deleteButton.setName("chapter.delete");
+        refreshButton.setName("chapter.refresh");
+
+        createButton.addActionListener(e -> { if (controller != null) controller.createChapter(titleField.getText()); });
+        renameButton.addActionListener(e -> {
+            if (controller != null) {
+                if (selectedChapterId != null) controller.renameChapter(selectedChapterId, titleField.getText());
+                else displayMessage("Please select a chapter from the list to rename.");
+            }
+        });
+        deleteButton.addActionListener(e -> {
+            if (controller != null) {
+                if (selectedChapterId != null) controller.requestDelete(selectedChapterId);
+                else displayMessage("Please select a chapter to delete.");
+            }
+        });
+        refreshButton.addActionListener(e -> { if (controller != null) controller.showChapterList(); });
+
+        JPanel inputPanel = new JPanel(new BorderLayout(8, 8));
+        inputPanel.setOpaque(false);
+        inputPanel.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
+        inputPanel.add(AppTheme.captionLabel("CHAPTER TITLE"), BorderLayout.NORTH);
+        inputPanel.add(titleField, BorderLayout.CENTER);
+
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actionPanel.setOpaque(false);
+        actionPanel.add(refreshButton);
+        actionPanel.add(renameButton);
+        actionPanel.add(deleteButton);
+        actionPanel.add(createButton);
+        inputPanel.add(actionPanel, BorderLayout.SOUTH);
+
+        // Chapters ki list 
         listModel = new DefaultListModel<>();
-        
         chapterList = new JList<>(listModel);
         chapterList.setName("chapter.list");
-        chapterList.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        AppTheme.styleList(chapterList);
         chapterList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-
         chapterList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 int index = chapterList.getSelectedIndex();
@@ -59,76 +116,22 @@ public class ChapterView {
             }
         });
 
-        titleField = new JTextField();
-        titleField.setName("chapter.title");
-        titleField.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        JScrollPane listScroll = new JScrollPane(chapterList);
+        AppTheme.styleScrollPane(listScroll);
 
-        JButton createButton = new JButton("Create Chapter");
-        JButton renameButton = new JButton("Rename");
-        JButton deleteButton = new JButton("Delete");
-        JButton refreshButton = new JButton("Refresh");
-        createButton.setName("chapter.create");
-        renameButton.setName("chapter.rename");
-        deleteButton.setName("chapter.delete");
-        refreshButton.setName("chapter.refresh");
+        JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
+        centerPanel.setOpaque(false);
+        centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
+        centerPanel.add(AppTheme.captionLabel("ALL CHAPTERS"), BorderLayout.NORTH);
+        centerPanel.add(listScroll, BorderLayout.CENTER);
 
-        createButton.addActionListener(e -> {
-            if (controller != null) {
-                controller.createChapter(titleField.getText());
-            }
-        });
-
-        renameButton.addActionListener(e -> {
-            if (controller != null) {
-                if (selectedChapterId != null) {
-                    controller.renameChapter(selectedChapterId, titleField.getText());
-                } else {
-                    displayMessage("Please select a chapter from the list to rename.");
-                }
-            }
-        });
-
-        deleteButton.addActionListener(e -> {
-            if (controller != null) {
-                if (selectedChapterId != null) {
-                    controller.requestDelete(selectedChapterId);
-                } else {
-                    displayMessage("Please select a chapter to delete.");
-                }
-            }
-        });
-
-        refreshButton.addActionListener(e -> {
-            if (controller != null) {
-                controller.showChapterList();
-            }
-        });
-
-        // top input panel
-        JPanel inputPanel = new JPanel(new BorderLayout(5, 5));
-        inputPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
-        inputPanel.add(new JLabel("Chapter Title:"), BorderLayout.NORTH);
-        inputPanel.add(titleField, BorderLayout.CENTER);
-
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(createButton);
-        buttonPanel.add(renameButton);
-        buttonPanel.add(deleteButton);
-        buttonPanel.add(refreshButton);
-        inputPanel.add(buttonPanel, BorderLayout.SOUTH);
-
-        // middle list panell
-        JPanel centerPanel = new JPanel(new BorderLayout(5, 5));
-        centerPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 10, 10));
-        centerPanel.add(new JLabel("All Chapters:"), BorderLayout.NORTH);
-        centerPanel.add(new JScrollPane(chapterList), BorderLayout.CENTER);
-
-        mainPanel.add(inputPanel, BorderLayout.NORTH);
+        mainPanel.add(inputPanel,  BorderLayout.NORTH);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
+
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Chapters - Persian Learning App");
+            frame = new JFrame("Manage Chapters — Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            frame.setSize(600, 450);
+            frame.setSize(640, 520);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }
