@@ -9,9 +9,11 @@ import java.util.List;
 import java.util.UUID;
 
 public class ChapterBO {
+	
     private IDALFacade dalFacade;
     private ChapterValidator validator;
 
+    
     public ChapterBO(IDALFacade dalFacade) {
         this.dalFacade = dalFacade;
         this.validator = new ChapterValidator();
@@ -21,6 +23,11 @@ public class ChapterBO {
         ValidationResult validation = validator.validateTitle(title);
         if (!validation.isValid()) {
             return validation;
+        }
+
+       
+        if (isTitleDuplicate(title, null)) {
+            return ValidationResult.error("title", "A chapter with this title already exists.");
         }
 
         String chapterId = UUID.randomUUID().toString();
@@ -60,6 +67,14 @@ public class ChapterBO {
             return validation;
         }
 
+       
+        
+        if (isTitleDuplicate(title, id.trim())) {
+            return ValidationResult.error("title", "A chapter with this title already exists.");
+        }
+
+        
+        
         chapter.setTitle(title.trim());
         boolean updated = dalFacade.updateChapter(chapter);
         if (!updated) {
@@ -93,5 +108,34 @@ public class ChapterBO {
         }
 
         return ValidationResult.ok();
+    }
+
+    // i added a new check which ensures that chapter of same name cant be added
+    private boolean isTitleDuplicate(String title, String excludeChapterId) {
+        if (title == null) {
+        	
+            return false;
+        }
+        String cleanTitle = title.trim();
+        
+        List<Chapter> chapters = dalFacade.getAllChapters();
+        
+        if (chapters != null) 
+        {
+            for (Chapter c : chapters) {
+            	
+                if (c == null || c.getTitle() == null) {
+                    continue;
+                }
+                if (excludeChapterId != null && excludeChapterId.equals(c.getChapterId())) {
+                    continue;
+                }
+                
+                if (c.getTitle().trim().equalsIgnoreCase(cleanTitle)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

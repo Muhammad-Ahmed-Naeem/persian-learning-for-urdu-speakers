@@ -21,18 +21,13 @@ public class StructureValidator {
                 return ValidationResult.error(
                         "structure", "The structure contains an invalid component type.");
             }
-            // Repeat type reject karo; each component is allowed only once.
             if (!selectedTypes.add(type)) {
                 return ValidationResult.error(
                         "structure", "Each component type can appear only once: " + type);
             }
         }
 
-<<<<<<< Updated upstream
-        // Glossary lazmi hai - every saved structure needs it.
-=======
         // Glossary har chapter mein chahiye; reject structures without it.
->>>>>>> Stashed changes
         if (!selectedTypes.contains(ComponentType.GLOSSARY)) {
             return ValidationResult.error(
                     "structure", "Every chapter structure must include GLOSSARY.");

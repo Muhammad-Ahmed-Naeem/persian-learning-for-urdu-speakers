@@ -25,20 +25,12 @@ public class ChapterStructureController {
         view.displaySupportedComponents(structureBO.getSupportedComponents());
     }
 
-<<<<<<< Updated upstream
-    // Chapter list lo - the dialog handles lookup errors.
-=======
     /** Chapter choices return karo; the view handles lookup errors. */
->>>>>>> Stashed changes
     public List<Chapter> getAvailableChapters() {
         return structureBO.getAvailableChapters();
     }
 
-<<<<<<< Updated upstream
-    // Structure load karo - keep the current draft if loading fails.
-=======
     /** Chapter open hone par uska saved structure view mein dikhao. */
->>>>>>> Stashed changes
     public void loadStructure(String id) {
         List<ChapterComponent> components;
         try {

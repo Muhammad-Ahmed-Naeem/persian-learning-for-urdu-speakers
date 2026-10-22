@@ -20,6 +20,7 @@ import com.persianlearning.presentation.view.ChapterContentView;
 import com.persianlearning.presentation.view.ChapterStructureView;
 import com.persianlearning.presentation.view.ChapterView;
 import com.persianlearning.presentation.view.GlossaryView;
+import com.persianlearning.presentation.view.AppTheme;
 
 import javax.swing.SwingUtilities;
 
@@ -27,8 +28,10 @@ public class AppMain {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            // Initialize DAO factory and DAOs
+            // initialize DAO factory and DAOs
+        	AppTheme.apply();
             IDAOFactory factory = AbstractDAOFactory.getInstance();
+            
             IChapterDAO chapterDAO = factory.createChapterDAO();
             IChapterComponentDAO componentDAO = factory.createChapterComponentDAO();
             IGlossaryEntryDAO glossaryDAO = factory.createGlossaryEntryDAO();
@@ -36,24 +39,27 @@ public class AppMain {
             // Facade
             IDALFacade dalFacade = new DALFacade(chapterDAO, componentDAO, glossaryDAO);
 
-            // Business Objects
+            // all business objects
             ChapterBO chapterBO = new ChapterBO(dalFacade);
             ChapterStructureBO structureBO = new ChapterStructureBO(dalFacade);
             ChapterContentBO contentBO = new ChapterContentBO(dalFacade);
             GlossaryBO glossaryBO = new GlossaryBO(dalFacade);
 
-            // Views
+            // all views
             AdminView adminView = new AdminView();
             ChapterView chapterView = new ChapterView();
             ChapterStructureView structureView = new ChapterStructureView();
             ChapterContentView contentView = new ChapterContentView();
             GlossaryView glossaryView = new GlossaryView();
 
-            // UC-02 owns its chapter-selection dialog inside the existing structure view.
+            // Wire views
+            adminView.setChapterBO(chapterBO);
             adminView.setChapterView(chapterView);
             adminView.setStructureView(structureView);
+            adminView.setContentView(contentView);
+            adminView.setGlossaryView(glossaryView);
 
-            // Controllers
+            // controllers
             ChapterController chapterController = new ChapterController(chapterBO, chapterView);
             ChapterStructureController structureController = new ChapterStructureController(structureBO, structureView);
             ChapterContentController contentController = new ChapterContentController(contentBO, contentView);
@@ -62,7 +68,8 @@ public class AppMain {
             // Load initial chapter list
             chapterController.showChapterList();
 
-            // Show main window
+            adminView.wireBackNavigation();
+
             adminView.showMainMenu();
         });
     }

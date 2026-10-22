@@ -8,6 +8,7 @@ import com.persianlearning.presentation.view.ChapterView;
 import java.util.List;
 
 public class ChapterController {
+	
     private ChapterBO chapterBO;
     private ChapterView view;
 
@@ -24,10 +25,13 @@ public class ChapterController {
 
     public void createChapter(String title) {
         ValidationResult result = chapterBO.createChapter(title);
+        
         if (result.isValid()) {
             view.displayMessage("Chapter created successfully.");
             showChapterList();
-        } else {
+        } 
+        
+        else {
             view.displayMessage(result.getMessage());
         }
     }
@@ -36,7 +40,8 @@ public class ChapterController {
         Chapter chapter = chapterBO.getChapter(id);
         if (chapter != null) {
             view.displayChapter(chapter);
-        } else {
+        } 
+        else {
             view.displayMessage("Chapter not found.");
         }
     }
@@ -46,7 +51,9 @@ public class ChapterController {
         if (result.isValid()) {
             view.displayMessage("Chapter renamed successfully.");
             showChapterList();
-        } else {
+        } 
+        
+        else {
             view.displayMessage(result.getMessage());
         }
     }
@@ -65,7 +72,9 @@ public class ChapterController {
         if (result.isValid()) {
             view.displayMessage("Chapter deleted successfully.");
             showChapterList();
-        } else {
+        } 
+        
+        else {
             view.displayMessage(result.getMessage());
         }
     }
