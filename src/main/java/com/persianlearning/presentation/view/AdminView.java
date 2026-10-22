@@ -9,9 +9,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.util.List;
@@ -85,7 +83,7 @@ public class AdminView {
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Administrator Dashboard - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setSize(540, 420);           // wider + taller
+            frame.setSize(540, 420);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
             frame.getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
@@ -159,7 +157,7 @@ public class AdminView {
             JOptionPane.showMessageDialog(
                     frame,
                     "Could not load chapters. Please try again.",
-                    "Error: Manage Instructrucional Content",
+                    "Error: Manage Instructional Content",
                     JOptionPane.ERROR_MESSAGE
             );
             return;
@@ -169,24 +167,24 @@ public class AdminView {
             JOptionPane.showMessageDialog(
                     frame,
                     "No chapters found. Create a chapter first.",
-                    "Manage Instructrucional Content",
+                    "Manage Instructional Content",
                     JOptionPane.INFORMATION_MESSAGE
             );
             return;
         }
 
+        // Only chapter titles are shown in the picker
         String[] chapterChoices = new String[chapters.size()];
 
         for (int index = 0; index < chapters.size(); index++) {
             Chapter chapter = chapters.get(index);
-            chapterChoices[index] =
-                    chapter.getTitle() + " [" + chapter.getChapterId() + "]";
+            chapterChoices[index] = chapter.getTitle();
         }
 
         String selectedChoice = (String) JOptionPane.showInputDialog(
                 frame,
                 "Select a chapter to manage its instructional content:",
-                "Open Manage Instructrucional Content",
+                "Open Manage Instructional Content",
                 JOptionPane.PLAIN_MESSAGE,
                 null,
                 chapterChoices,
@@ -212,9 +210,71 @@ public class AdminView {
     }
 
     public void openGlossaryView() {
-        if (glossaryView != null) {
-            if (frame != null) frame.setVisible(false);
-            glossaryView.setVisible(true);
+        if (glossaryView == null || chapterBO == null) {
+            return;
+        }
+
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        List<Chapter> chapters;
+
+        try {
+            chapters = chapterBO.getAllChapters();
+        } catch (RuntimeException exception) {
+            JOptionPane.showMessageDialog(
+                    frame,
+                    "Could not load chapters. Please try again.",
+                    "Error: Manage Chapter Glossary",
+                    JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
+        if (chapters == null || chapters.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    frame,
+                    "No chapters found. Create a chapter first.",
+                    "Manage Chapter Glossary",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        // Only chapter titles are shown in the picker
+        String[] chapterChoices = new String[chapters.size()];
+
+        for (int index = 0; index < chapters.size(); index++) {
+            Chapter chapter = chapters.get(index);
+            chapterChoices[index] = chapter.getTitle();
+        }
+
+        String selectedChoice = (String) JOptionPane.showInputDialog(
+                frame,
+                "Select a chapter to manage its glossary:",
+                "Open Manage Chapter Glossary",
+                JOptionPane.PLAIN_MESSAGE,
+                null,
+                chapterChoices,
+                chapterChoices[0]
+        );
+
+        if (selectedChoice == null) {
+            return;
+        }
+
+        for (int index = 0; index < chapterChoices.length; index++) {
+            if (chapterChoices[index].equals(selectedChoice)) {
+                Chapter selectedChapter = chapters.get(index);
+
+                glossaryView.openForChapter(
+                        selectedChapter.getChapterId(),
+                        selectedChapter.getTitle()
+                );
+                if (frame != null) frame.setVisible(false);
+                return;
+            }
         }
     }
 

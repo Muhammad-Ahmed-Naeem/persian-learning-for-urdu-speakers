@@ -43,7 +43,7 @@ public class ChapterContentController {
         }
         ValidationResult result = contentBO.removeContent(componentId);
         if (result.isValid()) {
-            view.displayMessage("Content hata diya gaya.");
+            view.displayMessage("Content removed.");
         } else {
             view.displayMessage(result.getMessage());
         }
