@@ -1,7 +1,7 @@
 package com.persianlearning.presentation.controller;
 
 import com.persianlearning.business.bo.ChapterBO;
-import com.persianlearning.model.Chapter;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.presentation.view.ChapterView;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,18 +19,18 @@ public class ChapterControllerTest {
     private ChapterController controller;
 
     private static class TestChapterView extends ChapterView {
-        List<Chapter> displayedChapters;
-        Chapter displayedChapter;
+        List<ChapterDTO> displayedChapters;
+        ChapterDTO displayedChapter;
         String displayedMessage;
         String displayedWarning;
 
         @Override
-        public void displayChapterList(List<Chapter> chapters) {
+        public void displayChapterList(List<ChapterDTO> chapters) {
             this.displayedChapters = chapters;
         }
 
         @Override
-        public void displayChapter(Chapter chapter) {
+        public void displayChapter(ChapterDTO chapter) {
             this.displayedChapter = chapter;
         }
 

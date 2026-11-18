@@ -2,13 +2,13 @@ package com.persianlearning.presentation.controller;
 
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.model.Chapter;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.presentation.view.ChapterView;
 
 import java.util.List;
 
 public class ChapterController {
-	
+
     private ChapterBO chapterBO;
     private ChapterView view;
 
@@ -19,29 +19,26 @@ public class ChapterController {
     }
 
     public void showChapterList() {
-        List<Chapter> chapters = chapterBO.getAllChapters();
+        List<ChapterDTO> chapters = chapterBO.getAllChapterDTOs();
         view.displayChapterList(chapters);
     }
 
     public void createChapter(String title) {
         ValidationResult result = chapterBO.createChapter(title);
-        
+
         if (result.isValid()) {
             view.displayMessage("Chapter created successfully.");
             showChapterList();
-        } 
-        
-        else {
+        } else {
             view.displayMessage(result.getMessage());
         }
     }
 
     public void openChapter(String id) {
-        Chapter chapter = chapterBO.getChapter(id);
+        ChapterDTO chapter = chapterBO.getChapterDTO(id);
         if (chapter != null) {
             view.displayChapter(chapter);
-        } 
-        else {
+        } else {
             view.displayMessage("Chapter not found.");
         }
     }
@@ -51,9 +48,7 @@ public class ChapterController {
         if (result.isValid()) {
             view.displayMessage("Chapter renamed successfully.");
             showChapterList();
-        } 
-        
-        else {
+        } else {
             view.displayMessage(result.getMessage());
         }
     }
@@ -72,9 +67,7 @@ public class ChapterController {
         if (result.isValid()) {
             view.displayMessage("Chapter deleted successfully.");
             showChapterList();
-        } 
-        
-        else {
+        } else {
             view.displayMessage(result.getMessage());
         }
     }
