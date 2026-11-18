@@ -5,13 +5,16 @@ import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
 import com.persianlearning.business.bo.GlossaryBO;
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
+import com.persianlearning.dto.GlossaryEntryDTO;
 import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 import com.persianlearning.model.GlossaryEntry;
 import com.persianlearning.patterns.observer.Observer;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -95,6 +98,20 @@ public class BusinessFacade implements IBusinessFacade {
     }
 
     @Override
+    public List<ChapterComponentDTO> getStructureDTO(String id) {
+        List<ChapterComponent> components = structureBO.getStructure(id);
+        List<ChapterComponentDTO> dtos = new ArrayList<>();
+        if (components != null) {
+            for (ChapterComponent c : components) {
+                if (c != null) {
+                    dtos.add(new ChapterComponentDTO(c.getComponentId(), c.getChapterId(), c.getType(), c.getOrderIndex(), c.getContent()));
+                }
+            }
+        }
+        return dtos;
+    }
+
+    @Override
     public ValidationResult configureStructure(String id, List<ComponentType> types) {
         return structureBO.configureStructure(id, types);
     }
@@ -104,6 +121,20 @@ public class BusinessFacade implements IBusinessFacade {
     @Override
     public List<ChapterComponent> getConfiguredComponents(String id) {
         return contentBO.getConfiguredComponents(id);
+    }
+
+    @Override
+    public List<ChapterComponentDTO> getConfiguredComponentDTOs(String id) {
+        List<ChapterComponent> components = contentBO.getConfiguredComponents(id);
+        List<ChapterComponentDTO> dtos = new ArrayList<>();
+        if (components != null) {
+            for (ChapterComponent c : components) {
+                if (c != null) {
+                    dtos.add(new ChapterComponentDTO(c.getComponentId(), c.getChapterId(), c.getType(), c.getOrderIndex(), c.getContent()));
+                }
+            }
+        }
+        return dtos;
     }
 
     @Override
@@ -139,8 +170,31 @@ public class BusinessFacade implements IBusinessFacade {
     }
 
     @Override
+    public List<GlossaryEntryDTO> getGlossaryEntryDTOs(String chapterId) {
+        List<GlossaryEntry> entries = glossaryBO.getEntries(chapterId);
+        List<GlossaryEntryDTO> dtos = new ArrayList<>();
+        if (entries != null) {
+            for (GlossaryEntry g : entries) {
+                if (g != null) {
+                    dtos.add(new GlossaryEntryDTO(g.getEntryId(), g.getChapterId(), g.getPersianWord(), g.getUrduMeaning()));
+                }
+            }
+        }
+        return dtos;
+    }
+
+    @Override
     public GlossaryEntry getGlossaryEntry(String entryId) {
         return glossaryBO.getEntry(entryId);
+    }
+
+    @Override
+    public GlossaryEntryDTO getGlossaryEntryDTO(String entryId) {
+        GlossaryEntry g = glossaryBO.getEntry(entryId);
+        if (g == null) {
+            return null;
+        }
+        return new GlossaryEntryDTO(g.getEntryId(), g.getChapterId(), g.getPersianWord(), g.getUrduMeaning());
     }
 
     @Override

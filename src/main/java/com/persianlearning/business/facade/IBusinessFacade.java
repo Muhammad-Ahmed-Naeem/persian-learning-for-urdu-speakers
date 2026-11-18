@@ -1,7 +1,9 @@
 package com.persianlearning.business.facade;
 
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
+import com.persianlearning.dto.GlossaryEntryDTO;
 import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
@@ -30,10 +32,12 @@ public interface IBusinessFacade {
     List<ComponentType> getSupportedComponents();
     List<Chapter> getAvailableChapters();
     List<ChapterComponent> getStructure(String id);
+    List<ChapterComponentDTO> getStructureDTO(String id);
     ValidationResult configureStructure(String id, List<ComponentType> types);
 
     // === UC-03: Instructional Content ===
     List<ChapterComponent> getConfiguredComponents(String id);
+    List<ChapterComponentDTO> getConfiguredComponentDTOs(String id);
     ValidationResult saveContent(String componentId, String content);
     ValidationResult removeContent(String componentId);
     boolean isChapterComplete(String id);
@@ -42,7 +46,9 @@ public interface IBusinessFacade {
     List<Chapter> getGlossaryChapters();
     ValidationResult addGlossaryEntry(String chapterId, String persian, String urdu);
     List<GlossaryEntry> getGlossaryEntries(String chapterId);
+    List<GlossaryEntryDTO> getGlossaryEntryDTOs(String chapterId);
     GlossaryEntry getGlossaryEntry(String entryId);
+    GlossaryEntryDTO getGlossaryEntryDTO(String entryId);
     ValidationResult updateGlossaryEntry(String entryId, String persian, String urdu);
     String getGlossaryDeleteWarning(String entryId);
     ValidationResult deleteGlossaryEntry(String entryId, boolean confirmed);
