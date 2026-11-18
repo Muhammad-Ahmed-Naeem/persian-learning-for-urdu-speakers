@@ -1,6 +1,12 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.model.Chapter;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
 import com.persianlearning.presentation.controller.ChapterController;
 
 import javax.swing.BorderFactory;
@@ -16,13 +22,14 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class ChapterView {
+public class ChapterView implements Observer {
+
+    private IBusinessFacade businessFacade;
     private ChapterController controller;
 
     private JFrame frame;
@@ -30,7 +37,7 @@ public class ChapterView {
     private DefaultListModel<String> listModel;
     private JList<String> chapterList;
     private JTextField titleField;
-    private List<Chapter> currentChapters;
+    private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
 
@@ -69,20 +76,59 @@ public class ChapterView {
         deleteButton.setName("chapter.delete");
         refreshButton.setName("chapter.refresh");
 
-        createButton.addActionListener(e -> { if (controller != null) controller.createChapter(titleField.getText()); });
+        createButton.addActionListener(e -> {
+            if (businessFacade != null) {
+                ValidationResult result = businessFacade.createChapter(titleField.getText());
+                if (result.isValid()) {
+                    displayMessage("Chapter created successfully.");
+                    titleField.setText("");
+                } else {
+                    displayMessage(result.getMessage());
+                }
+            } else if (controller != null) {
+                controller.createChapter(titleField.getText());
+            }
+        });
+
         renameButton.addActionListener(e -> {
-            if (controller != null) {
+            if (businessFacade != null) {
+                if (selectedChapterId != null) {
+                    ValidationResult result = businessFacade.renameChapter(selectedChapterId, titleField.getText());
+                    if (result.isValid()) {
+                        displayMessage("Chapter renamed successfully.");
+                    } else {
+                        displayMessage(result.getMessage());
+                    }
+                } else {
+                    displayMessage("Please select a chapter from the list to rename.");
+                }
+            } else if (controller != null) {
                 if (selectedChapterId != null) controller.renameChapter(selectedChapterId, titleField.getText());
                 else displayMessage("Please select a chapter from the list to rename.");
             }
         });
+
         deleteButton.addActionListener(e -> {
-            if (controller != null) {
+            if (businessFacade != null) {
+                if (selectedChapterId != null) {
+                    String warning = businessFacade.getDeleteWarning(selectedChapterId);
+                    displayDeleteWarning(warning);
+                } else {
+                    displayMessage("Please select a chapter to delete.");
+                }
+            } else if (controller != null) {
                 if (selectedChapterId != null) controller.requestDelete(selectedChapterId);
                 else displayMessage("Please select a chapter to delete.");
             }
         });
-        refreshButton.addActionListener(e -> { if (controller != null) controller.showChapterList(); });
+
+        refreshButton.addActionListener(e -> {
+            if (businessFacade != null) {
+                displayChapterList(businessFacade.getAllChapters());
+            } else if (controller != null) {
+                controller.showChapterList();
+            }
+        });
 
         JPanel inputPanel = new JPanel(new BorderLayout(8, 8));
         inputPanel.setOpaque(false);
@@ -98,7 +144,7 @@ public class ChapterView {
         actionPanel.add(createButton);
         inputPanel.add(actionPanel, BorderLayout.SOUTH);
 
-        // Chapters ki list 
+        // Chapters list
         listModel = new DefaultListModel<>();
         chapterList = new JList<>(listModel);
         chapterList.setName("chapter.list");
@@ -108,7 +154,7 @@ public class ChapterView {
             if (!e.getValueIsAdjusting()) {
                 int index = chapterList.getSelectedIndex();
                 if (index >= 0 && currentChapters != null && index < currentChapters.size()) {
-                    Chapter selected = currentChapters.get(index);
+                    ChapterDTO selected = currentChapters.get(index);
                     selectedChapterId = selected.getChapterId();
                     titleField.setText(selected.getTitle());
                 } else {
@@ -142,6 +188,10 @@ public class ChapterView {
         }
     }
 
+    public void setBusinessFacade(IBusinessFacade businessFacade) {
+        this.businessFacade = businessFacade;
+    }
+
     public void setController(ChapterController controller) {
         this.controller = controller;
     }
@@ -154,17 +204,38 @@ public class ChapterView {
         return mainPanel;
     }
 
-    //showing all chapters..
-    public void displayChapterList(List<Chapter> chapters) {
+    // Pull-style Observer update method
+    @Override
+    public void update(Observable subject) {
+        if (businessFacade != null) {
+            displayChapterList(businessFacade.getAllChapters());
+        } else if (subject instanceof ChapterBO) {
+            displayChapterList(((ChapterBO) subject).getAllChapterDTOs());
+        }
+    }
+
+    // Display list using ChapterDTO (Presentation Layer decouples from Chapter domain model)
+    public void displayChapterList(List<ChapterDTO> chapters) {
         this.currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
         listModel.clear();
         selectedChapterId = null;
-        for (Chapter c : currentChapters) {
+        for (ChapterDTO c : currentChapters) {
             listModel.addElement(c.getTitle());
         }
     }
 
-    public void displayChapter(Chapter chapter) {
+    // Overload for backward compatibility with domain models if needed
+    public void displayModelChapterList(List<Chapter> chapters) {
+        List<ChapterDTO> dtos = new ArrayList<>();
+        if (chapters != null) {
+            for (Chapter c : chapters) {
+                if (c != null) dtos.add(new ChapterDTO(c.getChapterId(), c.getTitle()));
+            }
+        }
+        displayChapterList(dtos);
+    }
+
+    public void displayChapter(ChapterDTO chapter) {
         if (chapter != null) {
             int selectedIndex = -1;
             if (currentChapters != null) {
@@ -181,8 +252,12 @@ public class ChapterView {
         }
     }
 
-    
-    //cascade delete warning msg
+    public void displayChapter(Chapter chapter) {
+        if (chapter != null) {
+            displayChapter(new ChapterDTO(chapter.getChapterId(), chapter.getTitle()));
+        }
+    }
+
     public void displayDeleteWarning(String message) {
         int choice = JOptionPane.showConfirmDialog(
                 frame,
@@ -191,8 +266,16 @@ public class ChapterView {
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE
         );
-        if (controller != null && selectedChapterId != null) {
-            controller.confirmDelete(selectedChapterId, choice == JOptionPane.YES_OPTION);
+        boolean confirmed = (choice == JOptionPane.YES_OPTION);
+        if (businessFacade != null && selectedChapterId != null) {
+            ValidationResult result = businessFacade.deleteChapter(selectedChapterId, confirmed);
+            if (result.isValid()) {
+                displayMessage("Chapter deleted successfully.");
+            } else {
+                displayMessage(result.getMessage());
+            }
+        } else if (controller != null && selectedChapterId != null) {
+            controller.confirmDelete(selectedChapterId, confirmed);
         }
     }
 

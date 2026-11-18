@@ -4,6 +4,8 @@ import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
 import com.persianlearning.business.bo.GlossaryBO;
+import com.persianlearning.business.facade.BusinessFacade;
+import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.dal.dao.IChapterComponentDAO;
 import com.persianlearning.dal.dao.IChapterDAO;
 import com.persianlearning.dal.dao.IGlossaryEntryDAO;
@@ -16,11 +18,11 @@ import com.persianlearning.presentation.controller.ChapterController;
 import com.persianlearning.presentation.controller.ChapterStructureController;
 import com.persianlearning.presentation.controller.GlossaryController;
 import com.persianlearning.presentation.view.AdminView;
+import com.persianlearning.presentation.view.AppTheme;
 import com.persianlearning.presentation.view.ChapterContentView;
 import com.persianlearning.presentation.view.ChapterStructureView;
 import com.persianlearning.presentation.view.ChapterView;
 import com.persianlearning.presentation.view.GlossaryView;
-import com.persianlearning.presentation.view.AppTheme;
 
 import javax.swing.SwingUtilities;
 
@@ -28,24 +30,27 @@ public class AppMain {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            // initialize DAO factory and DAOs
-        	AppTheme.apply();
+            AppTheme.apply();
+            // 1. DAL Layer initialization (Abstract Factory + Facade)
             IDAOFactory factory = AbstractDAOFactory.getInstance();
-            
+
             IChapterDAO chapterDAO = factory.createChapterDAO();
             IChapterComponentDAO componentDAO = factory.createChapterComponentDAO();
             IGlossaryEntryDAO glossaryDAO = factory.createGlossaryEntryDAO();
 
-            // Facade
+            // DAL Facade (retained between BLL and DAL)
             IDALFacade dalFacade = new DALFacade(chapterDAO, componentDAO, glossaryDAO);
 
-            // all business objects
+            // 2. Business Objects
             ChapterBO chapterBO = new ChapterBO(dalFacade);
             ChapterStructureBO structureBO = new ChapterStructureBO(dalFacade);
             ChapterContentBO contentBO = new ChapterContentBO(dalFacade);
             GlossaryBO glossaryBO = new GlossaryBO(dalFacade);
 
-            // all views
+            // 3. Business Facade (between Presentation and Business layers)
+            IBusinessFacade businessFacade = new BusinessFacade(chapterBO, structureBO, contentBO, glossaryBO);
+
+            // 4. Views
             AdminView adminView = new AdminView();
             ChapterView chapterView = new ChapterView();
             ChapterStructureView structureView = new ChapterStructureView();
@@ -59,17 +64,20 @@ public class AppMain {
             adminView.setContentView(contentView);
             adminView.setGlossaryView(glossaryView);
 
-            // controllers
+            // Wire ChapterView to BusinessFacade and register as Observer (Pull model)
+            chapterView.setBusinessFacade(businessFacade);
+            businessFacade.addChapterObserver(chapterView);
+
+            // Wire controllers (retained for backward compatibility across use cases)
             ChapterController chapterController = new ChapterController(chapterBO, chapterView);
             ChapterStructureController structureController = new ChapterStructureController(structureBO, structureView);
             ChapterContentController contentController = new ChapterContentController(contentBO, contentView);
             GlossaryController glossaryController = new GlossaryController(glossaryBO, glossaryView);
 
-            // Load initial chapter list
-            chapterController.showChapterList();
+            // Initial load of chapter list via BusinessFacade DTOs
+            chapterView.displayChapterList(businessFacade.getAllChapters());
 
             adminView.wireBackNavigation();
-
             adminView.showMainMenu();
         });
     }
