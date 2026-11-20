@@ -13,10 +13,6 @@ import com.persianlearning.dal.facade.DALFacade;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dal.factory.AbstractDAOFactory;
 import com.persianlearning.dal.factory.IDAOFactory;
-import com.persianlearning.presentation.controller.ChapterContentController;
-import com.persianlearning.presentation.controller.ChapterController;
-import com.persianlearning.presentation.controller.ChapterStructureController;
-import com.persianlearning.presentation.controller.GlossaryController;
 import com.persianlearning.presentation.view.AdminView;
 import com.persianlearning.presentation.view.AppTheme;
 import com.persianlearning.presentation.view.ChapterContentView;
@@ -41,38 +37,37 @@ public class AppMain {
             // DAL Facade (retained between BLL and DAL)
             IDALFacade dalFacade = new DALFacade(chapterDAO, componentDAO, glossaryDAO);
 
-            // 2. Business Objects
+            // 2. Business Objects (encapsulated in BLL)
             ChapterBO chapterBO = new ChapterBO(dalFacade);
             ChapterStructureBO structureBO = new ChapterStructureBO(dalFacade);
             ChapterContentBO contentBO = new ChapterContentBO(dalFacade);
             GlossaryBO glossaryBO = new GlossaryBO(dalFacade);
 
-            // 3. Business Facade (between Presentation and Business layers)
+            // 3. Business Facade (Sole entry point from Presentation to Business Logic Layer)
             IBusinessFacade businessFacade = new BusinessFacade(chapterBO, structureBO, contentBO, glossaryBO);
 
-            // 4. Views
+            // 4. Presentation Layer (Views talk ONLY to IBusinessFacade)
             AdminView adminView = new AdminView();
             ChapterView chapterView = new ChapterView();
             ChapterStructureView structureView = new ChapterStructureView();
             ChapterContentView contentView = new ChapterContentView();
             GlossaryView glossaryView = new GlossaryView();
 
-            // Wire views
-            adminView.setChapterBO(chapterBO);
+            // Wire BusinessFacade to Views
+            adminView.setBusinessFacade(businessFacade);
+            chapterView.setBusinessFacade(businessFacade);
+            structureView.setBusinessFacade(businessFacade);
+            contentView.setBusinessFacade(businessFacade);
+            glossaryView.setBusinessFacade(businessFacade);
+
+            // Wire Views into Admin Dashboard
             adminView.setChapterView(chapterView);
             adminView.setStructureView(structureView);
             adminView.setContentView(contentView);
             adminView.setGlossaryView(glossaryView);
 
-            // Wire ChapterView to BusinessFacade and register as Observer (Pull model)
-            chapterView.setBusinessFacade(businessFacade);
+            // Register ChapterView as Pull-style Observer of Chapter updates via BusinessFacade
             businessFacade.addChapterObserver(chapterView);
-
-            // Wire controllers (retained for backward compatibility across use cases)
-            ChapterController chapterController = new ChapterController(chapterBO, chapterView);
-            ChapterStructureController structureController = new ChapterStructureController(structureBO, structureView);
-            ChapterContentController contentController = new ChapterContentController(contentBO, contentView);
-            GlossaryController glossaryController = new GlossaryController(glossaryBO, glossaryView);
 
             // Initial load of chapter list via BusinessFacade DTOs
             chapterView.displayChapterList(businessFacade.getAllChapters());

@@ -11,6 +11,13 @@ import com.persianlearning.presentation.view.ChapterStructureView;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * @deprecated Retained strictly as a legacy adapter for backward compatibility
+ * with existing unit and integration test suites. The active application uses
+ * {@link com.persianlearning.business.facade.IBusinessFacade} as the single entry
+ * point from the Presentation Layer into the Business Logic Layer.
+ */
+@Deprecated
 public class ChapterStructureController {
     private final ChapterStructureBO structureBO;
     private final ChapterStructureView view;
