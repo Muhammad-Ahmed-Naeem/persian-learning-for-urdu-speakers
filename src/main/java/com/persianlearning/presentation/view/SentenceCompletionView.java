@@ -1,6 +1,7 @@
 package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.QuestionDTO;
 import com.persianlearning.model.AlternativeCompletion;
 import com.persianlearning.model.SentenceCompletionQuestion;
@@ -12,6 +13,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -20,6 +22,7 @@ import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
@@ -47,10 +50,20 @@ public class SentenceCompletionView {
     private JTextArea promptArea;
     private JTextArea sentenceArea;
     private JTextArea modelAnswerArea;
+    private JButton reloadButton;
+    private JButton newButton;
+    private JButton editButton;
+    private final CardLayout detailLayout = new CardLayout();
+    private JPanel detailCards;
+    private SentenceCompletionEditorPanel editor;
+    private SentenceCompletionQuestion selectedQuestion;
+    private String editingQuestionId;
+    private boolean editorOpen;
     private String currentChapterId;
     private Runnable onBack;
     private SwingWorker<List<QuestionDTO>, Void> questionLoader;
     private SwingWorker<SentenceCompletionQuestion, Void> detailLoader;
+    private SwingWorker<ValidationResult, Void> saveWorker;
 
     public SentenceCompletionView() {
         initUI();
@@ -96,8 +109,13 @@ public class SentenceCompletionView {
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
         JPanel questionPanel = buildQuestionPanel();
-        JPanel detailPanel = buildDetailPanel();
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, questionPanel, detailPanel);
+        detailCards = new JPanel(detailLayout);
+        detailCards.setOpaque(false);
+        detailCards.add(buildDetailPanel(), "details");
+        editor = new SentenceCompletionEditorPanel(this::saveQuestion, this::closeEditor,
+                this::confirmAlternativeRemoval);
+        detailCards.add(editor, "editor");
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, questionPanel, detailCards);
         split.setBorder(BorderFactory.createEmptyBorder());
         split.setDividerLocation(275);
         split.setResizeWeight(0.32);
@@ -106,12 +124,13 @@ public class SentenceCompletionView {
         statusLabel = AppTheme.captionLabel("Select a chapter to load questions.");
         statusLabel.setName("sentenceCompletion.status");
         mainPanel.add(statusLabel, BorderLayout.SOUTH);
+        updateQuestionActions();
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Sentence Completion - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-            frame.setSize(860, 600);
-            frame.setMinimumSize(new Dimension(650, 470));
+            frame.setSize(900, 690);
+            frame.setMinimumSize(new Dimension(730, 625));
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
             frame.addWindowListener(new WindowAdapter() {
@@ -140,7 +159,7 @@ public class SentenceCompletionView {
             }
         });
 
-        JButton reloadButton = AppTheme.secondaryButton("Reload");
+        reloadButton = AppTheme.secondaryButton("Reload");
         reloadButton.setName("sentenceCompletion.reload");
         reloadButton.addActionListener(e -> loadQuestions());
 
@@ -156,6 +175,18 @@ public class SentenceCompletionView {
         panel.setOpaque(false);
         panel.add(controls, BorderLayout.NORTH);
         panel.add(scrollPane(questionList), BorderLayout.CENTER);
+
+        newButton = AppTheme.primaryButton("New question");
+        newButton.setName("sentenceCompletion.new");
+        newButton.addActionListener(event -> clearForm());
+        editButton = AppTheme.secondaryButton("Edit selected");
+        editButton.setName("sentenceCompletion.edit");
+        editButton.addActionListener(event -> openEditor(selectedQuestion));
+        JPanel actions = new JPanel(new GridLayout(1, 2, 6, 0));
+        actions.setOpaque(false);
+        actions.add(newButton);
+        actions.add(editButton);
+        panel.add(actions, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -186,7 +217,7 @@ public class SentenceCompletionView {
         return field;
     }
 
-    private static DefaultListCellRenderer plainTextRenderer() {
+    static DefaultListCellRenderer plainTextRenderer() {
         DefaultListCellRenderer renderer = new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index,
@@ -234,6 +265,10 @@ public class SentenceCompletionView {
     }
 
     public void openForChapter(String chapterId, String chapterTitle) {
+        if (saveWorker != null) {
+            return;
+        }
+        closeEditor();
         currentChapterId = chapterId;
         if (chapterTitle != null && !chapterTitle.trim().isEmpty()) {
             chapterTitleLabel.setText("Chapter: " + chapterTitle);
@@ -260,6 +295,13 @@ public class SentenceCompletionView {
     }
 
     public void loadQuestions() {
+        loadQuestions(null);
+    }
+
+    private void loadQuestions(String saveMessage) {
+        if (saveWorker != null) {
+            return;
+        }
         cancelQuestionLoad();
         cancelDetailLoad();
         questionList.clearSelection();
@@ -294,23 +336,36 @@ public class SentenceCompletionView {
                     for (QuestionDTO question : get()) {
                         questions.addElement(question);
                     }
-                    if (questions.isEmpty()) {
+                    if (saveMessage != null) {
+                        statusLabel.setText(saveMessage);
+                    } else if (questions.isEmpty()) {
                         statusLabel.setText("No sentence-completion questions are saved for this chapter.");
                     } else {
                         statusLabel.setText("Select a question to view its details.");
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
-                    statusLabel.setText("Loading questions was interrupted. Select Reload to try again.");
+                    showListFailure(saveMessage, "Loading questions was interrupted.");
                 } catch (ExecutionException failure) {
-                    statusLabel.setText("Could not load questions. Select Reload to try again.");
+                    showListFailure(saveMessage, "Could not load questions.");
                 }
             }
         };
         questionLoader.execute();
     }
 
+    private void showListFailure(String saveMessage, String readMessage) {
+        if (saveMessage != null) {
+            statusLabel.setText(saveMessage + " Select Reload to refresh the list.");
+        } else {
+            statusLabel.setText(readMessage + " Select Reload to try again.");
+        }
+    }
+
     private void loadSelectedQuestion() {
+        if (editorOpen) {
+            return;
+        }
         cancelDetailLoad();
         clearQuestionDetails();
         QuestionDTO selected = questionList.getSelectedValue();
@@ -337,6 +392,7 @@ public class SentenceCompletionView {
                     return;
                 }
                 detailLoader = null;
+                updateQuestionActions();
                 try {
                     SentenceCompletionQuestion question = get();
                     if (question == null) {
@@ -353,10 +409,13 @@ public class SentenceCompletionView {
                 }
             }
         };
+        updateQuestionActions();
         detailLoader.execute();
     }
 
     private void showQuestionDetails(SentenceCompletionQuestion question) {
+        selectedQuestion = question;
+        updateQuestionActions();
         promptArea.setText(question.getPrompt());
         sentenceArea.setText(question.getIncompleteSentence());
         modelAnswerArea.setText(question.getModelCompletion());
@@ -369,6 +428,8 @@ public class SentenceCompletionView {
     }
 
     private void clearQuestionDetails() {
+        selectedQuestion = null;
+        updateQuestionActions();
         promptArea.setText("");
         sentenceArea.setText("");
         modelAnswerArea.setText("");
@@ -391,8 +452,101 @@ public class SentenceCompletionView {
         }
     }
 
+    private void openEditor(SentenceCompletionQuestion question) {
+        if (!newButton.isEnabled()) {
+            return;
+        }
+        cancelDetailLoad();
+        editingQuestionId = null;
+        if (question != null) {
+            editingQuestionId = question.getQuestionId();
+        }
+        editor.open(question);
+        editorOpen = true;
+        detailLayout.show(detailCards, "editor");
+        updateQuestionActions();
+    }
+
+    private void closeEditor() {
+        if (editorOpen && saveWorker == null) {
+            editorOpen = false;
+            editingQuestionId = null;
+            detailLayout.show(detailCards, "details");
+            updateQuestionActions();
+        }
+    }
+
+    private void updateQuestionActions() {
+        boolean chapterReady = currentChapterId != null && !currentChapterId.trim().isEmpty()
+                && businessFacade != null;
+        questionList.setEnabled(!editorOpen);
+        reloadButton.setEnabled(chapterReady && saveWorker == null);
+        newButton.setEnabled(chapterReady && !editorOpen && detailLoader == null);
+        editButton.setEnabled(chapterReady && !editorOpen && selectedQuestion != null);
+    }
+
+    protected boolean confirmAlternativeRemoval(String answer) {
+        return !GraphicsEnvironment.isHeadless()
+                && JOptionPane.showConfirmDialog(frame, "Remove this accepted alternative?\n\n" + answer,
+                "Remove alternative", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
     public void saveQuestion() {
-        // TODO: Form se sawal aur jawabat business facade ko bhejo.
+        if (!editorOpen || saveWorker != null) {
+            return;
+        }
+        if (editor.hasUnappliedAlternative()) {
+            editor.showStatus("Select Add or Update to apply the alternative you typed before saving.");
+            return;
+        }
+
+        IBusinessFacade facade = businessFacade;
+        String chapterId = currentChapterId;
+        String questionId = editingQuestionId;
+        String prompt = editor.getPrompt();
+        String sentence = editor.getSentence();
+        String modelAnswer = editor.getModelAnswer();
+        List<AlternativeCompletion> accepted = editor.getAlternatives();
+
+        editor.setBusy(true);
+        editor.showStatus("Saving question...");
+        saveWorker = new SwingWorker<ValidationResult, Void>() {
+            @Override
+            protected ValidationResult doInBackground() {
+                if (questionId == null) {
+                    return facade.createSentenceCompletion(chapterId, prompt, sentence, modelAnswer, accepted);
+                }
+                return facade.updateSentenceCompletion(questionId, prompt, sentence, modelAnswer, accepted);
+            }
+
+            @Override
+            protected void done() {
+                saveWorker = null;
+                editor.setBusy(false);
+                updateQuestionActions();
+                try {
+                    ValidationResult result = get();
+                    if (!result.isValid()) {
+                        // Ghalti par form ka matn aur jawabat sambhal kar rakho.
+                        editor.showValidationError(result);
+                        return;
+                    }
+                    closeEditor();
+                    if (questionId == null) {
+                        loadQuestions("Question created.");
+                    } else {
+                        loadQuestions("Question updated.");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    editor.showStatus("Saving was interrupted. Select Reload to check the list before trying again.");
+                } catch (ExecutionException failure) {
+                    editor.showStatus("Could not confirm the save. Select Reload to check the list before trying again.");
+                }
+            }
+        };
+        updateQuestionActions();
+        saveWorker.execute();
     }
 
     public void deleteQuestion() {
@@ -408,7 +562,7 @@ public class SentenceCompletionView {
     }
 
     public void clearForm() {
-        // TODO: Edit form ke input saaf karo.
+        openEditor(null);
     }
 
     JPanel getContentPanel() {
@@ -416,6 +570,10 @@ public class SentenceCompletionView {
     }
 
     private void goBack() {
+        if (editorOpen) {
+            closeEditor();
+            return;
+        }
         setVisible(false);
         if (onBack != null) {
             onBack.run();
