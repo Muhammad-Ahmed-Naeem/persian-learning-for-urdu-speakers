@@ -2,6 +2,7 @@ package com.persianlearning.dal.dao.mysql;
 
 import com.persianlearning.dal.dao.IQuestionDAO;
 import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dal.exception.DuplicateAlternativeCompletionException;
 import com.persianlearning.model.AlternativeCompletion;
 import com.persianlearning.model.ExerciseType;
 import com.persianlearning.model.Question;
@@ -357,6 +358,11 @@ public class QuestionMySQLDAO implements IQuestionDAO {
                 rollback(connection, failure);
                 throw failure;
             }
+        } catch (DuplicateAlternativeCompletionException duplicate) {
+            if (duplicate.getSuppressed().length != 0) {
+                throw new DataAccessException("Unable to save the sentence-completion question.", duplicate);
+            }
+            throw duplicate;
         } catch (SQLException failure) {
             throw new DataAccessException("Unable to save the sentence-completion question.", failure);
         }
@@ -446,7 +452,45 @@ public class QuestionMySQLDAO implements IQuestionDAO {
                 stmt.setInt(4, alternative.getOrderIndex());
                 stmt.addBatch();
             }
-            stmt.executeBatch();
+            try {
+                stmt.executeBatch();
+            } catch (SQLException failure) {
+                if (isDuplicateAlternativeText(failure)) {
+                    throw new DuplicateAlternativeCompletionException(failure);
+                }
+                throw failure;
+            }
+        }
+
+        if (!question.getAlternatives().isEmpty()) {
+            checkAlternativeAgainstModelCompletion(connection, question);
+        }
+    }
+
+    private boolean isDuplicateAlternativeText(SQLException failure) {
+        for (SQLException error = failure; error != null; error = error.getNextException()) {
+            String message = error.getMessage();
+            if (error.getErrorCode() == 1062 && message != null
+                    && (message.endsWith("'uq_alt_completion_text'")
+                    || message.endsWith(".uq_alt_completion_text'"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void checkAlternativeAgainstModelCompletion(Connection connection, SentenceCompletionQuestion question)
+            throws SQLException {
+        // Model aur alternatives ka muqabla column ke apne collation se karo.
+        String sql = "SELECT 1 FROM alternative_completion WHERE question_id = ? AND alternative_text = ? LIMIT 1";
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, question.getQuestionId());
+            stmt.setString(2, question.getModelCompletion());
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (rows.next()) {
+                    throw new DuplicateAlternativeCompletionException(null);
+                }
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dal.exception.DuplicateAlternativeCompletionException;
 import com.persianlearning.model.AlternativeCompletion;
 import com.persianlearning.model.ExerciseType;
 import com.persianlearning.model.SentenceCompletionQuestion;
@@ -133,6 +134,22 @@ class SentenceCompletionBOSaveTest {
         assertEquals("Could not confirm the save. Reload the question list before trying again.", result.getMessage());
         assertEquals(2, storage.calls);
         assertEquals(MODEL_ANSWER, storage.saved.getModelCompletion());
+    }
+
+    @Test
+    void reportsDatabaseDuplicatesOnAlternativesAndKeepsThePreviousVersion() {
+        assertTrue(facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, MODEL_ANSWER, null).isValid());
+        SentenceCompletionQuestion previous = storage.saved;
+        storage.failure = new DuplicateAlternativeCompletionException(new SQLException("Test duplicate alternative"));
+
+        ValidationResult result = facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, MODEL_ANSWER,
+                Arrays.asList(new AlternativeCompletion(null, null, "\u06a9\u062a\u0627\u0628", 1),
+                        new AlternativeCompletion(null, null, "\u06a9\u0650\u062a\u0627\u0628", 2)));
+
+        assertError("alternatives", result);
+        assertEquals("Each accepted completion must be different, including the model completion.", result.getMessage());
+        assertEquals(2, storage.calls);
+        assertEquals(previous, storage.saved);
     }
 
     @Test

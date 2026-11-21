@@ -3,6 +3,7 @@ package com.persianlearning.business.bo;
 import com.persianlearning.business.validation.SentenceCompletionValidator;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dal.exception.DuplicateAlternativeCompletionException;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.QuestionDTO;
@@ -116,6 +117,9 @@ public class SentenceCompletionBO {
                         "Select an existing chapter with Sentence Completion enabled.");
             }
             return ValidationResult.error("questionId", QUESTION_NOT_FOUND);
+        } catch (DuplicateAlternativeCompletionException duplicate) {
+            return ValidationResult.error("alternatives",
+                    "Each accepted completion must be different, including the model completion.");
         } catch (DataAccessException failure) {
             LOGGER.log(Level.WARNING, "Could not confirm the sentence-completion save.", failure);
             return ValidationResult.error("general",
