@@ -93,4 +93,6 @@ public interface IBusinessFacade {
     ValidationResult updateTranslationQuestion(String questionId, String prompt, String sourceText, String modelTranslation, List<com.persianlearning.model.AlternativeTranslation> alternatives);
     String getTranslationDeleteWarning(String questionId);
     ValidationResult deleteTranslationQuestion(String questionId, boolean confirmed);
+    default boolean moveTranslationQuestionUp(String chapterId, String questionId) { return false; }
+    default boolean moveTranslationQuestionDown(String chapterId, String questionId) { return false; }
 }

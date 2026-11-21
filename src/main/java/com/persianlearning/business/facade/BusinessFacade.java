@@ -533,4 +533,20 @@ public class BusinessFacade implements IBusinessFacade {
             return ValidationResult.ok();
         }
     }
+
+    @Override
+    public boolean moveTranslationQuestionUp(String chapterId, String questionId) {
+        if (translationBO != null) {
+            return translationBO.moveQuestionUp(chapterId, questionId);
+        }
+        return false;
+    }
+
+    @Override
+    public boolean moveTranslationQuestionDown(String chapterId, String questionId) {
+        if (translationBO != null) {
+            return translationBO.moveQuestionDown(chapterId, questionId);
+        }
+        return false;
+    }
 }

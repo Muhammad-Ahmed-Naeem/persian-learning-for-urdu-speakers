@@ -6,10 +6,15 @@ import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.QuestionDTO;
 import com.persianlearning.model.AlternativeTranslation;
+import com.persianlearning.model.ExerciseType;
+import com.persianlearning.model.Question;
 import com.persianlearning.model.TranslationQuestion;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 // UC-08 BO - Member 4
 public class TranslationBO {
@@ -21,40 +26,283 @@ public class TranslationBO {
     }
 
     public List<QuestionDTO> getQuestions(String chapterId) {
-        // TODO: get translation questions from dalFacade and convert them to DTOs
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Question> questions = dalFacade.getQuestionsByChapterAndType(chapterId.trim(), ExerciseType.TRANSLATION);
+        if (questions == null || questions.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<QuestionDTO> dtoList = new ArrayList<>();
+        for (Question q : questions) {
+            if (q != null) {
+                QuestionDTO dto = new QuestionDTO(
+                        q.getQuestionId(),
+                        q.getChapterId(),
+                        q.getExerciseType(),
+                        q.getPrompt(),
+                        q.getDisplayOrder()
+                );
+                dto.setSourceText(q.getSourceText());
+                dto.setModelAnswer(q.getModelAnswer());
+
+                List<AlternativeAnswerDTO> alts = getAlternatives(q.getQuestionId());
+                dto.setAlternativeTranslations(alts);
+                dtoList.add(dto);
+            }
+        }
+        return dtoList;
     }
 
     public TranslationQuestion getQuestion(String questionId) {
-        // TODO: load translation question and its alternatives by id from dalFacade
-        return null;
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return null;
+        }
+
+        Question q = dalFacade.getQuestionById(questionId.trim());
+        if (q == null || q.getExerciseType() != ExerciseType.TRANSLATION) {
+            return null;
+        }
+
+        TranslationQuestion tq = new TranslationQuestion(
+                q.getQuestionId(),
+                q.getChapterId(),
+                q.getPrompt(),
+                q.getDisplayOrder(),
+                q.getSourceText(),
+                q.getModelAnswer()
+        );
+
+        List<AlternativeTranslation> alts = dalFacade.getTranslationsByQuestionId(questionId.trim());
+        if (alts != null) {
+            alts.sort(Comparator.comparingInt(AlternativeTranslation::getOrderIndex));
+            tq.setAlternatives(alts);
+        } else {
+            tq.setAlternatives(new ArrayList<>());
+        }
+
+        return tq;
     }
 
     public List<AlternativeAnswerDTO> getAlternatives(String questionId) {
-        // TODO: fetch accepted alternative translations for this question as DTOs
-        return Collections.emptyList();
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<AlternativeTranslation> alts = dalFacade.getTranslationsByQuestionId(questionId.trim());
+        if (alts == null || alts.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<AlternativeAnswerDTO> dtoList = new ArrayList<>();
+        for (AlternativeTranslation alt : alts) {
+            if (alt != null) {
+                dtoList.add(new AlternativeAnswerDTO(
+                        alt.getAltId(),
+                        alt.getAlternativeText(),
+                        alt.getOrderIndex()
+                ));
+            }
+        }
+        dtoList.sort(Comparator.comparingInt(AlternativeAnswerDTO::getOrderIndex));
+        return dtoList;
     }
 
     public ValidationResult createQuestion(String chapterId, String prompt, String sourceText, String modelTranslation, List<AlternativeTranslation> alternatives) {
-        // TODO:
-        // 1. validate with TranslationValidator
-        // 2. check chapter exists
-        // 3. save question and alternative translations via dalFacade
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return ValidationResult.error("chapterId", "Chapter ID cannot be empty.");
+        }
+
+        if (dalFacade.getChapterById(chapterId.trim()) == null) {
+            return ValidationResult.error("chapterId", "Selected chapter does not exist.");
+        }
+
+        ValidationResult validation = TranslationValidator.validate(prompt, sourceText, modelTranslation, alternatives);
+        if (!validation.isValid()) {
+            return validation;
+        }
+
+        int nextOrder = 1;
+        List<Question> existing = dalFacade.getQuestionsByChapterId(chapterId.trim());
+        if (existing != null) {
+            for (Question q : existing) {
+                if (q != null && q.getDisplayOrder() >= nextOrder) {
+                    nextOrder = q.getDisplayOrder() + 1;
+                }
+            }
+        }
+
+        String questionId = UUID.randomUUID().toString();
+        Question question = new Question(questionId, chapterId.trim(), ExerciseType.TRANSLATION, prompt.trim(), nextOrder);
+        question.setSourceText(sourceText.trim());
+        question.setModelAnswer(modelTranslation.trim());
+
+        boolean saved = dalFacade.addQuestion(question);
+        if (!saved) {
+            return ValidationResult.error("general", "Could not save translation question to database.");
+        }
+
+        if (alternatives != null && !alternatives.isEmpty()) {
+            int orderIndex = 0;
+            for (AlternativeTranslation alt : alternatives) {
+                String altId = (alt.getAltId() != null && !alt.getAltId().trim().isEmpty())
+                        ? alt.getAltId().trim()
+                        : UUID.randomUUID().toString();
+                AlternativeTranslation toSave = new AlternativeTranslation(
+                        altId,
+                        questionId,
+                        alt.getAlternativeText().trim(),
+                        orderIndex++
+                );
+                boolean altSaved = dalFacade.addTranslation(toSave);
+                if (!altSaved) {
+                    // Rollback to avoid partial or malformed record (BR-14, NFR-RL-02)
+                    dalFacade.deleteQuestionCascade(questionId);
+                    return ValidationResult.error("general", "Failed to save alternative translations. Operation rolled back.");
+                }
+            }
+        }
+
         return ValidationResult.ok();
     }
 
     public ValidationResult updateQuestion(String questionId, String prompt, String sourceText, String modelTranslation, List<AlternativeTranslation> alternatives) {
-        // TODO: validate inputs and update question and alternatives in database
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return ValidationResult.error("questionId", "Question ID cannot be empty.");
+        }
+
+        Question existing = dalFacade.getQuestionById(questionId.trim());
+        if (existing == null || existing.getExerciseType() != ExerciseType.TRANSLATION) {
+            return ValidationResult.error("questionId", "Translation question not found.");
+        }
+
+        ValidationResult validation = TranslationValidator.validate(prompt, sourceText, modelTranslation, alternatives);
+        if (!validation.isValid()) {
+            return validation;
+        }
+
+        String oldPrompt = existing.getPrompt();
+        String oldSource = existing.getSourceText();
+        String oldModel = existing.getModelAnswer();
+
+        existing.setPrompt(prompt.trim());
+        existing.setSourceText(sourceText.trim());
+        existing.setModelAnswer(modelTranslation.trim());
+
+        boolean updated = dalFacade.updateQuestion(existing);
+        if (!updated) {
+            // Restore previous in-memory state on failed update (BR-15)
+            existing.setPrompt(oldPrompt);
+            existing.setSourceText(oldSource);
+            existing.setModelAnswer(oldModel);
+            return ValidationResult.error("general", "Failed to update question in database.");
+        }
+
+        dalFacade.deleteTranslationsByQuestionId(questionId.trim());
+        if (alternatives != null && !alternatives.isEmpty()) {
+            int orderIndex = 0;
+            for (AlternativeTranslation alt : alternatives) {
+                String altId = (alt.getAltId() != null && !alt.getAltId().trim().isEmpty())
+                        ? alt.getAltId().trim()
+                        : UUID.randomUUID().toString();
+                AlternativeTranslation toSave = new AlternativeTranslation(
+                        altId,
+                        questionId.trim(),
+                        alt.getAlternativeText().trim(),
+                        orderIndex++
+                );
+                dalFacade.addTranslation(toSave);
+            }
+        }
+
         return ValidationResult.ok();
     }
 
     public String getDeleteWarning(String questionId) {
-        // TODO: return warning message for deleting translation question and alternatives
-        return "Are you sure you want to delete this translation question and its alternative translations?";
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return "Are you sure you want to delete this translation question?";
+        }
+
+        List<AlternativeTranslation> alts = dalFacade.getTranslationsByQuestionId(questionId.trim());
+        int altCount = (alts != null) ? alts.size() : 0;
+
+        return "Are you sure you want to delete this translation question? "
+                + "This will permanently remove the question, its model translation, and "
+                + altCount + " dependent alternative translation(s).";
     }
 
     public ValidationResult deleteQuestion(String questionId, boolean confirmed) {
-        // TODO: delete question and alternatives if confirmed is true
+        if (!confirmed) {
+            return ValidationResult.ok();
+        }
+
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return ValidationResult.error("questionId", "Question ID cannot be empty.");
+        }
+
+        boolean deleted = dalFacade.deleteQuestionCascade(questionId.trim());
+        if (!deleted) {
+            return ValidationResult.error("general", "Could not delete question from database.");
+        }
+
         return ValidationResult.ok();
+    }
+
+    public boolean moveQuestionUp(String chapterId, String questionId) {
+        if (chapterId == null || questionId == null) return false;
+        List<Question> list = dalFacade.getQuestionsByChapterAndType(chapterId.trim(), ExerciseType.TRANSLATION);
+        if (list == null || list.size() < 2) return false;
+
+        list.sort(Comparator.comparingInt(Question::getDisplayOrder));
+        int targetIdx = -1;
+        for (int i = 0; i < list.size(); i++) {
+            if (questionId.equals(list.get(i).getQuestionId())) {
+                targetIdx = i;
+                break;
+            }
+        }
+
+        if (targetIdx <= 0) return false; // Already at the top
+
+        Question current = list.get(targetIdx);
+        Question prev = list.get(targetIdx - 1);
+
+        int tempOrder = current.getDisplayOrder();
+        current.setDisplayOrder(prev.getDisplayOrder());
+        prev.setDisplayOrder(tempOrder);
+
+        dalFacade.updateQuestionOrder(current.getQuestionId(), current.getDisplayOrder());
+        dalFacade.updateQuestionOrder(prev.getQuestionId(), prev.getDisplayOrder());
+        return true;
+    }
+
+    public boolean moveQuestionDown(String chapterId, String questionId) {
+        if (chapterId == null || questionId == null) return false;
+        List<Question> list = dalFacade.getQuestionsByChapterAndType(chapterId.trim(), ExerciseType.TRANSLATION);
+        if (list == null || list.size() < 2) return false;
+
+        list.sort(Comparator.comparingInt(Question::getDisplayOrder));
+        int targetIdx = -1;
+        for (int i = 0; i < list.size(); i++) {
+            if (questionId.equals(list.get(i).getQuestionId())) {
+                targetIdx = i;
+                break;
+            }
+        }
+
+        if (targetIdx < 0 || targetIdx >= list.size() - 1) return false; // Already at the bottom
+
+        Question current = list.get(targetIdx);
+        Question next = list.get(targetIdx + 1);
+
+        int tempOrder = current.getDisplayOrder();
+        current.setDisplayOrder(next.getDisplayOrder());
+        next.setDisplayOrder(tempOrder);
+
+        dalFacade.updateQuestionOrder(current.getQuestionId(), current.getDisplayOrder());
+        dalFacade.updateQuestionOrder(next.getQuestionId(), next.getDisplayOrder());
+        return true;
     }
 }
