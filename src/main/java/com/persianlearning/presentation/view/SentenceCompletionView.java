@@ -50,15 +50,18 @@ public class SentenceCompletionView {
     private JTextArea promptArea;
     private JTextArea sentenceArea;
     private JTextArea modelAnswerArea;
+    private JButton backButton;
     private JButton reloadButton;
     private JButton newButton;
     private JButton editButton;
+    private JButton deleteButton;
     private final CardLayout detailLayout = new CardLayout();
     private JPanel detailCards;
     private SentenceCompletionEditorPanel editor;
     private SentenceCompletionQuestion selectedQuestion;
     private String editingQuestionId;
     private boolean editorOpen;
+    private boolean deletingQuestion;
     private String currentChapterId;
     private Runnable onBack;
     private SwingWorker<List<QuestionDTO>, Void> questionLoader;
@@ -89,9 +92,9 @@ public class SentenceCompletionView {
                 BorderFactory.createEmptyBorder(10, 16, 10, 16)
         ));
 
-        JButton backBtn = AppTheme.backButton();
-        backBtn.setName("sentenceCompletion.back");
-        backBtn.addActionListener(e -> goBack());
+        backButton = AppTheme.backButton();
+        backButton.setName("sentenceCompletion.back");
+        backButton.addActionListener(e -> goBack());
 
         JLabel titleLabel = AppTheme.headingLabel("Sentence Completion");
         titleLabel.setForeground(AppTheme.ACCENT);
@@ -104,7 +107,7 @@ public class SentenceCompletionView {
         titleBlock.add(titleLabel);
         titleBlock.add(chapterTitleLabel);
 
-        headerPanel.add(backBtn, BorderLayout.WEST);
+        headerPanel.add(backButton, BorderLayout.WEST);
         headerPanel.add(titleBlock, BorderLayout.CENTER);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
@@ -186,7 +189,15 @@ public class SentenceCompletionView {
         actions.setOpaque(false);
         actions.add(newButton);
         actions.add(editButton);
-        panel.add(actions, BorderLayout.SOUTH);
+        deleteButton = AppTheme.dangerButton("Delete selected");
+        deleteButton.setName("sentenceCompletion.delete");
+        deleteButton.addActionListener(event -> deleteQuestion());
+
+        JPanel footer = new JPanel(new BorderLayout(0, 6));
+        footer.setOpaque(false);
+        footer.add(actions, BorderLayout.NORTH);
+        footer.add(deleteButton, BorderLayout.SOUTH);
+        panel.add(footer, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -265,7 +276,7 @@ public class SentenceCompletionView {
     }
 
     public void openForChapter(String chapterId, String chapterTitle) {
-        if (saveWorker != null) {
+        if (saveWorker != null || deletingQuestion) {
             return;
         }
         closeEditor();
@@ -298,8 +309,8 @@ public class SentenceCompletionView {
         loadQuestions(null);
     }
 
-    private void loadQuestions(String saveMessage) {
-        if (saveWorker != null) {
+    private void loadQuestions(String successMessage) {
+        if (saveWorker != null || deletingQuestion) {
             return;
         }
         cancelQuestionLoad();
@@ -336,8 +347,8 @@ public class SentenceCompletionView {
                     for (QuestionDTO question : get()) {
                         questions.addElement(question);
                     }
-                    if (saveMessage != null) {
-                        statusLabel.setText(saveMessage);
+                    if (successMessage != null) {
+                        statusLabel.setText(successMessage);
                     } else if (questions.isEmpty()) {
                         statusLabel.setText("No sentence-completion questions are saved for this chapter.");
                     } else {
@@ -345,25 +356,25 @@ public class SentenceCompletionView {
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
-                    showListFailure(saveMessage, "Loading questions was interrupted.");
+                    showListFailure(successMessage, "Loading questions was interrupted.");
                 } catch (ExecutionException failure) {
-                    showListFailure(saveMessage, "Could not load questions.");
+                    showListFailure(successMessage, "Could not load questions.");
                 }
             }
         };
         questionLoader.execute();
     }
 
-    private void showListFailure(String saveMessage, String readMessage) {
-        if (saveMessage != null) {
-            statusLabel.setText(saveMessage + " Select Reload to refresh the list.");
+    private void showListFailure(String successMessage, String readMessage) {
+        if (successMessage != null) {
+            statusLabel.setText(successMessage + " Select Reload to refresh the list.");
         } else {
             statusLabel.setText(readMessage + " Select Reload to try again.");
         }
     }
 
     private void loadSelectedQuestion() {
-        if (editorOpen) {
+        if (editorOpen || deletingQuestion) {
             return;
         }
         cancelDetailLoad();
@@ -479,10 +490,13 @@ public class SentenceCompletionView {
     private void updateQuestionActions() {
         boolean chapterReady = currentChapterId != null && !currentChapterId.trim().isEmpty()
                 && businessFacade != null;
-        questionList.setEnabled(!editorOpen);
-        reloadButton.setEnabled(chapterReady && saveWorker == null);
-        newButton.setEnabled(chapterReady && !editorOpen && detailLoader == null);
-        editButton.setEnabled(chapterReady && !editorOpen && selectedQuestion != null);
+        boolean canChooseQuestion = chapterReady && !editorOpen && !deletingQuestion;
+        backButton.setEnabled(!deletingQuestion && saveWorker == null);
+        questionList.setEnabled(!editorOpen && !deletingQuestion);
+        reloadButton.setEnabled(chapterReady && saveWorker == null && !deletingQuestion);
+        newButton.setEnabled(canChooseQuestion && detailLoader == null);
+        editButton.setEnabled(canChooseQuestion && selectedQuestion != null);
+        deleteButton.setEnabled(canChooseQuestion && selectedQuestion != null);
     }
 
     protected boolean confirmAlternativeRemoval(String answer) {
@@ -550,7 +564,96 @@ public class SentenceCompletionView {
     }
 
     public void deleteQuestion() {
-        // TODO: Tasdeeq milne par saved sawal delete karo.
+        if (!deleteButton.isEnabled()) {
+            return;
+        }
+
+        IBusinessFacade facade = businessFacade;
+        String questionId = selectedQuestion.getQuestionId();
+        deletingQuestion = true;
+        updateQuestionActions();
+        statusLabel.setText("Loading deletion details...");
+
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() {
+                return facade.getSentenceCompletionDeleteWarning(questionId);
+            }
+
+            @Override
+            protected void done() {
+                String warning;
+                try {
+                    warning = get();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    finishDeletion("Loading deletion details was interrupted.");
+                    return;
+                } catch (ExecutionException failure) {
+                    if (failure.getCause() instanceof IllegalArgumentException) {
+                        finishDeletion("This question is no longer available. Select Reload to update the list.");
+                    } else {
+                        finishDeletion("Could not load deletion details. Select Reload to try again.");
+                    }
+                    return;
+                }
+
+                // Tasdeeq milne ke baad hi sawal delete karo.
+                if (confirmQuestionDeletion(warning)) {
+                    deleteConfirmedQuestion(facade, questionId);
+                } else {
+                    finishDeletion("Deletion cancelled.");
+                }
+            }
+        }.execute();
+    }
+
+    protected boolean confirmQuestionDeletion(String warning) {
+        if (GraphicsEnvironment.isHeadless()) {
+            return false;
+        }
+        JTextArea message = readOnlyArea("sentenceCompletion.deleteWarning");
+        message.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        message.setText(warning);
+        message.setCaretPosition(0);
+        message.setRows(10);
+        message.setColumns(40);
+        return JOptionPane.showConfirmDialog(frame, scrollPane(message), "Delete question",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
+    private void deleteConfirmedQuestion(IBusinessFacade facade, String questionId) {
+        statusLabel.setText("Deleting question...");
+        new SwingWorker<ValidationResult, Void>() {
+            @Override
+            protected ValidationResult doInBackground() {
+                return facade.deleteSentenceCompletion(questionId, true);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    ValidationResult result = get();
+                    if (result.isValid()) {
+                        deletingQuestion = false;
+                        loadQuestions("Question deleted.");
+                    } else {
+                        finishDeletion(result.getMessage());
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    finishDeletion("Deletion was interrupted. Select Reload to check the list.");
+                } catch (ExecutionException failure) {
+                    finishDeletion("Could not confirm the deletion. Select Reload to check the list.");
+                }
+            }
+        }.execute();
+    }
+
+    private void finishDeletion(String message) {
+        deletingQuestion = false;
+        updateQuestionActions();
+        statusLabel.setText(message);
     }
 
     public void moveQuestionUp() {
@@ -570,6 +673,9 @@ public class SentenceCompletionView {
     }
 
     private void goBack() {
+        if (deletingQuestion) {
+            return;
+        }
         if (editorOpen) {
             closeEditor();
             return;
