@@ -3,12 +3,22 @@ package com.persianlearning;
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
+import com.persianlearning.business.bo.ExerciseConfigBO;
 import com.persianlearning.business.bo.GlossaryBO;
+import com.persianlearning.business.bo.MatchingBO;
+import com.persianlearning.business.bo.McqBO;
+import com.persianlearning.business.bo.SentenceCompletionBO;
+import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
 import com.persianlearning.dal.dao.IChapterComponentDAO;
 import com.persianlearning.dal.dao.IChapterDAO;
+import com.persianlearning.dal.dao.IExerciseConfigDAO;
 import com.persianlearning.dal.dao.IGlossaryEntryDAO;
+import com.persianlearning.dal.dao.IMatchingPairDAO;
+import com.persianlearning.dal.dao.IMcqOptionDAO;
+import com.persianlearning.dal.dao.IQuestionDAO;
 import com.persianlearning.dal.facade.DALFacade;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dal.factory.AbstractDAOFactory;
@@ -18,7 +28,12 @@ import com.persianlearning.presentation.view.AppTheme;
 import com.persianlearning.presentation.view.ChapterContentView;
 import com.persianlearning.presentation.view.ChapterStructureView;
 import com.persianlearning.presentation.view.ChapterView;
+import com.persianlearning.presentation.view.ExerciseManagementView;
 import com.persianlearning.presentation.view.GlossaryView;
+import com.persianlearning.presentation.view.McqView;
+import com.persianlearning.presentation.view.SentenceCompletionView;
+import com.persianlearning.presentation.view.TranslationView;
+import com.persianlearning.presentation.view.VocabularyMatchingView;
 
 import javax.swing.SwingUtilities;
 
@@ -34,8 +49,17 @@ public class AppMain {
             IChapterComponentDAO componentDAO = factory.createChapterComponentDAO();
             IGlossaryEntryDAO glossaryDAO = factory.createGlossaryEntryDAO();
 
+            IQuestionDAO questionDAO = factory.createQuestionDAO();
+            IMcqOptionDAO mcqOptionDAO = factory.createMcqOptionDAO();
+            IMatchingPairDAO matchingPairDAO = factory.createMatchingPairDAO();
+            IAlternativeAnswerDAO alternativeAnswerDAO = factory.createAlternativeAnswerDAO();
+            IExerciseConfigDAO exerciseConfigDAO = factory.createExerciseConfigDAO();
+
             // DAL Facade (retained between BLL and DAL)
-            IDALFacade dalFacade = new DALFacade(chapterDAO, componentDAO, glossaryDAO);
+            IDALFacade dalFacade = new DALFacade(
+                    chapterDAO, componentDAO, glossaryDAO,
+                    questionDAO, mcqOptionDAO, matchingPairDAO, alternativeAnswerDAO, exerciseConfigDAO
+            );
 
             // 2. Business Objects (encapsulated in BLL)
             ChapterBO chapterBO = new ChapterBO(dalFacade);
@@ -43,8 +67,17 @@ public class AppMain {
             ChapterContentBO contentBO = new ChapterContentBO(dalFacade);
             GlossaryBO glossaryBO = new GlossaryBO(dalFacade);
 
+            McqBO mcqBO = new McqBO(dalFacade);
+            MatchingBO matchingBO = new MatchingBO(dalFacade);
+            SentenceCompletionBO sentenceCompletionBO = new SentenceCompletionBO(dalFacade);
+            TranslationBO translationBO = new TranslationBO(dalFacade);
+            ExerciseConfigBO exerciseConfigBO = new ExerciseConfigBO(dalFacade);
+
             // 3. Business Facade (Sole entry point from Presentation to Business Logic Layer)
-            IBusinessFacade businessFacade = new BusinessFacade(chapterBO, structureBO, contentBO, glossaryBO);
+            IBusinessFacade businessFacade = new BusinessFacade(
+                    chapterBO, structureBO, contentBO, glossaryBO,
+                    exerciseConfigBO, mcqBO, matchingBO, sentenceCompletionBO, translationBO
+            );
 
             // 4. Presentation Layer (Views talk ONLY to IBusinessFacade)
             AdminView adminView = new AdminView();
@@ -53,6 +86,12 @@ public class AppMain {
             ChapterContentView contentView = new ChapterContentView();
             GlossaryView glossaryView = new GlossaryView();
 
+            ExerciseManagementView exerciseManagementView = new ExerciseManagementView();
+            McqView mcqView = new McqView();
+            VocabularyMatchingView matchingView = new VocabularyMatchingView();
+            SentenceCompletionView sentenceCompletionView = new SentenceCompletionView();
+            TranslationView translationView = new TranslationView();
+
             // Wire BusinessFacade to Views
             adminView.setBusinessFacade(businessFacade);
             chapterView.setBusinessFacade(businessFacade);
@@ -60,11 +99,31 @@ public class AppMain {
             contentView.setBusinessFacade(businessFacade);
             glossaryView.setBusinessFacade(businessFacade);
 
+            exerciseManagementView.setBusinessFacade(businessFacade);
+            mcqView.setBusinessFacade(businessFacade);
+            matchingView.setBusinessFacade(businessFacade);
+            sentenceCompletionView.setBusinessFacade(businessFacade);
+            translationView.setBusinessFacade(businessFacade);
+
+            // Wire sub-views into ExerciseManagementView
+            exerciseManagementView.setMcqView(mcqView);
+            exerciseManagementView.setVocabularyMatchingView(matchingView);
+            exerciseManagementView.setSentenceCompletionView(sentenceCompletionView);
+            exerciseManagementView.setTranslationView(translationView);
+
+            // Return to exercise management view when closing an exercise sub-view
+            Runnable returnToExerciseManagement = () -> exerciseManagementView.setVisible(true);
+            mcqView.setOnBack(returnToExerciseManagement);
+            matchingView.setOnBack(returnToExerciseManagement);
+            sentenceCompletionView.setOnBack(returnToExerciseManagement);
+            translationView.setOnBack(returnToExerciseManagement);
+
             // Wire Views into Admin Dashboard
             adminView.setChapterView(chapterView);
             adminView.setStructureView(structureView);
             adminView.setContentView(contentView);
             adminView.setGlossaryView(glossaryView);
+            adminView.setExerciseManagementView(exerciseManagementView);
 
             // Register ChapterView as Pull-style Observer of Chapter updates via BusinessFacade
             businessFacade.addChapterObserver(chapterView);

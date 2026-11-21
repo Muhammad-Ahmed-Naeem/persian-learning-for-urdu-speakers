@@ -28,6 +28,7 @@ public class AdminView {
     private ChapterStructureView structureView;
     private ChapterContentView contentView;
     private GlossaryView glossaryView;
+    private ExerciseManagementView exerciseManagementView;
     private IBusinessFacade businessFacade;
     private ChapterBO chapterBO;
 
@@ -58,7 +59,7 @@ public class AdminView {
         headerPanel.add(headerText, BorderLayout.CENTER);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
-        JPanel buttonPanel = new JPanel(new GridLayout(4, 1, 0, 12));
+        JPanel buttonPanel = new JPanel(new GridLayout(5, 1, 0, 12));
         buttonPanel.setOpaque(false);
         buttonPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
 
@@ -66,27 +67,31 @@ public class AdminView {
         structureButton         = AppTheme.primaryButton("2.  Configure Chapter Structure");
         contentButton           = AppTheme.primaryButton("3.  Manage Instructional Content");
         JButton glossaryButton  = AppTheme.primaryButton("4.  Manage Chapter Glossary");
+        JButton exerciseButton  = AppTheme.primaryButton("5.  Manage Chapter Exercises");
 
         chapterButton.setName("admin.chapters");
         structureButton.setName("admin.structure");
         contentButton.setName("admin.content");
         glossaryButton.setName("admin.glossary");
+        exerciseButton.setName("admin.exercises");
 
         chapterButton.addActionListener(e -> openChapterView());
         structureButton.addActionListener(e -> openStructureView());
         contentButton.addActionListener(e -> openContentView());
         glossaryButton.addActionListener(e -> openGlossaryView());
+        exerciseButton.addActionListener(e -> openExerciseManagementView());
 
         buttonPanel.add(chapterButton);
         buttonPanel.add(structureButton);
         buttonPanel.add(contentButton);
         buttonPanel.add(glossaryButton);
+        buttonPanel.add(exerciseButton);
         mainPanel.add(buttonPanel, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Administrator Dashboard - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setSize(540, 420);
+            frame.setSize(540, 480);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
             frame.getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
@@ -127,6 +132,10 @@ public class AdminView {
 
     public void setGlossaryView(GlossaryView glossaryView) {
         this.glossaryView = glossaryView;
+    }
+
+    public void setExerciseManagementView(ExerciseManagementView exerciseManagementView) {
+        this.exerciseManagementView = exerciseManagementView;
     }
 
     private void updateContentButtonState() {
@@ -299,6 +308,78 @@ public class AdminView {
         }
     }
 
+    public void openExerciseManagementView() {
+        if (exerciseManagementView == null || (businessFacade == null && chapterBO == null)) {
+            return;
+        }
+
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+
+        List<ChapterDTO> chapters;
+
+        try {
+            if (businessFacade != null) {
+                chapters = businessFacade.getAllChapters();
+            } else {
+                chapters = chapterBO.getAllChapterDTOs();
+            }
+        } catch (RuntimeException exception) {
+            JOptionPane.showMessageDialog(
+                    frame,
+                    "Could not load chapters. Please try again.",
+                    "Error: Manage Chapter Exercises",
+                    JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
+        if (chapters == null || chapters.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    frame,
+                    "No chapters found. Create a chapter first.",
+                    "Manage Chapter Exercises",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        String[] chapterChoices = new String[chapters.size()];
+
+        for (int index = 0; index < chapters.size(); index++) {
+            ChapterDTO chapter = chapters.get(index);
+            chapterChoices[index] = chapter.getTitle();
+        }
+
+        String selectedChoice = (String) JOptionPane.showInputDialog(
+                frame,
+                "Select a chapter to manage its exercises:",
+                "Open Manage Chapter Exercises",
+                JOptionPane.PLAIN_MESSAGE,
+                null,
+                chapterChoices,
+                chapterChoices[0]
+        );
+
+        if (selectedChoice == null) {
+            return;
+        }
+
+        for (int index = 0; index < chapterChoices.length; index++) {
+            if (chapterChoices[index].equals(selectedChoice)) {
+                ChapterDTO selectedChapter = chapters.get(index);
+
+                exerciseManagementView.openForChapter(
+                        selectedChapter.getChapterId(),
+                        selectedChapter.getTitle()
+                );
+                if (frame != null) frame.setVisible(false);
+                return;
+            }
+        }
+    }
+
     JPanel getDashboardPanel() {
         return mainPanel;
     }
@@ -314,5 +395,6 @@ public class AdminView {
         if (structureView != null) structureView.setOnBack(showDashboard);
         if (contentView   != null) contentView.setOnBack(showDashboard);
         if (glossaryView  != null) glossaryView.setOnBack(showDashboard);
+        if (exerciseManagementView != null) exerciseManagementView.setOnBack(showDashboard);
     }
 }

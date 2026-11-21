@@ -1,25 +1,55 @@
 package com.persianlearning.dal.facade;
 
-import com.persianlearning.dal.dao.IChapterDAO;
+import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
 import com.persianlearning.dal.dao.IChapterComponentDAO;
+import com.persianlearning.dal.dao.IChapterDAO;
+import com.persianlearning.dal.dao.IExerciseConfigDAO;
 import com.persianlearning.dal.dao.IGlossaryEntryDAO;
+import com.persianlearning.dal.dao.IMatchingPairDAO;
+import com.persianlearning.dal.dao.IMcqOptionDAO;
+import com.persianlearning.dal.dao.IQuestionDAO;
+import com.persianlearning.model.AlternativeCompletion;
+import com.persianlearning.model.AlternativeTranslation;
 import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ExerciseType;
 import com.persianlearning.model.GlossaryEntry;
+import com.persianlearning.model.MatchingPair;
+import com.persianlearning.model.McqOption;
+import com.persianlearning.model.Question;
 
+import java.util.Collections;
 import java.util.List;
 
 public class DALFacade implements IDALFacade {
-	
+
     private IChapterDAO chapterDAO;
     private IChapterComponentDAO componentDAO;
     private IGlossaryEntryDAO glossaryDAO;
 
+    private IQuestionDAO questionDAO;
+    private IMcqOptionDAO mcqOptionDAO;
+    private IMatchingPairDAO matchingPairDAO;
+    private IAlternativeAnswerDAO alternativeAnswerDAO;
+    private IExerciseConfigDAO exerciseConfigDAO;
+
     public DALFacade(IChapterDAO c, IChapterComponentDAO cc, IGlossaryEntryDAO g) {
-    	
         this.chapterDAO = c;
         this.componentDAO = cc;
         this.glossaryDAO = g;
+    }
+
+    public DALFacade(IChapterDAO c, IChapterComponentDAO cc, IGlossaryEntryDAO g,
+                     IQuestionDAO q, IMcqOptionDAO mo, IMatchingPairDAO mp,
+                     IAlternativeAnswerDAO aa, IExerciseConfigDAO ec) {
+        this.chapterDAO = c;
+        this.componentDAO = cc;
+        this.glossaryDAO = g;
+        this.questionDAO = q;
+        this.mcqOptionDAO = mo;
+        this.matchingPairDAO = mp;
+        this.alternativeAnswerDAO = aa;
+        this.exerciseConfigDAO = ec;
     }
 
     @Override
@@ -125,9 +155,287 @@ public class DALFacade implements IDALFacade {
 
     @Override
     public boolean deleteChapterCascade(String id) {
-    	
+        if (questionDAO != null) questionDAO.deleteQuestionsByChapterId(id);
+        if (exerciseConfigDAO != null) exerciseConfigDAO.deleteConfigByChapterId(id);
         glossaryDAO.deleteEntriesByChapterId(id);
         componentDAO.deleteComponentsByChapterId(id);
         return chapterDAO.deleteChapter(id);
+    }
+
+    @Override
+    public boolean deleteQuestionCascade(String questionId) {
+        if (mcqOptionDAO != null) mcqOptionDAO.deleteOptionsByQuestionId(questionId);
+        if (matchingPairDAO != null) matchingPairDAO.deletePairsByQuestionId(questionId);
+        if (alternativeAnswerDAO != null) {
+            alternativeAnswerDAO.deleteCompletionsByQuestionId(questionId);
+            alternativeAnswerDAO.deleteTranslationsByQuestionId(questionId);
+        }
+        return questionDAO != null && questionDAO.deleteQuestion(questionId);
+    }
+
+    // Question DAO methods
+    @Override
+    public List<Question> getQuestionsByChapterId(String chapterId) {
+        if (questionDAO != null) {
+            return questionDAO.getQuestionsByChapterId(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public List<Question> getQuestionsByChapterAndType(String chapterId, ExerciseType type) {
+        if (questionDAO != null) {
+            return questionDAO.getQuestionsByChapterAndType(chapterId, type);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public Question getQuestionById(String questionId) {
+        if (questionDAO != null) {
+            return questionDAO.getQuestionById(questionId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public boolean addQuestion(Question question) {
+        if (questionDAO != null) {
+            return questionDAO.addQuestion(question);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean updateQuestion(Question question) {
+        if (questionDAO != null) {
+            return questionDAO.updateQuestion(question);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteQuestion(String questionId) {
+        if (questionDAO != null) {
+            return questionDAO.deleteQuestion(questionId);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteQuestionsByChapterId(String chapterId) {
+        if (questionDAO != null) {
+            return questionDAO.deleteQuestionsByChapterId(chapterId);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean updateQuestionOrder(String questionId, int newOrder) {
+        if (questionDAO != null) {
+            return questionDAO.updateQuestionOrder(questionId, newOrder);
+        } else {
+            return false;
+        }
+    }
+
+    // MCQ Options DAO methods
+    @Override
+    public List<McqOption> getOptionsByQuestionId(String questionId) {
+        if (mcqOptionDAO != null) {
+            return mcqOptionDAO.getOptionsByQuestionId(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean addOption(McqOption option) {
+        if (mcqOptionDAO != null) {
+            return mcqOptionDAO.addOption(option);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean updateOption(McqOption option) {
+        if (mcqOptionDAO != null) {
+            return mcqOptionDAO.updateOption(option);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteOption(String optionId) {
+        if (mcqOptionDAO != null) {
+            return mcqOptionDAO.deleteOption(optionId);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteOptionsByQuestionId(String questionId) {
+        if (mcqOptionDAO != null) {
+            return mcqOptionDAO.deleteOptionsByQuestionId(questionId);
+        } else {
+            return false;
+        }
+    }
+
+    // Matching Pair DAO methods
+    @Override
+    public List<MatchingPair> getPairsByQuestionId(String questionId) {
+        if (matchingPairDAO != null) {
+            return matchingPairDAO.getPairsByQuestionId(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean addPair(MatchingPair pair) {
+        if (matchingPairDAO != null) {
+            return matchingPairDAO.addPair(pair);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean updatePair(MatchingPair pair) {
+        if (matchingPairDAO != null) {
+            return matchingPairDAO.updatePair(pair);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deletePair(String pairId) {
+        if (matchingPairDAO != null) {
+            return matchingPairDAO.deletePair(pairId);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deletePairsByQuestionId(String questionId) {
+        if (matchingPairDAO != null) {
+            return matchingPairDAO.deletePairsByQuestionId(questionId);
+        } else {
+            return false;
+        }
+    }
+
+    // Alternative Answer DAO methods
+    @Override
+    public List<AlternativeCompletion> getCompletionsByQuestionId(String questionId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.getCompletionsByQuestionId(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean addCompletion(AlternativeCompletion completion) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.addCompletion(completion);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteCompletion(String altId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.deleteCompletion(altId);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteCompletionsByQuestionId(String questionId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.deleteCompletionsByQuestionId(questionId);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public List<AlternativeTranslation> getTranslationsByQuestionId(String questionId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.getTranslationsByQuestionId(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean addTranslation(AlternativeTranslation translation) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.addTranslation(translation);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteTranslation(String altId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.deleteTranslation(altId);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteTranslationsByQuestionId(String questionId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.deleteTranslationsByQuestionId(questionId);
+        } else {
+            return false;
+        }
+    }
+
+    // Exercise Config DAO methods
+    @Override
+    public List<ExerciseType> getConfiguredTypes(String chapterId) {
+        if (exerciseConfigDAO != null) {
+            return exerciseConfigDAO.getConfiguredTypes(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean saveConfiguredTypes(String chapterId, List<ExerciseType> types) {
+        if (exerciseConfigDAO != null) {
+            return exerciseConfigDAO.saveConfiguredTypes(chapterId, types);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteConfigByChapterId(String chapterId) {
+        if (exerciseConfigDAO != null) {
+            return exerciseConfigDAO.deleteConfigByChapterId(chapterId);
+        } else {
+            return false;
+        }
     }
 }

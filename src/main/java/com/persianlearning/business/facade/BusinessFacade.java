@@ -3,24 +3,39 @@ package com.persianlearning.business.facade;
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
+import com.persianlearning.business.bo.ExerciseConfigBO;
 import com.persianlearning.business.bo.GlossaryBO;
+import com.persianlearning.business.bo.MatchingBO;
+import com.persianlearning.business.bo.McqBO;
+import com.persianlearning.business.bo.SentenceCompletionBO;
+import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.GlossaryEntryDTO;
+import com.persianlearning.dto.MatchingPairDTO;
+import com.persianlearning.dto.McqOptionDTO;
+import com.persianlearning.dto.QuestionDTO;
+import com.persianlearning.model.AlternativeCompletion;
+import com.persianlearning.model.AlternativeTranslation;
 import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
+import com.persianlearning.model.ExerciseType;
 import com.persianlearning.model.GlossaryEntry;
+import com.persianlearning.model.MatchingPair;
+import com.persianlearning.model.McqOption;
+import com.persianlearning.model.MultipleChoiceQuestion;
+import com.persianlearning.model.SentenceCompletionQuestion;
+import com.persianlearning.model.TranslationQuestion;
+import com.persianlearning.model.VocabularyMatchingQuestion;
 import com.persianlearning.patterns.observer.Observer;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-/**
- * Concrete implementation of IBusinessFacade. Coordinates all business objects
- * and encapsulates the business subsystem for the Presentation Layer.
- */
 public class BusinessFacade implements IBusinessFacade {
 
     private final ChapterBO chapterBO;
@@ -28,17 +43,40 @@ public class BusinessFacade implements IBusinessFacade {
     private final ChapterContentBO contentBO;
     private final GlossaryBO glossaryBO;
 
+    private final ExerciseConfigBO exerciseConfigBO;
+    private final McqBO mcqBO;
+    private final MatchingBO matchingBO;
+    private final SentenceCompletionBO sentenceCompletionBO;
+    private final TranslationBO translationBO;
+
     public BusinessFacade(ChapterBO chapterBO,
                           ChapterStructureBO structureBO,
                           ChapterContentBO contentBO,
                           GlossaryBO glossaryBO) {
+        this(chapterBO, structureBO, contentBO, glossaryBO, null, null, null, null, null);
+    }
+
+    public BusinessFacade(ChapterBO chapterBO,
+                          ChapterStructureBO structureBO,
+                          ChapterContentBO contentBO,
+                          GlossaryBO glossaryBO,
+                          ExerciseConfigBO exerciseConfigBO,
+                          McqBO mcqBO,
+                          MatchingBO matchingBO,
+                          SentenceCompletionBO sentenceCompletionBO,
+                          TranslationBO translationBO) {
         this.chapterBO = chapterBO;
         this.structureBO = structureBO;
         this.contentBO = contentBO;
         this.glossaryBO = glossaryBO;
+        this.exerciseConfigBO = exerciseConfigBO;
+        this.mcqBO = mcqBO;
+        this.matchingBO = matchingBO;
+        this.sentenceCompletionBO = sentenceCompletionBO;
+        this.translationBO = translationBO;
     }
 
-    // === UC-01: Chapter Management ===
+    // UC-01: Chapter Management
 
     @Override
     public ValidationResult createChapter(String title) {
@@ -80,7 +118,7 @@ public class BusinessFacade implements IBusinessFacade {
         chapterBO.removeObserver(observer);
     }
 
-    // === UC-02: Chapter Structure ===
+    // UC-02: Chapter Structure
 
     @Override
     public List<ComponentType> getSupportedComponents() {
@@ -116,7 +154,7 @@ public class BusinessFacade implements IBusinessFacade {
         return structureBO.configureStructure(id, types);
     }
 
-    // === UC-03: Instructional Content ===
+    // UC-03: Instructional Content
 
     @Override
     public List<ChapterComponent> getConfiguredComponents(String id) {
@@ -152,7 +190,7 @@ public class BusinessFacade implements IBusinessFacade {
         return contentBO.isChapterComplete(id);
     }
 
-    // === UC-04: Glossary Management ===
+    // UC-04: Glossary Management
 
     @Override
     public List<Chapter> getGlossaryChapters() {
@@ -210,5 +248,289 @@ public class BusinessFacade implements IBusinessFacade {
     @Override
     public ValidationResult deleteGlossaryEntry(String entryId, boolean confirmed) {
         return glossaryBO.deleteEntry(entryId, confirmed);
+    }
+
+    // Chapter Exercise Configuration
+    @Override
+    public List<ExerciseType> getSupportedExerciseTypes() {
+        if (exerciseConfigBO != null) {
+            return exerciseConfigBO.getSupportedExerciseTypes();
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public List<ExerciseType> getConfiguredExerciseTypes(String chapterId) {
+        if (exerciseConfigBO != null) {
+            return exerciseConfigBO.getConfiguredTypes(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public ValidationResult saveConfiguredExerciseTypes(String chapterId, List<ExerciseType> types) {
+        if (exerciseConfigBO != null) {
+            return exerciseConfigBO.saveConfiguredTypes(chapterId, types);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    // UC-05: Multiple Choice Questions
+    @Override
+    public List<QuestionDTO> getMcqQuestions(String chapterId) {
+        if (mcqBO != null) {
+            return mcqBO.getQuestions(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public MultipleChoiceQuestion getMcqQuestion(String questionId) {
+        if (mcqBO != null) {
+            return mcqBO.getQuestion(questionId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public List<McqOptionDTO> getMcqOptions(String questionId) {
+        if (mcqBO != null) {
+            return mcqBO.getOptions(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public ValidationResult createMcq(String chapterId, String prompt, List<McqOption> options) {
+        if (mcqBO != null) {
+            return mcqBO.createQuestion(chapterId, prompt, options);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public ValidationResult updateMcq(String questionId, String prompt, List<McqOption> options) {
+        if (mcqBO != null) {
+            return mcqBO.updateQuestion(questionId, prompt, options);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public String getMcqDeleteWarning(String questionId) {
+        if (mcqBO != null) {
+            return mcqBO.getDeleteWarning(questionId);
+        } else {
+            return "";
+        }
+    }
+
+    @Override
+    public ValidationResult deleteMcq(String questionId, boolean confirmed) {
+        if (mcqBO != null) {
+            return mcqBO.deleteQuestion(questionId, confirmed);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    // UC-06: Vocabulary Matching Questions
+    @Override
+    public List<QuestionDTO> getMatchingQuestions(String chapterId) {
+        if (matchingBO != null) {
+            return matchingBO.getQuestions(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public VocabularyMatchingQuestion getMatchingQuestion(String questionId) {
+        if (matchingBO != null) {
+            return matchingBO.getQuestion(questionId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public List<MatchingPairDTO> getMatchingPairs(String questionId) {
+        if (matchingBO != null) {
+            return matchingBO.getPairs(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public ValidationResult createMatchingQuestion(String chapterId, String prompt, List<MatchingPair> pairs) {
+        if (matchingBO != null) {
+            return matchingBO.createQuestion(chapterId, prompt, pairs);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public ValidationResult updateMatchingQuestion(String questionId, String prompt, List<MatchingPair> pairs) {
+        if (matchingBO != null) {
+            return matchingBO.updateQuestion(questionId, prompt, pairs);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public String getMatchingDeleteWarning(String questionId) {
+        if (matchingBO != null) {
+            return matchingBO.getDeleteWarning(questionId);
+        } else {
+            return "";
+        }
+    }
+
+    @Override
+    public ValidationResult deleteMatchingQuestion(String questionId, boolean confirmed) {
+        if (matchingBO != null) {
+            return matchingBO.deleteQuestion(questionId, confirmed);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    // UC-07: Sentence Completion Questions
+    @Override
+    public List<QuestionDTO> getSentenceCompletionQuestions(String chapterId) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.getQuestions(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public SentenceCompletionQuestion getSentenceCompletionQuestion(String questionId) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.getQuestion(questionId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public List<AlternativeAnswerDTO> getSentenceCompletionAlternatives(String questionId) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.getAlternatives(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public ValidationResult createSentenceCompletion(String chapterId, String prompt, String sentence, String modelCompletion, List<AlternativeCompletion> alternatives) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.createQuestion(chapterId, prompt, sentence, modelCompletion, alternatives);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public ValidationResult updateSentenceCompletion(String questionId, String prompt, String sentence, String modelCompletion, List<AlternativeCompletion> alternatives) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.updateQuestion(questionId, prompt, sentence, modelCompletion, alternatives);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public String getSentenceCompletionDeleteWarning(String questionId) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.getDeleteWarning(questionId);
+        } else {
+            return "";
+        }
+    }
+
+    @Override
+    public ValidationResult deleteSentenceCompletion(String questionId, boolean confirmed) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.deleteQuestion(questionId, confirmed);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    // UC-08: Translation Questions
+    @Override
+    public List<QuestionDTO> getTranslationQuestions(String chapterId) {
+        if (translationBO != null) {
+            return translationBO.getQuestions(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public TranslationQuestion getTranslationQuestion(String questionId) {
+        if (translationBO != null) {
+            return translationBO.getQuestion(questionId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public List<AlternativeAnswerDTO> getTranslationAlternatives(String questionId) {
+        if (translationBO != null) {
+            return translationBO.getAlternatives(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public ValidationResult createTranslationQuestion(String chapterId, String prompt, String sourceText, String modelTranslation, List<AlternativeTranslation> alternatives) {
+        if (translationBO != null) {
+            return translationBO.createQuestion(chapterId, prompt, sourceText, modelTranslation, alternatives);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public ValidationResult updateTranslationQuestion(String questionId, String prompt, String sourceText, String modelTranslation, List<AlternativeTranslation> alternatives) {
+        if (translationBO != null) {
+            return translationBO.updateQuestion(questionId, prompt, sourceText, modelTranslation, alternatives);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public String getTranslationDeleteWarning(String questionId) {
+        if (translationBO != null) {
+            return translationBO.getDeleteWarning(questionId);
+        } else {
+            return "";
+        }
+    }
+
+    @Override
+    public ValidationResult deleteTranslationQuestion(String questionId, boolean confirmed) {
+        if (translationBO != null) {
+            return translationBO.deleteQuestion(questionId, confirmed);
+        } else {
+            return ValidationResult.ok();
+        }
     }
 }
