@@ -16,8 +16,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// Unit tests for McqBO (UC-05)
-// Written by Ahmed Naeem
+// Unit tests for McqBO uc5
+
 public class McqBOTest {
 
     private InMemoryDALFacade dalFacade;
@@ -29,7 +29,7 @@ public class McqBOTest {
         dalFacade = new InMemoryDALFacade();
         mcqBO = new McqBO(dalFacade);
 
-        // create a valid test chapter first
+    
         Chapter chapter = new Chapter(CHAPTER_ID, "Persian Basics");
         dalFacade.addChapter(chapter);
     }
@@ -86,7 +86,7 @@ public class McqBOTest {
         assertFalse(result.isValid());
         assertEquals("correctOption", result.getField());
 
-        // verify no partial question was saved in DAL
+       
         List<QuestionDTO> questions = mcqBO.getQuestions(CHAPTER_ID);
         assertEquals(0, questions.size());
     }
@@ -183,7 +183,7 @@ public class McqBOTest {
         ValidationResult result = mcqBO.deleteQuestion(qId, true);
         assertTrue(result.isValid());
 
-        // verify question is gone
+        // verify question is gone orr not
         assertNull(mcqBO.getQuestion(qId));
         assertEquals(0, mcqBO.getQuestions(CHAPTER_ID).size());
         assertEquals(0, mcqBO.getOptions(qId).size());
@@ -198,7 +198,7 @@ public class McqBOTest {
         String q1Id = questions.get(0).getQuestionId();
         String q2Id = questions.get(1).getQuestionId();
 
-        // move second question up
+        // move 2nd Q up
         ValidationResult moveUpResult = mcqBO.reorderQuestion(CHAPTER_ID, q2Id, true);
         assertTrue(moveUpResult.isValid());
 
@@ -218,7 +218,7 @@ public class McqBOTest {
         mcqBO.createQuestion(CHAPTER_ID, "Only Question", createSampleOptions());
         String qId = mcqBO.getQuestions(CHAPTER_ID).get(0).getQuestionId();
 
-        // trying to reorder when only 1 question exists
+        // trying to reorder when only 1 Q exists
         ValidationResult result = mcqBO.reorderQuestion(CHAPTER_ID, qId, true);
         assertFalse(result.isValid());
         assertEquals("reorder", result.getField());

@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-// Data Access Object for handling mcq_option table in MySQL
-// Implemented by Ahmed Naeem (UC-05)
+// Dao for handling mcq_option table in MySQL
+
 public class McqOptionMySQLDAO implements IMcqOptionDAO {
 
     @Override
@@ -57,9 +57,11 @@ public class McqOptionMySQLDAO implements IMcqOptionDAO {
             return false;
         }
         if (option.getQuestionId() == null || option.getQuestionId().trim().isEmpty()) {
+        	
             return false;
         }
         if (option.getOptionText() == null) {
+        	
             return false;
         }
 
@@ -156,11 +158,13 @@ public class McqOptionMySQLDAO implements IMcqOptionDAO {
 
             stmt.setString(1, questionId.trim());
             stmt.executeUpdate();
+            
             return true;
 
         } catch (SQLException e) {
             System.err.println("Error deleting options for question " + questionId + ": " + e.getMessage());
             e.printStackTrace();
+            
             return false;
         }
     }

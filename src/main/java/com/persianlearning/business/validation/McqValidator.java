@@ -6,19 +6,20 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-// Validator for UC-05: Multiple Choice Questions
-// Implemented by Ahmed Naeem
+// Validator for Uc5- Mcqs
+
 public class McqValidator {
 
     // validates prompt text and options list according to SRS rules BR-03 and BR-05
     public static ValidationResult validate(String prompt, List<McqOption> options) {
-        // rule 1: prompt must not be blank
+        
+    	// R1: prompt must not be blank
         if (isBlank(prompt)) {
             return ValidationResult.error("prompt",
                     "Question prompt cannot be empty. Please enter a question prompt.");
         }
 
-        // rule 2: options list must exist and have at least 2 items
+        // R2: options list must exist and have atleast 2 items
         if (options == null || options.isEmpty()) {
             return ValidationResult.error("options",
                     "A multiple-choice question requires at least two answer options.");
@@ -55,7 +56,8 @@ public class McqValidator {
             }
         }
 
-        // rule 3: exactly one option must be marked correct
+        
+        // R3: exactly one option must be marked correct
         if (correctCount == 0) {
             return ValidationResult.error("correctOption",
                     "No correct answer selected. Please mark exactly one option as correct.");
@@ -69,7 +71,7 @@ public class McqValidator {
         return ValidationResult.ok();
     }
 
-    // helper method to check for null or whitespace-only text
+    // helper func to check for null or whitespace only text
     private static boolean isBlank(String text) {
         if (text == null) {
             return true;

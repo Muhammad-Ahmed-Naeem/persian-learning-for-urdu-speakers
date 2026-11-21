@@ -15,8 +15,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-// Business Object for UC-05: Multiple-Choice Questions
-// Implemented by Ahmed Naeem
+// BO for Uc5 Mcqs
+
 public class McqBO {
 
     private final IDALFacade dalFacade;
@@ -28,7 +28,7 @@ public class McqBO {
         this.dalFacade = dalFacade;
     }
 
-    // returns all MCQ questions for a chapter mapped to DTOs for the UI layer
+    // returns all Mcqs for a chapter mapped to DTOs for ui layer
     public List<QuestionDTO> getQuestions(String chapterId) {
         if (chapterId == null || chapterId.trim().isEmpty()) {
             return Collections.emptyList();
@@ -36,7 +36,7 @@ public class McqBO {
 
         List<QuestionDTO> dtoList = new ArrayList<>();
         try {
-            // fetch only questions of type MULTIPLE_CHOICE for this chapter
+            // fetch only qs of type MULTIPLE_CHOICE for this chapter
             List<Question> questions = dalFacade.getQuestionsByChapterAndType(chapterId.trim(), ExerciseType.MULTIPLE_CHOICE);
             if (questions == null) {
                 return Collections.emptyList();
@@ -64,7 +64,7 @@ public class McqBO {
         return dtoList;
     }
 
-    // loads a single full MCQ domain object including its options
+    // loads a single complete mcq domain object including its options
     public MultipleChoiceQuestion getQuestion(String questionId) {
         if (questionId == null || questionId.trim().isEmpty()) {
             return null;
@@ -89,13 +89,14 @@ public class McqBO {
             }
             return mcq;
         } catch (Exception e) {
+        	
             System.err.println("Error loading MCQ question " + questionId + ": " + e.getMessage());
             e.printStackTrace();
             return null;
         }
     }
 
-    // returns options for a question mapped to McqOptionDTO objects
+    // returns options for a questionn mapped to McqOptionDTO objects
     public List<McqOptionDTO> getOptions(String questionId) {
         if (questionId == null || questionId.trim().isEmpty()) {
             return Collections.emptyList();
@@ -121,13 +122,13 @@ public class McqBO {
         return list;
     }
 
-    // creates and saves a new MCQ question with all its options
+    // creates and saves a new mcq with all its options
     public ValidationResult createQuestion(String chapterId, String prompt, List<McqOption> options) {
         if (chapterId == null || chapterId.trim().isEmpty()) {
             return ValidationResult.error("chapterId", "Chapter ID cannot be empty.");
         }
 
-        // rule 1: check that the parent chapter actually exists in database
+        // r1: check that the parent chapter actually exists in database
         try {
             if (dalFacade.getChapterById(chapterId.trim()) == null) {
                 return ValidationResult.error("chapterId", "Selected chapter does not exist.");
@@ -136,7 +137,7 @@ public class McqBO {
             return ValidationResult.error("general", "Could not verify chapter: " + e.getMessage());
         }
 
-        // rule 2: validate prompt and options with validator
+        // r2: validate prompt and options with validator
         ValidationResult validation = McqValidator.validate(prompt, options);
         if (!validation.isValid()) {
             return validation;
@@ -156,7 +157,7 @@ public class McqBO {
                 }
             }
 
-            // step 1: save base question row
+            // saving base question row
             Question baseQuestion = new Question(
                     questionId,
                     chapterId.trim(),
@@ -170,7 +171,7 @@ public class McqBO {
                 return ValidationResult.error("general", "Failed to save base question to database.");
             }
 
-            // step 2: save each option associated with this question
+            // save each option associated with this Q
             for (int i = 0; i < options.size(); i++) {
                 McqOption opt = options.get(i);
                 opt.setQuestionId(questionId);
@@ -182,7 +183,7 @@ public class McqBO {
 
                 boolean optionSaved = dalFacade.addOption(opt);
                 if (!optionSaved) {
-                    // rollback base question to avoid orphan records in case of option insert failure
+                    // rollback base Q to avoid orphan records in case of option insert failure
                     dalFacade.deleteQuestionCascade(questionId);
                     return ValidationResult.error("general", "Failed to save question options. Changes rolled back.");
                 }
@@ -221,7 +222,7 @@ public class McqBO {
                 return ValidationResult.error("general", "Failed to update question prompt.");
             }
 
-            // replace options cleanly: delete old options and insert the new ones
+            // replace options cleanly.. delete old options and insert the new ones
             dalFacade.deleteOptionsByQuestionId(questionId.trim());
 
             for (int i = 0; i < options.size(); i++) {
@@ -246,7 +247,7 @@ public class McqBO {
         }
     }
 
-    // builds a descriptive warning identifying child options before deletion (BR-11, BR-13)
+    
     public String getDeleteWarning(String questionId) {
         if (questionId == null || questionId.trim().isEmpty()) {
             return "Are you sure you want to delete this question?";
@@ -268,7 +269,7 @@ public class McqBO {
         }
     }
 
-    // deletes question and its options when confirmed by user
+    // deletes q and its options when confirmed by user
     public ValidationResult deleteQuestion(String questionId, boolean confirmed) {
         if (!confirmed) {
             return ValidationResult.error("delete", "Deletion cancelled by user.");
@@ -295,7 +296,7 @@ public class McqBO {
         }
     }
 
-    // reorders a question up or down within its chapter (FR-EX-11)
+    // reorders a question up or down within its chapter
     public ValidationResult reorderQuestion(String chapterId, String questionId, boolean moveUp) {
         if (chapterId == null || questionId == null) {
             return ValidationResult.error("reorder", "Chapter ID and Question ID are required.");
@@ -336,7 +337,7 @@ public class McqBO {
             int order1 = q1.getDisplayOrder();
             int order2 = q2.getDisplayOrder();
 
-            // use a temporary negative order to prevent unique constraint conflicts on (chapter_id, display_order)
+            // use a temp -ve order to prevent unique constraint conflicts on (chapter_id, display_order)
             dalFacade.updateQuestionOrder(q1.getQuestionId(), -1);
             dalFacade.updateQuestionOrder(q2.getQuestionId(), order1);
             dalFacade.updateQuestionOrder(q1.getQuestionId(), order2);
