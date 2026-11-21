@@ -17,6 +17,7 @@ import com.persianlearning.model.GlossaryEntry;
 import com.persianlearning.model.MatchingPair;
 import com.persianlearning.model.McqOption;
 import com.persianlearning.model.Question;
+import com.persianlearning.model.SentenceCompletionQuestion;
 
 import java.util.Collections;
 import java.util.List;
@@ -244,6 +245,14 @@ public class DALFacade implements IDALFacade {
         } else {
             return false;
         }
+    }
+
+    @Override
+    public boolean saveSentenceCompletion(SentenceCompletionQuestion question, boolean creating) {
+        if (questionDAO == null) {
+            return IDALFacade.super.saveSentenceCompletion(question, creating);
+        }
+        return questionDAO.saveSentenceCompletion(question, creating);
     }
 
     // MCQ Options DAO methods

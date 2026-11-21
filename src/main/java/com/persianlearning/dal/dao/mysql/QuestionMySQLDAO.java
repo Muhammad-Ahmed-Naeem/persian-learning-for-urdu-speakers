@@ -1,8 +1,11 @@
 package com.persianlearning.dal.dao.mysql;
 
 import com.persianlearning.dal.dao.IQuestionDAO;
+import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.model.AlternativeCompletion;
 import com.persianlearning.model.ExerciseType;
 import com.persianlearning.model.Question;
+import com.persianlearning.model.SentenceCompletionQuestion;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -93,20 +96,8 @@ public class QuestionMySQLDAO implements IQuestionDAO {
     public boolean addQuestion(Question question) {
         if (question == null) return false;
 
-        String sql = "INSERT INTO question (question_id, chapter_id, exercise_type, prompt, display_order, " +
-                "incomplete_sentence, model_answer, source_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-
-        try (Connection conn = MySQLConnectionFactory.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, question.getQuestionId());
-            stmt.setString(2, question.getChapterId());
-            stmt.setString(3, question.getExerciseType().name());
-            stmt.setString(4, question.getPrompt());
-            stmt.setInt(5, question.getDisplayOrder());
-            stmt.setString(6, question.getIncompleteSentence());
-            stmt.setString(7, question.getModelAnswer());
-            stmt.setString(8, question.getSourceText());
-            return stmt.executeUpdate() > 0;
+        try (Connection conn = MySQLConnectionFactory.getConnection()) {
+            return insertQuestion(conn, question, question.getDisplayOrder());
         } catch (SQLException e) {
             e.printStackTrace();
             return false;
@@ -185,6 +176,124 @@ public class QuestionMySQLDAO implements IQuestionDAO {
         } catch (SQLException e) {
             e.printStackTrace();
             return false;
+        }
+    }
+
+    @Override
+    public boolean saveSentenceCompletion(SentenceCompletionQuestion question, boolean creating) {
+        if (question.getExerciseType() != ExerciseType.SENTENCE_COMPLETION) {
+            throw new IllegalArgumentException("Expected a sentence-completion question.");
+        }
+
+        try (Connection connection = MySQLConnectionFactory.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                // Sawal aur us ke jawabat aik hi transaction mein save karo.
+                if (!writeSentenceQuestion(connection, question, creating)) {
+                    connection.rollback();
+                    return false;
+                }
+                replaceCompletions(connection, question);
+                connection.commit();
+                return true;
+            } catch (SQLException | RuntimeException failure) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+                throw failure;
+            }
+        } catch (SQLException failure) {
+            throw new DataAccessException("Unable to save the sentence-completion question.", failure);
+        }
+    }
+
+    private boolean writeSentenceQuestion(Connection connection, SentenceCompletionQuestion question,
+                                          boolean creating) throws SQLException {
+        if (creating) {
+            // Agla order nikalne se pehle chapter aur us ki setting lock karo.
+            String lockChapter = "SELECT c.chapter_id FROM chapter c "
+                    + "JOIN chapter_exercise_config cfg ON cfg.chapter_id = c.chapter_id "
+                    + "WHERE c.chapter_id = ? AND cfg.exercise_type = ? FOR UPDATE";
+            if (!lockSentenceRecord(connection, lockChapter, question.getChapterId())) {
+                return false;
+            }
+
+            String nextOrder = "SELECT COALESCE(MAX(display_order), 0) + 1 FROM question WHERE chapter_id = ?";
+            int order;
+            try (PreparedStatement stmt = connection.prepareStatement(nextOrder)) {
+                stmt.setString(1, question.getChapterId());
+                try (ResultSet rows = stmt.executeQuery()) {
+                    rows.next();
+                    order = rows.getInt(1);
+                }
+            }
+            return insertQuestion(connection, question, order);
+        }
+
+        String lockQuestion = "SELECT question_id FROM question WHERE question_id = ? AND exercise_type = ? FOR UPDATE";
+        if (!lockSentenceRecord(connection, lockQuestion, question.getQuestionId())) {
+            return false;
+        }
+
+        String update = "UPDATE question SET prompt = ?, incomplete_sentence = ?, model_answer = ? "
+                + "WHERE question_id = ?";
+        try (PreparedStatement stmt = connection.prepareStatement(update)) {
+            stmt.setString(1, question.getPrompt());
+            stmt.setString(2, question.getIncompleteSentence());
+            stmt.setString(3, question.getModelAnswer());
+            stmt.setString(4, question.getQuestionId());
+            stmt.executeUpdate();
+            return true;
+        }
+    }
+
+    private boolean lockSentenceRecord(Connection connection, String sql, String id) throws SQLException {
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, id);
+            stmt.setString(2, ExerciseType.SENTENCE_COMPLETION.name());
+            try (ResultSet rows = stmt.executeQuery()) {
+                return rows.next();
+            }
+        }
+    }
+
+    private boolean insertQuestion(Connection connection, Question question, int order) throws SQLException {
+        String sql = "INSERT INTO question (question_id, chapter_id, exercise_type, prompt, display_order, "
+                + "incomplete_sentence, model_answer, source_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, question.getQuestionId());
+            stmt.setString(2, question.getChapterId());
+            stmt.setString(3, question.getExerciseType().name());
+            stmt.setString(4, question.getPrompt());
+            stmt.setInt(5, order);
+            stmt.setString(6, question.getIncompleteSentence());
+            stmt.setString(7, question.getModelAnswer());
+            stmt.setString(8, question.getSourceText());
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    private void replaceCompletions(Connection connection, SentenceCompletionQuestion question)
+            throws SQLException {
+        String delete = "DELETE FROM alternative_completion WHERE question_id = ?";
+        try (PreparedStatement stmt = connection.prepareStatement(delete)) {
+            stmt.setString(1, question.getQuestionId());
+            stmt.executeUpdate();
+        }
+
+        String insert = "INSERT INTO alternative_completion "
+                + "(alt_id, question_id, alternative_text, order_index) VALUES (?, ?, ?, ?)";
+        try (PreparedStatement stmt = connection.prepareStatement(insert)) {
+            for (AlternativeCompletion alternative : question.getAlternatives()) {
+                stmt.setString(1, alternative.getAltId());
+                stmt.setString(2, question.getQuestionId());
+                stmt.setString(3, alternative.getAlternativeText());
+                stmt.setInt(4, alternative.getOrderIndex());
+                stmt.addBatch();
+            }
+            stmt.executeBatch();
         }
     }
 

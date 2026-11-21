@@ -438,18 +438,16 @@ public class BusinessFacade implements IBusinessFacade {
     public ValidationResult createSentenceCompletion(String chapterId, String prompt, String sentence, String modelCompletion, List<AlternativeCompletion> alternatives) {
         if (sentenceCompletionBO != null) {
             return sentenceCompletionBO.createQuestion(chapterId, prompt, sentence, modelCompletion, alternatives);
-        } else {
-            return ValidationResult.ok();
         }
+        return ValidationResult.error("general", "Sentence completion is unavailable.");
     }
 
     @Override
     public ValidationResult updateSentenceCompletion(String questionId, String prompt, String sentence, String modelCompletion, List<AlternativeCompletion> alternatives) {
         if (sentenceCompletionBO != null) {
             return sentenceCompletionBO.updateQuestion(questionId, prompt, sentence, modelCompletion, alternatives);
-        } else {
-            return ValidationResult.ok();
         }
+        return ValidationResult.error("general", "Sentence completion is unavailable.");
     }
 
     @Override
