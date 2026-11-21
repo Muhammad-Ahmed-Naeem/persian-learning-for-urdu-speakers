@@ -66,6 +66,7 @@ public interface IBusinessFacade {
     ValidationResult updateMcq(String questionId, String prompt, List<com.persianlearning.model.McqOption> options);
     String getMcqDeleteWarning(String questionId);
     ValidationResult deleteMcq(String questionId, boolean confirmed);
+    ValidationResult reorderMcq(String chapterId, String questionId, boolean moveUp);
 
     // UC-06: Vocabulary Matching Questions
     List<com.persianlearning.dto.QuestionDTO> getMatchingQuestions(String chapterId);
