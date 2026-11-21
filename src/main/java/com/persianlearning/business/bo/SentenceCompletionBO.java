@@ -7,6 +7,8 @@ import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.QuestionDTO;
 import com.persianlearning.model.AlternativeCompletion;
+import com.persianlearning.model.ExerciseType;
+import com.persianlearning.model.Question;
 import com.persianlearning.model.SentenceCompletionQuestion;
 
 import java.util.ArrayList;
@@ -28,18 +30,40 @@ public class SentenceCompletionBO {
     }
 
     public List<QuestionDTO> getQuestions(String chapterId) {
-        // TODO: get sentence completion questions from dalFacade and convert them to DTOs
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<QuestionDTO> questions = new ArrayList<>();
+        for (Question saved : dalFacade.getQuestionsByChapterAndType(chapterId.trim(), ExerciseType.SENTENCE_COMPLETION)) {
+            QuestionDTO question = new QuestionDTO(saved.getQuestionId(), saved.getChapterId(),
+                    saved.getExerciseType(), saved.getPrompt(), saved.getDisplayOrder());
+            question.setIncompleteSentence(saved.getIncompleteSentence());
+            question.setModelAnswer(saved.getModelAnswer());
+            questions.add(question);
+        }
+        return questions;
     }
 
     public SentenceCompletionQuestion getQuestion(String questionId) {
-        // TODO: load sentence completion question and its alternatives by id from dalFacade
-        return null;
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return null;
+        }
+        return dalFacade.getSentenceCompletionById(questionId.trim());
     }
 
     public List<AlternativeAnswerDTO> getAlternatives(String questionId) {
-        // TODO: fetch accepted alternative completions for this question as DTOs
-        return Collections.emptyList();
+        SentenceCompletionQuestion question = getQuestion(questionId);
+        if (question == null) {
+            return Collections.emptyList();
+        }
+
+        List<AlternativeAnswerDTO> alternatives = new ArrayList<>();
+        for (AlternativeCompletion answer : question.getAlternatives()) {
+            alternatives.add(new AlternativeAnswerDTO(answer.getAltId(), answer.getAlternativeText(),
+                    answer.getOrderIndex()));
+        }
+        return alternatives;
     }
 
     public ValidationResult createQuestion(String chapterId, String prompt, String sentence,

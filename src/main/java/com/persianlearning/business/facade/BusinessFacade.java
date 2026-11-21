@@ -10,6 +10,7 @@ import com.persianlearning.business.bo.McqBO;
 import com.persianlearning.business.bo.SentenceCompletionBO;
 import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
@@ -409,29 +410,24 @@ public class BusinessFacade implements IBusinessFacade {
     // UC-07: Sentence Completion Questions
     @Override
     public List<QuestionDTO> getSentenceCompletionQuestions(String chapterId) {
-        if (sentenceCompletionBO != null) {
-            return sentenceCompletionBO.getQuestions(chapterId);
-        } else {
-            return Collections.emptyList();
-        }
+        return requireSentenceCompletionBO().getQuestions(chapterId);
     }
 
     @Override
     public SentenceCompletionQuestion getSentenceCompletionQuestion(String questionId) {
-        if (sentenceCompletionBO != null) {
-            return sentenceCompletionBO.getQuestion(questionId);
-        } else {
-            return null;
-        }
+        return requireSentenceCompletionBO().getQuestion(questionId);
     }
 
     @Override
     public List<AlternativeAnswerDTO> getSentenceCompletionAlternatives(String questionId) {
-        if (sentenceCompletionBO != null) {
-            return sentenceCompletionBO.getAlternatives(questionId);
-        } else {
-            return Collections.emptyList();
+        return requireSentenceCompletionBO().getAlternatives(questionId);
+    }
+
+    private SentenceCompletionBO requireSentenceCompletionBO() {
+        if (sentenceCompletionBO == null) {
+            throw new DataAccessException("Sentence completion is unavailable.", null);
         }
+        return sentenceCompletionBO;
     }
 
     @Override

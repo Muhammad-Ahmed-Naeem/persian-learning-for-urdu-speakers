@@ -63,8 +63,8 @@ public class QuestionMySQLDAO implements IQuestionDAO {
                     list.add(mapRow(rs));
                 }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not load the chapter's questions.", failure);
         }
         return list;
     }
@@ -90,6 +90,46 @@ public class QuestionMySQLDAO implements IQuestionDAO {
             e.printStackTrace();
         }
         return null;
+    }
+
+    @Override
+    public SentenceCompletionQuestion getSentenceCompletionById(String questionId) {
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return null;
+        }
+
+        // Sawal aur us ke jawabat aik query mein parho.
+        String sql = "SELECT q.question_id, q.chapter_id, q.prompt, q.display_order, "
+                + "q.incomplete_sentence, q.model_answer, a.alt_id, a.alternative_text, a.order_index "
+                + "FROM question q LEFT JOIN alternative_completion a ON a.question_id = q.question_id "
+                + "WHERE q.question_id = ? AND q.exercise_type = ? ORDER BY a.order_index";
+
+        try (Connection connection = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, questionId.trim());
+            stmt.setString(2, ExerciseType.SENTENCE_COMPLETION.name());
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (!rows.next()) {
+                    return null;
+                }
+
+                String savedQuestionId = rows.getString("question_id");
+                SentenceCompletionQuestion question = new SentenceCompletionQuestion(savedQuestionId,
+                        rows.getString("chapter_id"), rows.getString("prompt"), rows.getInt("display_order"),
+                        rows.getString("incomplete_sentence"), rows.getString("model_answer"));
+                do {
+                    String alternativeId = rows.getString("alt_id");
+                    if (alternativeId != null) {
+                        question.getAlternatives().add(new AlternativeCompletion(alternativeId, savedQuestionId,
+                                rows.getString("alternative_text"), rows.getInt("order_index")));
+                    }
+                } while (rows.next());
+
+                return question;
+            }
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not load the sentence-completion question.", failure);
+        }
     }
 
     @Override
