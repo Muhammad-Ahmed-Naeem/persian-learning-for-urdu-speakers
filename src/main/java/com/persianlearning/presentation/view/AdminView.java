@@ -1,6 +1,8 @@
 package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.model.Chapter;
 
 import javax.swing.BorderFactory;
@@ -26,6 +28,7 @@ public class AdminView {
     private ChapterStructureView structureView;
     private ChapterContentView contentView;
     private GlossaryView glossaryView;
+    private IBusinessFacade businessFacade;
     private ChapterBO chapterBO;
 
     public AdminView() {
@@ -93,6 +96,16 @@ public class AdminView {
         contentButton.setEnabled(false);
     }
 
+    public void setBusinessFacade(IBusinessFacade businessFacade) {
+        this.businessFacade = businessFacade;
+        updateContentButtonState();
+    }
+
+    /**
+     * @deprecated Kept for backward compatibility with legacy tests.
+     * Use {@link #setBusinessFacade(IBusinessFacade)} instead.
+     */
+    @Deprecated
     public void setChapterBO(ChapterBO chapterBO) {
         this.chapterBO = chapterBO;
         updateContentButtonState();
@@ -117,7 +130,7 @@ public class AdminView {
     }
 
     private void updateContentButtonState() {
-        contentButton.setEnabled(contentView != null && chapterBO != null);
+        contentButton.setEnabled(contentView != null && (businessFacade != null || chapterBO != null));
     }
 
     public void showMainMenu() {
@@ -141,7 +154,7 @@ public class AdminView {
     }
 
     public void openContentView() {
-        if (contentView == null || chapterBO == null) {
+        if (contentView == null || (businessFacade == null && chapterBO == null)) {
             return;
         }
 
@@ -149,10 +162,14 @@ public class AdminView {
             return;
         }
 
-        List<Chapter> chapters;
+        List<ChapterDTO> chapters;
 
         try {
-            chapters = chapterBO.getAllChapters();
+            if (businessFacade != null) {
+                chapters = businessFacade.getAllChapters();
+            } else {
+                chapters = chapterBO.getAllChapterDTOs();
+            }
         } catch (RuntimeException exception) {
             JOptionPane.showMessageDialog(
                     frame,
@@ -177,7 +194,7 @@ public class AdminView {
         String[] chapterChoices = new String[chapters.size()];
 
         for (int index = 0; index < chapters.size(); index++) {
-            Chapter chapter = chapters.get(index);
+            ChapterDTO chapter = chapters.get(index);
             chapterChoices[index] = chapter.getTitle();
         }
 
@@ -197,7 +214,7 @@ public class AdminView {
 
         for (int index = 0; index < chapterChoices.length; index++) {
             if (chapterChoices[index].equals(selectedChoice)) {
-                Chapter selectedChapter = chapters.get(index);
+                ChapterDTO selectedChapter = chapters.get(index);
 
                 contentView.openForChapter(
                         selectedChapter.getChapterId(),
@@ -210,7 +227,7 @@ public class AdminView {
     }
 
     public void openGlossaryView() {
-        if (glossaryView == null || chapterBO == null) {
+        if (glossaryView == null || (businessFacade == null && chapterBO == null)) {
             return;
         }
 
@@ -218,10 +235,14 @@ public class AdminView {
             return;
         }
 
-        List<Chapter> chapters;
+        List<ChapterDTO> chapters;
 
         try {
-            chapters = chapterBO.getAllChapters();
+            if (businessFacade != null) {
+                chapters = businessFacade.getAllChapters();
+            } else {
+                chapters = chapterBO.getAllChapterDTOs();
+            }
         } catch (RuntimeException exception) {
             JOptionPane.showMessageDialog(
                     frame,
@@ -246,7 +267,7 @@ public class AdminView {
         String[] chapterChoices = new String[chapters.size()];
 
         for (int index = 0; index < chapters.size(); index++) {
-            Chapter chapter = chapters.get(index);
+            ChapterDTO chapter = chapters.get(index);
             chapterChoices[index] = chapter.getTitle();
         }
 
@@ -266,7 +287,7 @@ public class AdminView {
 
         for (int index = 0; index < chapterChoices.length; index++) {
             if (chapterChoices[index].equals(selectedChoice)) {
-                Chapter selectedChapter = chapters.get(index);
+                ChapterDTO selectedChapter = chapters.get(index);
 
                 glossaryView.openForChapter(
                         selectedChapter.getChapterId(),

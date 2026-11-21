@@ -5,6 +5,13 @@ import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.model.GlossaryEntry;
 import com.persianlearning.presentation.view.GlossaryView;
 
+/**
+ * @deprecated Retained strictly as a legacy adapter for backward compatibility
+ * with existing unit and integration test suites. The active application uses
+ * {@link com.persianlearning.business.facade.IBusinessFacade} as the single entry
+ * point from the Presentation Layer into the Business Logic Layer.
+ */
+@Deprecated
 public class GlossaryController {
     private GlossaryBO glossaryBO;
     private GlossaryView view;

@@ -1,5 +1,7 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.model.Chapter;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
@@ -41,6 +43,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 
 public class ChapterStructureView {
+    private IBusinessFacade businessFacade;
     private ChapterStructureController controller;
     private JFrame frame;
     private JPanel editorPanel;
@@ -70,6 +73,20 @@ public class ChapterStructureView {
     private boolean hasSavedStructure;
     private Runnable onBack;
 
+    public void setBusinessFacade(IBusinessFacade businessFacade) {
+        runOnEdt(() -> {
+            this.businessFacade = Objects.requireNonNull(businessFacade, "Business facade is required.");
+            if (editorPanel != null) {
+                updateControls();
+            }
+        });
+    }
+
+    /**
+     * @deprecated Retained for backward compatibility with legacy tests.
+     * In the unified 3-layered architecture, use {@link #setBusinessFacade(IBusinessFacade)}.
+     */
+    @Deprecated
     public void setController(ChapterStructureController controller) {
         runOnEdt(() -> {
             this.controller = Objects.requireNonNull(controller, "Structure controller is required.");
@@ -87,8 +104,8 @@ public class ChapterStructureView {
     public void openChapterSelection() {
         runOnEdt(() -> {
             ensureEditor();
-            if (controller == null) {
-                throw new IllegalStateException("Connect the structure controller before selecting a chapter.");
+            if (businessFacade == null && controller == null) {
+                throw new IllegalStateException("Connect the business facade before selecting a chapter.");
             }
             if (selectingChapter) {
                 return;
@@ -101,12 +118,16 @@ public class ChapterStructureView {
             String previousStatus = statusArea.getText();
             setStatus("Loading available chapters...");
             updateControls();
+            IBusinessFacade activeFacade = businessFacade;
             ChapterStructureController activeController = controller;
             new SwingWorker<List<Chapter>, Void>() {
                 @Override
                 protected List<Chapter> doInBackground() {
                     List<Chapter> choices = new ArrayList<>();
-                    for (Chapter chapter : activeController.getAvailableChapters()) {
+                    List<Chapter> available = (activeFacade != null)
+                            ? activeFacade.getAvailableChapters()
+                            : activeController.getAvailableChapters();
+                    for (Chapter chapter : available) {
                         if (chapter == null || chapter.getChapterId() == null
                                 || chapter.getChapterId().trim().isEmpty()) {
                             throw new IllegalStateException("The chapter lookup returned an invalid chapter.");
@@ -156,8 +177,8 @@ public class ChapterStructureView {
         }
         runOnEdt(() -> {
             ensureEditor();
-            if (controller == null) {
-                throw new IllegalStateException("Connect the structure controller before opening the editor.");
+            if (businessFacade == null && controller == null) {
+                throw new IllegalStateException("Connect the business facade before opening the editor.");
             }
             if (busy || selectingChapter) {
                 setStatus("Please wait for the current operation to finish.");
@@ -574,26 +595,69 @@ public class ChapterStructureView {
     }
 
     private void loadChapter() {
-        if (chapterId == null || controller == null || busy || selectingChapter) {
+        if (chapterId == null || (businessFacade == null && controller == null) || busy || selectingChapter) {
             return;
         }
         loaded = false;
         String id = chapterId;
+        IBusinessFacade activeFacade = businessFacade;
         ChapterStructureController activeController = controller;
         runTask("Loading chapter structure...", () -> {
-            activeController.showSupportedComponents();
-            activeController.loadStructure(id);
+            if (activeFacade != null) {
+                try {
+                    List<ComponentType> supported = activeFacade.getSupportedComponents();
+                    List<ChapterComponent> structure = activeFacade.getStructure(id);
+                    displaySupportedComponents(supported);
+                    displayStructure(structure);
+                } catch (IllegalArgumentException e) {
+                    displayMessage(e.getMessage());
+                } catch (Exception e) {
+                    displayMessage("Could not load the chapter structure. Please try again.");
+                }
+            } else {
+                activeController.showSupportedComponents();
+                activeController.loadStructure(id);
+            }
         });
     }
 
     private void saveDraft() {
-        if (!loaded || busy || selectingChapter || chapterId == null || controller == null) {
+        if (!loaded || busy || selectingChapter || chapterId == null || (businessFacade == null && controller == null)) {
             return;
         }
         String id = chapterId;
         List<ComponentType> requested = draftTypes();
+        IBusinessFacade activeFacade = businessFacade;
         ChapterStructureController activeController = controller;
-        runTask("Saving chapter structure...", () -> activeController.saveStructure(id, requested));
+        runTask("Saving chapter structure...", () -> {
+            if (activeFacade != null) {
+                ValidationResult result;
+                try {
+                    result = activeFacade.configureStructure(id, requested);
+                } catch (Exception e) {
+                    displayMessage("Could not confirm whether the structure was saved. "
+                            + "Reload the chapter before trying again.");
+                    return;
+                }
+                if (!result.isValid()) {
+                    displayMessage(result.getMessage());
+                    return;
+                }
+
+                List<ChapterComponent> savedStructure;
+                try {
+                    savedStructure = activeFacade.getStructure(id);
+                } catch (Exception e) {
+                    displayMessage("Chapter structure saved, but it could not be reloaded. "
+                            + "Reopen the chapter to refresh the view.");
+                    return;
+                }
+                displayStructure(savedStructure);
+                displayMessage("Chapter structure saved successfully.");
+            } else {
+                activeController.saveStructure(id, requested);
+            }
+        });
     }
 
     private void runTask(String message, Runnable action) {
@@ -699,7 +763,7 @@ public class ChapterStructureView {
     }
 
     private void updateControls() {
-        boolean editable = loaded && !busy && !selectingChapter && chapterId != null && controller != null;
+        boolean editable = loaded && !busy && !selectingChapter && chapterId != null && (businessFacade != null || controller != null);
         int index = selectedList.getSelectedIndex();
         availableList.setEnabled(editable);
         selectedList.setEnabled(editable);
@@ -708,7 +772,7 @@ public class ChapterStructureView {
         upButton.setEnabled(editable && index > 0);
         downButton.setEnabled(editable && index >= 0 && index < selectedModel.size() - 1);
         saveButton.setEnabled(editable && (!hasSavedStructure || isDirty()));
-        reloadButton.setEnabled(!busy && !selectingChapter && chapterId != null && controller != null);
+        reloadButton.setEnabled(!busy && !selectingChapter && chapterId != null && (businessFacade != null || controller != null));
         cancelButton.setEnabled(!busy && !selectingChapter);
         selectedLabel.setText("Selected components (" + selectedModel.size() + ")");
 

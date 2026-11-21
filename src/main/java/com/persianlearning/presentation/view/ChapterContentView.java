@@ -1,5 +1,7 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.model.ChapterComponent;
 import com.persianlearning.model.ComponentType;
 import com.persianlearning.presentation.controller.ChapterContentController;
@@ -27,6 +29,7 @@ import java.util.List;
 
 public class ChapterContentView {
 
+    private IBusinessFacade businessFacade;
     private ChapterContentController controller;
     private JFrame frame;
     private JPanel mainPanel;
@@ -152,15 +155,34 @@ public class ChapterContentView {
         removeButton.setName("content.remove"); removeButton.setEnabled(false);
 
         saveButton.addActionListener(e -> {
-            if (controller != null && selectedComponentId != null)
+            if (businessFacade != null && selectedComponentId != null) {
+                ValidationResult result = businessFacade.saveContent(selectedComponentId, contentArea.getText());
+                if (result.isValid()) {
+                    displayMessage("Content saved successfully.");
+                } else {
+                    displayMessage(result.getMessage());
+                }
+            } else if (controller != null && selectedComponentId != null) {
                 controller.saveContent(selectedComponentId, contentArea.getText());
+            }
         });
         removeButton.addActionListener(e -> {
-            if (controller != null && selectedComponentId != null) {
+            if (selectedComponentId != null) {
                 int choice = JOptionPane.showConfirmDialog(frame,
                     "Remove content for this component?",
                     "Confirm Remove", JOptionPane.YES_NO_OPTION);
-                if (choice == JOptionPane.YES_OPTION) controller.removeContent(selectedComponentId);
+                if (choice == JOptionPane.YES_OPTION) {
+                    if (businessFacade != null) {
+                        ValidationResult result = businessFacade.removeContent(selectedComponentId);
+                        if (result.isValid()) {
+                            displayMessage("Content removed.");
+                        } else {
+                            displayMessage(result.getMessage());
+                        }
+                    } else if (controller != null) {
+                        controller.removeContent(selectedComponentId);
+                    }
+                }
             }
         });
 
@@ -185,6 +207,15 @@ public class ChapterContentView {
         }
     }
 
+    public void setBusinessFacade(IBusinessFacade businessFacade) {
+        this.businessFacade = businessFacade;
+    }
+
+    /**
+     * @deprecated Retained for backward compatibility with legacy tests.
+     * In the unified 3-layered architecture, use {@link #setBusinessFacade(IBusinessFacade)}.
+     */
+    @Deprecated
     public void setController(ChapterContentController controller) {
         this.controller = controller;
     }
@@ -221,14 +252,17 @@ public class ChapterContentView {
             frame.toFront();
         }
 
-        if (controller == null) {
-            statusLabel.setText("Content controller is not connected.");
+        if (businessFacade == null && controller == null) {
+            statusLabel.setText("Business facade is not connected.");
             return;
         }
 
         new SwingWorker<List<ChapterComponent>, Void>() {
             @Override
             protected List<ChapterComponent> doInBackground() {
+                if (businessFacade != null) {
+                    return businessFacade.getConfiguredComponents(chapterId);
+                }
                 return controller.loadConfiguredComponents(chapterId);
             }
 
@@ -281,13 +315,16 @@ public class ChapterContentView {
     public void displayMessage(String message) {
         statusLabel.setText(message);
 
-        if (controller == null || chapterId == null) {
+        if ((businessFacade == null && controller == null) || chapterId == null) {
             return;
         }
 
         new SwingWorker<List<ChapterComponent>, Void>() {
             @Override
             protected List<ChapterComponent> doInBackground() {
+                if (businessFacade != null) {
+                    return businessFacade.getConfiguredComponents(chapterId);
+                }
                 return controller.loadConfiguredComponents(chapterId);
             }
 

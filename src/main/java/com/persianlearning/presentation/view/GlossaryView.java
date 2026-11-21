@@ -1,11 +1,14 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.model.Chapter;
 import com.persianlearning.model.GlossaryEntry;
 import com.persianlearning.presentation.controller.GlossaryController;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -26,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class GlossaryView {
+    private IBusinessFacade businessFacade;
     private GlossaryController controller;
 
     private JFrame frame;
@@ -37,8 +41,18 @@ public class GlossaryView {
 
     private String selectedChapterId;
     private List<GlossaryEntry> currentEntries = new ArrayList<>();
+    private JComboBox<Chapter> chapterCombo = new JComboBox<>();
     private Runnable onBack;
 
+    public void setBusinessFacade(IBusinessFacade businessFacade) {
+        this.businessFacade = businessFacade;
+    }
+
+    /**
+     * @deprecated Retained for backward compatibility with legacy tests.
+     * In the unified 3-layered architecture, use {@link #setBusinessFacade(IBusinessFacade)}.
+     */
+    @Deprecated
     public void setController(GlossaryController controller) {
         this.controller = controller;
     }
@@ -69,7 +83,9 @@ public class GlossaryView {
             frame.toFront();
         }
 
-        if (controller != null) {
+        if (businessFacade != null) {
+            displayGlossary(businessFacade.getGlossaryEntries(selectedChapterId));
+        } else if (controller != null) {
             controller.showGlossary(selectedChapterId);
         }
     }
@@ -80,7 +96,14 @@ public class GlossaryView {
     }
 
     public void displayChapters(List<Chapter> chapters) {
-        // Managed via AdminView popup flow
+        if (chapterCombo != null) {
+            chapterCombo.removeAllItems();
+            if (chapters != null) {
+                for (Chapter c : chapters) {
+                    chapterCombo.addItem(c);
+                }
+            }
+        }
     }
 
     public void displayGlossary(List<GlossaryEntry> entries) {
@@ -192,8 +215,17 @@ public class GlossaryView {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         table.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && controller != null && getSelectedEntryId() != null) {
-                controller.viewEntry(getSelectedEntryId());
+            if (!e.getValueIsAdjusting() && getSelectedEntryId() != null) {
+                if (businessFacade != null) {
+                    GlossaryEntry entry = businessFacade.getGlossaryEntry(getSelectedEntryId());
+                    if (entry != null) {
+                        displayEntry(entry);
+                    } else {
+                        displayMessage("Glossary entry not found.");
+                    }
+                } else if (controller != null) {
+                    controller.viewEntry(getSelectedEntryId());
+                }
             }
         });
         JScrollPane tableScroll = new JScrollPane(table);
@@ -224,24 +256,58 @@ public class GlossaryView {
         closeButton.setName("glossary.close");
 
         addButton.addActionListener(e -> {
-            if (controller == null) return;
             String chapterId = getSelectedChapterId();
             if (chapterId == null) { displayMessage("Please select a chapter first."); return; }
-            controller.addEntry(chapterId, persianField.getText(), urduField.getText());
+            if (businessFacade != null) {
+                ValidationResult result = businessFacade.addGlossaryEntry(chapterId, persianField.getText(), urduField.getText());
+                if (result.isValid()) {
+                    displayMessage("Glossary entry added successfully.");
+                    displayGlossary(businessFacade.getGlossaryEntries(chapterId));
+                } else {
+                    displayMessage(result.getMessage());
+                }
+            } else if (controller != null) {
+                controller.addEntry(chapterId, persianField.getText(), urduField.getText());
+            }
         });
         editButton.addActionListener(e -> {
-            if (controller == null) return;
             String entryId = getSelectedEntryId();
             if (entryId == null) { displayMessage("Please select a glossary entry from the table to edit."); return; }
-            controller.editEntry(entryId, persianField.getText(), urduField.getText());
+            if (businessFacade != null) {
+                ValidationResult result = businessFacade.updateGlossaryEntry(entryId, persianField.getText(), urduField.getText());
+                if (result.isValid()) {
+                    displayMessage("Glossary entry updated successfully.");
+                    if (getSelectedChapterId() != null) {
+                        displayGlossary(businessFacade.getGlossaryEntries(getSelectedChapterId()));
+                    }
+                } else {
+                    displayMessage(result.getMessage());
+                }
+            } else if (controller != null) {
+                controller.editEntry(entryId, persianField.getText(), urduField.getText());
+            }
         });
         deleteButton.addActionListener(e -> {
-            if (controller == null) return;
             String entryId = getSelectedEntryId();
             if (entryId == null) { displayMessage("Please select a glossary entry to delete."); return; }
-            int choice = JOptionPane.showConfirmDialog(frame, controller.getDeleteWarning(entryId),
-                    "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-            controller.deleteEntry(entryId, choice == JOptionPane.YES_OPTION);
+            if (businessFacade != null) {
+                String warning = businessFacade.getGlossaryDeleteWarning(entryId);
+                int choice = JOptionPane.showConfirmDialog(frame, warning,
+                        "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                ValidationResult result = businessFacade.deleteGlossaryEntry(entryId, choice == JOptionPane.YES_OPTION);
+                if (result.isValid()) {
+                    displayMessage("Glossary entry deleted successfully.");
+                    if (getSelectedChapterId() != null) {
+                        displayGlossary(businessFacade.getGlossaryEntries(getSelectedChapterId()));
+                    }
+                } else {
+                    displayMessage(result.getMessage());
+                }
+            } else if (controller != null) {
+                int choice = JOptionPane.showConfirmDialog(frame, controller.getDeleteWarning(entryId),
+                        "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                controller.deleteEntry(entryId, choice == JOptionPane.YES_OPTION);
+            }
         });
         closeButton.addActionListener(e -> goBack());
 

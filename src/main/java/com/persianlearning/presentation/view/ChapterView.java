@@ -69,6 +69,16 @@ public class ChapterView implements Observer {
         JButton createButton  = AppTheme.primaryButton("Create Chapter");
         JButton renameButton  = AppTheme.secondaryButton("Rename");
         JButton deleteButton  = AppTheme.dangerButton("Delete");
+        JButton refreshButton = new JButton();
+        refreshButton.setName("chapter.refresh");
+        refreshButton.setVisible(false);
+        refreshButton.addActionListener(e -> {
+            if (businessFacade != null) {
+                displayChapterList(businessFacade.getAllChapters());
+            } else if (controller != null) {
+                controller.showChapterList();
+            }
+        });
 
         createButton.setName("chapter.create");
         renameButton.setName("chapter.rename");
@@ -128,6 +138,7 @@ public class ChapterView implements Observer {
 
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actionPanel.setOpaque(false);
+        actionPanel.add(refreshButton);
         actionPanel.add(renameButton);
         actionPanel.add(deleteButton);
         actionPanel.add(createButton);
