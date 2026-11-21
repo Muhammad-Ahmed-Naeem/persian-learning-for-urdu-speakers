@@ -184,6 +184,24 @@ public class QuestionMySQLDAO implements IQuestionDAO {
     }
 
     @Override
+    public boolean deleteSentenceCompletionQuestion(String questionId) {
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return false;
+        }
+
+        // Sawal delete ho to foreign key us ke alternatives bhi hata deti hai.
+        String sql = "DELETE FROM question WHERE question_id = ? AND exercise_type = ?";
+        try (Connection connection = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, questionId.trim());
+            stmt.setString(2, ExerciseType.SENTENCE_COMPLETION.name());
+            return stmt.executeUpdate() == 1;
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not delete the sentence-completion question.", failure);
+        }
+    }
+
+    @Override
     public boolean deleteQuestionsByChapterId(String chapterId) {
         if (chapterId == null || chapterId.trim().isEmpty()) {
             return false;

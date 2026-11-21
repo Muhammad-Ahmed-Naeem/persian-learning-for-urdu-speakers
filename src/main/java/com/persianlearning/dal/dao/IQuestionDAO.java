@@ -23,4 +23,8 @@ public interface IQuestionDAO {
     default boolean saveSentenceCompletion(SentenceCompletionQuestion question, boolean creating) {
         throw new DataAccessException("Sentence-completion storage is unavailable.", null);
     }
+
+    default boolean deleteSentenceCompletionQuestion(String questionId) {
+        throw new DataAccessException("Sentence-completion storage is unavailable.", null);
+    }
 }

@@ -263,6 +263,14 @@ public class DALFacade implements IDALFacade {
         return questionDAO.saveSentenceCompletion(question, creating);
     }
 
+    @Override
+    public boolean deleteSentenceCompletionQuestion(String questionId) {
+        if (questionDAO == null) {
+            return IDALFacade.super.deleteSentenceCompletionQuestion(questionId);
+        }
+        return questionDAO.deleteSentenceCompletionQuestion(questionId);
+    }
+
     // MCQ Options DAO methods
     @Override
     public List<McqOption> getOptionsByQuestionId(String questionId) {

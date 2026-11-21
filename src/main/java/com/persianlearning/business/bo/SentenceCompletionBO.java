@@ -22,6 +22,7 @@ import java.util.logging.Logger;
 public class SentenceCompletionBO {
 
     private static final Logger LOGGER = Logger.getLogger(SentenceCompletionBO.class.getName());
+    private static final String QUESTION_NOT_FOUND = "The selected sentence-completion question was not found.";
 
     private final IDALFacade dalFacade;
 
@@ -114,7 +115,7 @@ public class SentenceCompletionBO {
                 return ValidationResult.error("chapterId",
                         "Select an existing chapter with Sentence Completion enabled.");
             }
-            return ValidationResult.error("questionId", "The selected sentence-completion question was not found.");
+            return ValidationResult.error("questionId", QUESTION_NOT_FOUND);
         } catch (DataAccessException failure) {
             LOGGER.log(Level.WARNING, "Could not confirm the sentence-completion save.", failure);
             return ValidationResult.error("general",
@@ -123,12 +124,44 @@ public class SentenceCompletionBO {
     }
 
     public String getDeleteWarning(String questionId) {
-        // TODO: return warning message for deleting sentence completion question and alternatives
-        return "Are you sure you want to delete this sentence-completion question and its alternative completions?";
+        SentenceCompletionQuestion question = getQuestion(questionId);
+        if (question == null) {
+            throw new IllegalArgumentException(QUESTION_NOT_FOUND);
+        }
+
+        // Tasdeeq se pehle hataaye jane wale jawabat dikhao.
+        StringBuilder warning = new StringBuilder(
+                "Deleting this question permanently removes its model completion and all saved alternatives.\n\n");
+        warning.append("Model completion: ").append(question.getModelCompletion());
+        if (question.getAlternatives().isEmpty()) {
+            warning.append("\nSaved alternatives: none.");
+        } else {
+            warning.append("\nSaved alternatives:");
+            for (AlternativeCompletion alternative : question.getAlternatives()) {
+                warning.append("\n- ").append(alternative.getAlternativeText());
+            }
+        }
+        warning.append("\n\nDelete this question?");
+        return warning.toString();
     }
 
     public ValidationResult deleteQuestion(String questionId, boolean confirmed) {
-        // TODO: delete question and alternatives if confirmed is true
-        return ValidationResult.ok();
+        if (!confirmed) {
+            return ValidationResult.error("confirmation", "Deletion was not confirmed.");
+        }
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return ValidationResult.error("questionId", "Select a question before deleting.");
+        }
+
+        try {
+            if (dalFacade.deleteSentenceCompletionQuestion(questionId.trim())) {
+                return ValidationResult.ok();
+            }
+            return ValidationResult.error("questionId", QUESTION_NOT_FOUND);
+        } catch (DataAccessException failure) {
+            LOGGER.log(Level.WARNING, "Could not confirm the sentence-completion deletion.", failure);
+            return ValidationResult.error("general",
+                    "Could not confirm the deletion. Reload the question list before trying again.");
+        }
     }
 }

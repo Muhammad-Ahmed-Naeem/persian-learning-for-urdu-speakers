@@ -448,20 +448,15 @@ public class BusinessFacade implements IBusinessFacade {
 
     @Override
     public String getSentenceCompletionDeleteWarning(String questionId) {
-        if (sentenceCompletionBO != null) {
-            return sentenceCompletionBO.getDeleteWarning(questionId);
-        } else {
-            return "";
-        }
+        return requireSentenceCompletionBO().getDeleteWarning(questionId);
     }
 
     @Override
     public ValidationResult deleteSentenceCompletion(String questionId, boolean confirmed) {
         if (sentenceCompletionBO != null) {
             return sentenceCompletionBO.deleteQuestion(questionId, confirmed);
-        } else {
-            return ValidationResult.ok();
         }
+        return ValidationResult.error("general", "Sentence completion is unavailable.");
     }
 
     // UC-08: Translation Questions
