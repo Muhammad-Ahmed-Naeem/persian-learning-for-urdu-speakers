@@ -459,6 +459,14 @@ public class BusinessFacade implements IBusinessFacade {
         return ValidationResult.error("general", "Sentence completion is unavailable.");
     }
 
+    @Override
+    public ValidationResult moveSentenceCompletionQuestion(String chapterId, String questionId, int direction) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.moveQuestion(chapterId, questionId, direction);
+        }
+        return ValidationResult.error("general", "Sentence completion is unavailable.");
+    }
+
     // UC-08: Translation Questions
     @Override
     public List<QuestionDTO> getTranslationQuestions(String chapterId) {

@@ -238,6 +238,105 @@ public class QuestionMySQLDAO implements IQuestionDAO {
     }
 
     @Override
+    public boolean moveSentenceCompletionQuestion(String chapterId, String questionId, int direction) {
+        if (chapterId == null || chapterId.trim().isEmpty()
+                || questionId == null || questionId.trim().isEmpty()
+                || (direction != -1 && direction != 1)) {
+            return false;
+        }
+
+        try (Connection connection = MySQLConnectionFactory.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                if (!swapSentenceCompletionOrder(connection, chapterId.trim(), questionId.trim(), direction)) {
+                    connection.rollback();
+                    return false;
+                }
+                connection.commit();
+                return true;
+            } catch (SQLException | RuntimeException failure) {
+                rollback(connection, failure);
+                throw failure;
+            }
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not change the sentence-completion question order.", failure);
+        }
+    }
+
+    private boolean swapSentenceCompletionOrder(Connection connection, String chapterId,
+                                                String questionId, int direction) throws SQLException {
+        // Chapter lock se save aur reorder aik saath order nahi badlein ge.
+        String lockChapter = "SELECT chapter_id FROM chapter WHERE chapter_id = ? FOR UPDATE";
+        try (PreparedStatement stmt = connection.prepareStatement(lockChapter)) {
+            stmt.setString(1, chapterId);
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (!rows.next()) {
+                    return false;
+                }
+            }
+        }
+
+        String readOrder = "SELECT question_id, exercise_type, display_order FROM question "
+                + "WHERE chapter_id = ? ORDER BY display_order FOR UPDATE";
+        List<QuestionPosition> positions = new ArrayList<>();
+        int selectedIndex = -1;
+        int sparePosition = 0;
+        try (PreparedStatement stmt = connection.prepareStatement(readOrder)) {
+            stmt.setString(1, chapterId);
+            try (ResultSet rows = stmt.executeQuery()) {
+                while (rows.next()) {
+                    int position = rows.getInt("display_order");
+                    if (position == sparePosition) {
+                        sparePosition++;
+                    }
+                    if (ExerciseType.SENTENCE_COMPLETION.name().equals(rows.getString("exercise_type"))) {
+                        String id = rows.getString("question_id");
+                        if (questionId.equals(id)) {
+                            selectedIndex = positions.size();
+                        }
+                        positions.add(new QuestionPosition(id, position));
+                    }
+                }
+            }
+        }
+
+        int adjacentIndex = selectedIndex + direction;
+        if (selectedIndex < 0 || adjacentIndex < 0 || adjacentIndex >= positions.size()) {
+            return false;
+        }
+
+        QuestionPosition selected = positions.get(selectedIndex);
+        QuestionPosition adjacent = positions.get(adjacentIndex);
+        String update = "UPDATE question SET display_order = ? WHERE question_id = ?";
+
+        // Pehle aik khaali position istemal karo taake unique order na tootay.
+        try (PreparedStatement stmt = connection.prepareStatement(update)) {
+            writeOrder(stmt, selected.questionId, sparePosition);
+            writeOrder(stmt, adjacent.questionId, selected.position);
+            writeOrder(stmt, selected.questionId, adjacent.position);
+        }
+        return true;
+    }
+
+    private void writeOrder(PreparedStatement stmt, String questionId, int position) throws SQLException {
+        stmt.setInt(1, position);
+        stmt.setString(2, questionId);
+        if (stmt.executeUpdate() != 1) {
+            throw new SQLException("Question order could not be updated.");
+        }
+    }
+
+    private static final class QuestionPosition {
+        private final String questionId;
+        private final int position;
+
+        private QuestionPosition(String questionId, int position) {
+            this.questionId = questionId;
+            this.position = position;
+        }
+    }
+
+    @Override
     public boolean saveSentenceCompletion(SentenceCompletionQuestion question, boolean creating) {
         if (question.getExerciseType() != ExerciseType.SENTENCE_COMPLETION) {
             throw new IllegalArgumentException("Expected a sentence-completion question.");
@@ -255,11 +354,7 @@ public class QuestionMySQLDAO implements IQuestionDAO {
                 connection.commit();
                 return true;
             } catch (SQLException | RuntimeException failure) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackFailure) {
-                    failure.addSuppressed(rollbackFailure);
-                }
+                rollback(connection, failure);
                 throw failure;
             }
         } catch (SQLException failure) {
@@ -352,6 +447,14 @@ public class QuestionMySQLDAO implements IQuestionDAO {
                 stmt.addBatch();
             }
             stmt.executeBatch();
+        }
+    }
+
+    private void rollback(Connection connection, Throwable failure) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackFailure) {
+            failure.addSuppressed(rollbackFailure);
         }
     }
 

@@ -123,6 +123,29 @@ public class SentenceCompletionBO {
         }
     }
 
+    public ValidationResult moveQuestion(String chapterId, String questionId, int direction) {
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return ValidationResult.error("chapterId", "Select a chapter first.");
+        }
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return ValidationResult.error("questionId", "Select a question to move.");
+        }
+        if (direction != -1 && direction != 1) {
+            return ValidationResult.error("direction", "Move the question up or down by one position.");
+        }
+
+        try {
+            if (dalFacade.moveSentenceCompletionQuestion(chapterId.trim(), questionId.trim(), direction)) {
+                return ValidationResult.ok();
+            }
+            return ValidationResult.error("order", "This question could not move in that direction. Select Reload to check the list.");
+        } catch (DataAccessException failure) {
+            LOGGER.log(Level.WARNING, "Could not confirm the sentence-completion order.", failure);
+            return ValidationResult.error("general",
+                    "Could not confirm the new order. Select Reload to check the list before trying again.");
+        }
+    }
+
     public String getDeleteWarning(String questionId) {
         SentenceCompletionQuestion question = getQuestion(questionId);
         if (question == null) {

@@ -36,6 +36,8 @@ import java.util.concurrent.ExecutionException;
 
 public class SentenceCompletionView {
 
+    private static final String LOADING_DETAILS = "Loading question details...";
+
     private final DefaultListModel<QuestionDTO> questions = new DefaultListModel<>();
     private final DefaultListModel<String> alternatives = new DefaultListModel<>();
     private final JList<QuestionDTO> questionList = new JList<>(questions);
@@ -55,6 +57,8 @@ public class SentenceCompletionView {
     private JButton newButton;
     private JButton editButton;
     private JButton deleteButton;
+    private JButton moveUpButton;
+    private JButton moveDownButton;
     private final CardLayout detailLayout = new CardLayout();
     private JPanel detailCards;
     private SentenceCompletionEditorPanel editor;
@@ -62,6 +66,7 @@ public class SentenceCompletionView {
     private String editingQuestionId;
     private boolean editorOpen;
     private boolean deletingQuestion;
+    private boolean movingQuestion;
     private String currentChapterId;
     private Runnable onBack;
     private SwingWorker<List<QuestionDTO>, Void> questionLoader;
@@ -193,10 +198,23 @@ public class SentenceCompletionView {
         deleteButton.setName("sentenceCompletion.delete");
         deleteButton.addActionListener(event -> deleteQuestion());
 
-        JPanel footer = new JPanel(new BorderLayout(0, 6));
+        moveUpButton = AppTheme.secondaryButton("Move up");
+        moveUpButton.setName("sentenceCompletion.moveUp");
+        moveUpButton.addActionListener(event -> moveQuestionUp());
+        moveDownButton = AppTheme.secondaryButton("Move down");
+        moveDownButton.setName("sentenceCompletion.moveDown");
+        moveDownButton.addActionListener(event -> moveQuestionDown());
+
+        JPanel orderActions = new JPanel(new GridLayout(1, 2, 6, 0));
+        orderActions.setOpaque(false);
+        orderActions.add(moveUpButton);
+        orderActions.add(moveDownButton);
+
+        JPanel footer = new JPanel(new GridLayout(0, 1, 0, 6));
         footer.setOpaque(false);
-        footer.add(actions, BorderLayout.NORTH);
-        footer.add(deleteButton, BorderLayout.SOUTH);
+        footer.add(actions);
+        footer.add(orderActions);
+        footer.add(deleteButton);
         panel.add(footer, BorderLayout.SOUTH);
         return panel;
     }
@@ -276,7 +294,7 @@ public class SentenceCompletionView {
     }
 
     public void openForChapter(String chapterId, String chapterTitle) {
-        if (saveWorker != null || deletingQuestion) {
+        if (questionChangeInProgress()) {
             return;
         }
         closeEditor();
@@ -310,7 +328,11 @@ public class SentenceCompletionView {
     }
 
     private void loadQuestions(String successMessage) {
-        if (saveWorker != null || deletingQuestion) {
+        loadQuestions(successMessage, null);
+    }
+
+    private void loadQuestions(String successMessage, String selectedId) {
+        if (questionChangeInProgress()) {
             return;
         }
         cancelQuestionLoad();
@@ -347,6 +369,9 @@ public class SentenceCompletionView {
                     for (QuestionDTO question : get()) {
                         questions.addElement(question);
                     }
+                    if (selectedId != null) {
+                        restoreSelection(selectedId);
+                    }
                     if (successMessage != null) {
                         statusLabel.setText(successMessage);
                     } else if (questions.isEmpty()) {
@@ -365,6 +390,16 @@ public class SentenceCompletionView {
         questionLoader.execute();
     }
 
+    private void restoreSelection(String questionId) {
+        for (int index = 0; index < questions.size(); index++) {
+            if (questionId.equals(questions.getElementAt(index).getQuestionId())) {
+                questionList.setSelectedIndex(index);
+                questionList.ensureIndexIsVisible(index);
+                return;
+            }
+        }
+    }
+
     private void showListFailure(String successMessage, String readMessage) {
         if (successMessage != null) {
             statusLabel.setText(successMessage + " Select Reload to refresh the list.");
@@ -374,7 +409,7 @@ public class SentenceCompletionView {
     }
 
     private void loadSelectedQuestion() {
-        if (editorOpen || deletingQuestion) {
+        if (editorOpen || questionChangeInProgress()) {
             return;
         }
         cancelDetailLoad();
@@ -389,7 +424,7 @@ public class SentenceCompletionView {
 
         String questionId = selected.getQuestionId();
         IBusinessFacade facade = businessFacade;
-        statusLabel.setText("Loading question details...");
+        statusLabel.setText(LOADING_DETAILS);
         detailLoader = new SwingWorker<SentenceCompletionQuestion, Void>() {
             @Override
             protected SentenceCompletionQuestion doInBackground() {
@@ -411,7 +446,9 @@ public class SentenceCompletionView {
                         return;
                     }
                     showQuestionDetails(question);
-                    statusLabel.setText(" ");
+                    if (LOADING_DETAILS.equals(statusLabel.getText())) {
+                        statusLabel.setText(" ");
+                    }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     statusLabel.setText("Loading details was interrupted. Select Reload to try again.");
@@ -490,13 +527,23 @@ public class SentenceCompletionView {
     private void updateQuestionActions() {
         boolean chapterReady = currentChapterId != null && !currentChapterId.trim().isEmpty()
                 && businessFacade != null;
-        boolean canChooseQuestion = chapterReady && !editorOpen && !deletingQuestion;
-        backButton.setEnabled(!deletingQuestion && saveWorker == null);
-        questionList.setEnabled(!editorOpen && !deletingQuestion);
-        reloadButton.setEnabled(chapterReady && saveWorker == null && !deletingQuestion);
+        boolean busy = questionChangeInProgress();
+        boolean canChooseQuestion = chapterReady && !editorOpen && !busy;
+        boolean canChangeSelection = canChooseQuestion && selectedQuestion != null;
+        int selectedIndex = questionList.getSelectedIndex();
+
+        backButton.setEnabled(!busy);
+        questionList.setEnabled(!editorOpen && !busy);
+        reloadButton.setEnabled(chapterReady && !busy);
         newButton.setEnabled(canChooseQuestion && detailLoader == null);
-        editButton.setEnabled(canChooseQuestion && selectedQuestion != null);
-        deleteButton.setEnabled(canChooseQuestion && selectedQuestion != null);
+        editButton.setEnabled(canChangeSelection);
+        deleteButton.setEnabled(canChangeSelection);
+        moveUpButton.setEnabled(canChangeSelection && selectedIndex > 0);
+        moveDownButton.setEnabled(canChangeSelection && selectedIndex >= 0 && selectedIndex + 1 < questions.size());
+    }
+
+    private boolean questionChangeInProgress() {
+        return saveWorker != null || deletingQuestion || movingQuestion;
     }
 
     protected boolean confirmAlternativeRemoval(String answer) {
@@ -657,11 +704,52 @@ public class SentenceCompletionView {
     }
 
     public void moveQuestionUp() {
-        // TODO: Sawal ko aik position upar le jao.
+        if (moveUpButton.isEnabled()) {
+            moveQuestion(-1);
+        }
     }
 
     public void moveQuestionDown() {
-        // TODO: Sawal ko aik position neeche le jao.
+        if (moveDownButton.isEnabled()) {
+            moveQuestion(1);
+        }
+    }
+
+    private void moveQuestion(int direction) {
+        IBusinessFacade facade = businessFacade;
+        String chapterId = currentChapterId;
+        String questionId = selectedQuestion.getQuestionId();
+
+        movingQuestion = true;
+        updateQuestionActions();
+        statusLabel.setText("Saving question order...");
+
+        new SwingWorker<ValidationResult, Void>() {
+            @Override
+            protected ValidationResult doInBackground() {
+                return facade.moveSentenceCompletionQuestion(chapterId, questionId, direction);
+            }
+
+            @Override
+            protected void done() {
+                movingQuestion = false;
+                updateQuestionActions();
+                try {
+                    ValidationResult result = get();
+                    if (result.isValid()) {
+                        // Database ka naya order parho aur wahi sawal selected rakho.
+                        loadQuestions("Question order saved.", questionId);
+                    } else {
+                        statusLabel.setText(result.getMessage());
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    statusLabel.setText("Saving the order was interrupted. Select Reload to check the list.");
+                } catch (ExecutionException failure) {
+                    statusLabel.setText("Could not confirm the new order. Select Reload to check the list.");
+                }
+            }
+        }.execute();
     }
 
     public void clearForm() {
@@ -673,7 +761,7 @@ public class SentenceCompletionView {
     }
 
     private void goBack() {
-        if (deletingQuestion) {
+        if (questionChangeInProgress()) {
             return;
         }
         if (editorOpen) {
