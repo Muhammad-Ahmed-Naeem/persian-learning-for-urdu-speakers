@@ -1,15 +1,39 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.exception.BlankPromptException;
+import com.persianlearning.business.exception.ChapterNotFoundException;
+import com.persianlearning.business.exception.ConflictingPairException;
+import com.persianlearning.business.exception.DeletionNotConfirmedException;
+import com.persianlearning.business.exception.DuplicatePairException;
+import com.persianlearning.business.exception.IncompletePairException;
+import com.persianlearning.business.exception.InsufficientPairsException;
+import com.persianlearning.business.exception.InvalidDisplayOrderException;
+import com.persianlearning.business.exception.QuestionNotFoundException;
 import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.QuestionDTO;
+import com.persianlearning.model.GlossaryEntry;
+import com.persianlearning.model.MatchingPair;
+import com.persianlearning.model.VocabularyMatchingQuestion;
 
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.ComponentOrientation;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
@@ -17,23 +41,31 @@ import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 
-// UC-06 View - Vocabulary-Matching Questions (Member 2)
 public class VocabularyMatchingView {
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel chapterTitleLabel;
+    private JTextArea messageArea;
+    private DefaultListModel<String> questionModel;
+    private DefaultListModel<String> pairModel;
+    private DefaultListModel<String> glossaryModel;
+    private JList<String> questionList;
+    private JList<String> pairList;
+    private JList<String> glossaryList;
+    private JTextField promptField;
+    private JTextField leftField;
+    private JTextField rightField;
 
     private String currentChapterId;
     private String currentChapterTitle;
+    private String selectedQuestionId;
     private Runnable onBack;
-
-    // TODO (Member 2): Declare your Swing UI components here:
-    // - JTable or JList for saved matching questions
-    // - JTextArea/JTextField for question prompt
-    // - JTable for matching pairs (Left item [Persian], Right item [Urdu])
-    // - Buttons: Save, Delete, Clear, Add Pair, Remove Pair, Import from Glossary (FR-VM-06)
+    private final List<QuestionDTO> questions = new ArrayList<QuestionDTO>();
+    private final List<MatchingPair> draftPairs = new ArrayList<MatchingPair>();
+    private final List<GlossaryEntry> glossaryEntries = new ArrayList<GlossaryEntry>();
+    private boolean suppressSelection;
 
     public VocabularyMatchingView() {
         initUI();
@@ -48,47 +80,153 @@ public class VocabularyMatchingView {
     }
 
     private void initUI() {
-        mainPanel = new JPanel(new BorderLayout(0, 12));
+        mainPanel = new JPanel(new BorderLayout(8, 8));
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(AppTheme.cardPadding());
 
-        // Header bar with back button
         JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
         headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
         headerPanel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
-
+                BorderFactory.createEmptyBorder(10, 16, 10, 16)));
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> goBack());
-
         JLabel titleLabel = AppTheme.headingLabel("UC-06: Vocabulary-Matching Questions");
         titleLabel.setForeground(AppTheme.ACCENT);
         chapterTitleLabel = AppTheme.captionLabel("No chapter selected");
-
+        chapterTitleLabel.setFont(AppTheme.FONT_RTL);
         JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 2));
         titleBlock.setOpaque(false);
         titleBlock.add(titleLabel);
         titleBlock.add(chapterTitleLabel);
-
         headerPanel.add(backBtn, BorderLayout.WEST);
         headerPanel.add(titleBlock, BorderLayout.CENTER);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
-        // Center content area
-        // TODO (Member 2): Replace this placeholder with your vocabulary-matching UI layout
-        JPanel centerPanel = new JPanel(new BorderLayout());
-        centerPanel.setOpaque(false);
-        JLabel placeholder = new JLabel("<html><center><b>Vocabulary-Matching Workspace (UC-06)</b><br>UI controls and pair tables will be implemented by Member 2.</center></html>", SwingConstants.CENTER);
-        placeholder.setFont(AppTheme.FONT_BODY);
-        centerPanel.add(placeholder, BorderLayout.CENTER);
-        mainPanel.add(centerPanel, BorderLayout.CENTER);
+        questionModel = new DefaultListModel<String>();
+        questionList = new JList<String>(questionModel);
+        questionList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        AppTheme.styleList(questionList);
+        questionList.setFont(AppTheme.FONT_RTL);
+        questionList.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        questionList.addListSelectionListener(e -> {
+            if (!suppressSelection && !e.getValueIsAdjusting()) {
+                showSelectedQuestion();
+            }
+        });
+        JScrollPane questionScroll = new JScrollPane(questionList);
+        questionScroll.setPreferredSize(new Dimension(220, 360));
+        questionScroll.setBorder(BorderFactory.createTitledBorder("Questions"));
+
+        glossaryModel = new DefaultListModel<String>();
+        glossaryList = new JList<String>(glossaryModel);
+        glossaryList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        AppTheme.styleList(glossaryList);
+        glossaryList.setFont(AppTheme.FONT_RTL);
+        glossaryList.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        JScrollPane glossaryScroll = new JScrollPane(glossaryList);
+        glossaryScroll.setPreferredSize(new Dimension(220, 360));
+        glossaryScroll.setBorder(BorderFactory.createTitledBorder("Chapter glossary"));
+
+        promptField = rtlField();
+        leftField = rtlField();
+        rightField = rtlField();
+        pairModel = new DefaultListModel<String>();
+        pairList = new JList<String>(pairModel);
+        pairList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        AppTheme.styleList(pairList);
+        pairList.setFont(AppTheme.FONT_RTL);
+        pairList.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        pairList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                fillPairFields();
+            }
+        });
+        JScrollPane pairScroll = new JScrollPane(pairList);
+        pairScroll.setBorder(BorderFactory.createTitledBorder("Correct pairs"));
+
+        JPanel sides = new JPanel(new GridLayout(1, 2, 8, 0));
+        sides.setOpaque(false);
+        sides.add(labeled("Left item", leftField));
+        sides.add(labeled("Right item", rightField));
+        JPanel pairButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        pairButtons.setOpaque(false);
+        JButton addPair = AppTheme.primaryButton("Add pair");
+        JButton updatePair = AppTheme.secondaryButton("Update pair");
+        JButton removePair = AppTheme.dangerButton("Remove pair");
+        JButton pairUp = AppTheme.secondaryButton("Pair up");
+        JButton pairDown = AppTheme.secondaryButton("Pair down");
+        JButton useGlossary = AppTheme.secondaryButton("Use glossary term");
+        addPair.addActionListener(e -> addDraftPair());
+        updatePair.addActionListener(e -> updateDraftPair());
+        removePair.addActionListener(e -> removeDraftPair());
+        pairUp.addActionListener(e -> moveDraftPair(-1));
+        pairDown.addActionListener(e -> moveDraftPair(1));
+        useGlossary.addActionListener(e -> importFromGlossary());
+        pairButtons.add(useGlossary);
+        pairButtons.add(addPair);
+        pairButtons.add(updatePair);
+        pairButtons.add(removePair);
+        pairButtons.add(pairUp);
+        pairButtons.add(pairDown);
+
+        JPanel editor = new JPanel(new BorderLayout(0, 4));
+        editor.setOpaque(false);
+        editor.add(sides, BorderLayout.NORTH);
+        editor.add(pairButtons, BorderLayout.SOUTH);
+        JPanel form = new JPanel(new BorderLayout(0, 8));
+        form.setOpaque(false);
+        form.add(labeled("Prompt", promptField), BorderLayout.NORTH);
+        form.add(pairScroll, BorderLayout.CENTER);
+        form.add(editor, BorderLayout.SOUTH);
+
+        JPanel center = new JPanel(new BorderLayout(8, 0));
+        center.setOpaque(false);
+        center.add(questionScroll, BorderLayout.WEST);
+        center.add(form, BorderLayout.CENTER);
+        center.add(glossaryScroll, BorderLayout.EAST);
+        mainPanel.add(center, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        actions.setOpaque(false);
+        JButton fresh = AppTheme.secondaryButton("New question");
+        JButton save = AppTheme.primaryButton("Save question");
+        JButton up = AppTheme.secondaryButton("Move question up");
+        JButton down = AppTheme.secondaryButton("Move question down");
+        JButton delete = AppTheme.dangerButton("Delete question");
+        JButton confirm = AppTheme.dangerButton("Confirm delete");
+        JButton cancel = AppTheme.secondaryButton("Cancel delete");
+        fresh.addActionListener(e -> clearForm());
+        save.addActionListener(e -> saveQuestion());
+        up.addActionListener(e -> moveQuestionUp());
+        down.addActionListener(e -> moveQuestionDown());
+        delete.addActionListener(e -> deleteQuestion());
+        confirm.addActionListener(e -> confirmDelete(true));
+        cancel.addActionListener(e -> confirmDelete(false));
+        actions.add(fresh);
+        actions.add(save);
+        actions.add(up);
+        actions.add(down);
+        actions.add(delete);
+        actions.add(confirm);
+        actions.add(cancel);
+        messageArea = new JTextArea(3, 40);
+        messageArea.setLineWrap(true);
+        messageArea.setWrapStyleWord(true);
+        messageArea.setEditable(false);
+        messageArea.setOpaque(false);
+        messageArea.setFont(AppTheme.FONT_BODY);
+        messageArea.setText(" ");
+        JPanel south = new JPanel(new BorderLayout(0, 4));
+        south.setOpaque(false);
+        south.add(actions, BorderLayout.NORTH);
+        south.add(messageArea, BorderLayout.CENTER);
+        mainPanel.add(south, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("UC-06: Vocabulary-Matching Questions - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
-            frame.setSize(750, 580);
+            frame.setSize(1100, 720);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
             frame.addWindowListener(new WindowAdapter() {
@@ -104,12 +242,11 @@ public class VocabularyMatchingView {
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
         if (chapterTitleLabel != null) {
-            if (chapterTitle == null) {
-                chapterTitleLabel.setText("Chapter ID: " + chapterId);
-            } else {
-                chapterTitleLabel.setText("Chapter: " + chapterTitle);
-            }
+            String title = chapterTitle == null ? chapterId : chapterTitle;
+            chapterTitleLabel.setText("Chapter: " + title + "    |    Vocabulary matching");
         }
+        clearForm();
+        loadGlossary();
         loadQuestions();
         if (frame != null) {
             frame.setVisible(true);
@@ -124,41 +261,316 @@ public class VocabularyMatchingView {
     }
 
     public void loadQuestions() {
-        // TODO (Member 2):
-        // 1. Fetch matching questions via businessFacade.getMatchingQuestions(currentChapterId)
-        // 2. Populate your question list or table
+        questions.clear();
+        if (questionModel != null) {
+            suppressSelection = true;
+            questionModel.clear();
+            suppressSelection = false;
+        }
+        if (businessFacade == null || currentChapterId == null) {
+            return;
+        }
+        try {
+            List<QuestionDTO> found = businessFacade.getMatchingQuestions(currentChapterId);
+            if (found == null) {
+                return;
+            }
+            for (int i = 0; i < found.size(); i++) {
+                QuestionDTO question = found.get(i);
+                questions.add(question);
+                if (questionModel != null) {
+                    questionModel.addElement(question.getDisplayOrder() + ".  " + question.getPrompt());
+                }
+            }
+        } catch (RuntimeException exception) {
+            showFailure(exception);
+        }
     }
 
     public void saveQuestion() {
-        // TODO (Member 2):
-        // 1. Read prompt and matching pairs from the table/form
-        // 2. Call businessFacade.createMatchingQuestion(...) or updateMatchingQuestion(...)
-        // 3. Inspect ValidationResult: display error message if invalid, or refresh table if successful
+        if (businessFacade == null || currentChapterId == null) {
+            show("Choose a chapter before saving a question.");
+            return;
+        }
+        try {
+            ValidationResult result;
+            if (selectedQuestionId == null) {
+                result = businessFacade.createMatchingQuestion(currentChapterId, promptField.getText(), draftPairs);
+            } else {
+                result = businessFacade.updateMatchingQuestion(selectedQuestionId, promptField.getText(), draftPairs);
+            }
+            if (result != null && result.isValid()) {
+                show(selectedQuestionId == null ? "Question saved successfully." : "Question updated successfully.");
+                loadQuestions();
+            } else if (result != null) {
+                show(result.getMessage());
+            }
+        } catch (RuntimeException exception) {
+            showFailure(exception);
+        }
     }
 
     public void deleteQuestion() {
-        // TODO (Member 2):
-        // 1. Prompt user with businessFacade.getMatchingDeleteWarning(questionId)
-        // 2. Call businessFacade.deleteMatchingQuestion(questionId, true)
-        // 3. Refresh list
+        if (businessFacade == null || selectedQuestionId == null) {
+            show("Select a saved question to delete.");
+            return;
+        }
+        try {
+            show(businessFacade.getMatchingDeleteWarning(selectedQuestionId));
+        } catch (RuntimeException exception) {
+            showFailure(exception);
+        }
     }
 
     public void importFromGlossary() {
-        // TODO (Member 2): Optional glossary import (FR-VM-06)
-        // Fetch vocabulary from chapter glossary using businessFacade.getGlossaryEntries(currentChapterId)
-        // and add entries as matching pairs
+        if (businessFacade == null || glossaryList == null) {
+            return;
+        }
+        int index = glossaryList.getSelectedIndex();
+        if (index < 0 || index >= glossaryEntries.size()) {
+            show("Select a glossary term. It is copied into the pairs and the glossary is not changed.");
+            return;
+        }
+        try {
+            MatchingPair pair = businessFacade.pairFromGlossary(currentChapterId, glossaryEntries.get(index).getEntryId());
+            draftPairs.add(pair);
+            showPairs();
+            show("Glossary term added as a pair. Save the question when the pairs are ready. The glossary was not changed.");
+        } catch (RuntimeException exception) {
+            showFailure(exception);
+        }
     }
 
     public void moveQuestionUp() {
-        // TODO (Member 2): Reorder question up (FR-EX-11)
+        moveQuestion(true);
     }
 
     public void moveQuestionDown() {
-        // TODO (Member 2): Reorder question down (FR-EX-11)
+        moveQuestion(false);
     }
 
     public void clearForm() {
-        // TODO (Member 2): Reset input fields
+        selectedQuestionId = null;
+        draftPairs.clear();
+        if (promptField != null) {
+            promptField.setText("");
+        }
+        if (leftField != null) {
+            leftField.setText("");
+        }
+        if (rightField != null) {
+            rightField.setText("");
+        }
+        if (questionList != null) {
+            suppressSelection = true;
+            questionList.clearSelection();
+            suppressSelection = false;
+        }
+        showPairs();
+    }
+
+    private void confirmDelete(boolean confirmed) {
+        if (businessFacade == null || selectedQuestionId == null) {
+            show("Select a saved question to delete.");
+            return;
+        }
+        String id = selectedQuestionId;
+        try {
+            ValidationResult result = businessFacade.deleteMatchingQuestion(id, confirmed);
+            if (result != null && result.isValid()) {
+                show("Question deleted successfully.");
+                clearForm();
+                loadQuestions();
+            } else if (result != null) {
+                show(result.getMessage());
+            }
+        } catch (RuntimeException exception) {
+            showFailure(exception);
+        }
+    }
+
+    private void moveQuestion(boolean moveUp) {
+        if (businessFacade == null || currentChapterId == null || selectedQuestionId == null) {
+            show("Select a saved question, then move it.");
+            return;
+        }
+        try {
+            ValidationResult result = businessFacade.reorderMatchingQuestion(currentChapterId, selectedQuestionId, moveUp);
+            if (result != null && result.isValid()) {
+                show("Question order saved successfully.");
+                loadQuestions();
+            } else if (result != null) {
+                show(result.getMessage());
+            }
+        } catch (RuntimeException exception) {
+            showFailure(exception);
+        }
+    }
+
+    private void showSelectedQuestion() {
+        int index = questionList.getSelectedIndex();
+        if (businessFacade == null || index < 0 || index >= questions.size()) {
+            return;
+        }
+        try {
+            VocabularyMatchingQuestion question = businessFacade.getMatchingQuestion(questions.get(index).getQuestionId());
+            selectedQuestionId = question.getQuestionId();
+            promptField.setText(question.getPrompt() == null ? "" : question.getPrompt());
+            draftPairs.clear();
+            if (question.getPairs() != null) {
+                draftPairs.addAll(question.getPairs());
+            }
+            showPairs();
+        } catch (RuntimeException exception) {
+            showFailure(exception);
+        }
+    }
+
+    private void addDraftPair() {
+        String left = leftField.getText();
+        String right = rightField.getText();
+        if (left == null || left.trim().isEmpty() || right == null || right.trim().isEmpty()) {
+            show("Both sides of the pair are required. Fill the left and right boxes, then click Add pair.");
+            return;
+        }
+        draftPairs.add(new MatchingPair(null, selectedQuestionId, left, right, draftPairs.size() + 1));
+        leftField.setText("");
+        rightField.setText("");
+        showPairs();
+        show("Pair added. Click Save question when the question is ready.");
+    }
+
+    private void updateDraftPair() {
+        int index = pairList.getSelectedIndex();
+        if (index < 0 || index >= draftPairs.size()) {
+            show("Select a pair, change the two sides, then click Update pair.");
+            return;
+        }
+        String left = leftField.getText();
+        String right = rightField.getText();
+        if (left == null || left.trim().isEmpty() || right == null || right.trim().isEmpty()) {
+            show("Both sides of the pair are required.");
+            return;
+        }
+        draftPairs.get(index).setLeftItem(left);
+        draftPairs.get(index).setRightItem(right);
+        showPairs();
+        pairList.setSelectedIndex(index);
+        show("Pair updated. Click Save question to keep the change.");
+    }
+
+    private void removeDraftPair() {
+        int index = pairList.getSelectedIndex();
+        if (index < 0 || index >= draftPairs.size()) {
+            show("Select the pair you want to remove.");
+            return;
+        }
+        MatchingPair pair = draftPairs.get(index);
+        if (frame != null) {
+            int choice = JOptionPane.showConfirmDialog(frame,
+                    "Remove this pair?\n" + pair.getLeftItem() + " = " + pair.getRightItem()
+                            + "\nIt is removed from the saved question only after you click Save question.",
+                    "Remove pair", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choice != JOptionPane.OK_OPTION) {
+                show("Pair was not removed.");
+                return;
+            }
+        }
+        draftPairs.remove(index);
+        showPairs();
+        show("Pair removed from this draft. Click Save question to keep the change.");
+    }
+
+    private void moveDraftPair(int direction) {
+        int index = pairList.getSelectedIndex();
+        int target = index + direction;
+        if (index < 0 || target < 0 || target >= draftPairs.size()) {
+            return;
+        }
+        MatchingPair moved = draftPairs.remove(index);
+        draftPairs.add(target, moved);
+        showPairs();
+        pairList.setSelectedIndex(target);
+    }
+
+    private void showPairs() {
+        if (pairModel == null) {
+            return;
+        }
+        pairModel.clear();
+        for (int i = 0; i < draftPairs.size(); i++) {
+            MatchingPair pair = draftPairs.get(i);
+            pair.setOrderIndex(i + 1);
+            pairModel.addElement((i + 1) + ".  " + pair.getLeftItem() + "  =  " + pair.getRightItem());
+        }
+    }
+
+    private void fillPairFields() {
+        int index = pairList.getSelectedIndex();
+        if (index >= 0 && index < draftPairs.size()) {
+            leftField.setText(draftPairs.get(index).getLeftItem());
+            rightField.setText(draftPairs.get(index).getRightItem());
+        }
+    }
+
+    private void loadGlossary() {
+        glossaryEntries.clear();
+        if (glossaryModel != null) {
+            glossaryModel.clear();
+        }
+        if (businessFacade == null || currentChapterId == null) {
+            return;
+        }
+        List<GlossaryEntry> entries = businessFacade.getGlossaryEntries(currentChapterId);
+        if (entries == null) {
+            return;
+        }
+        for (int i = 0; i < entries.size(); i++) {
+            GlossaryEntry entry = entries.get(i);
+            glossaryEntries.add(entry);
+            if (glossaryModel != null) {
+                glossaryModel.addElement(entry.getPersianWord() + "  =  " + entry.getUrduMeaning());
+            }
+        }
+    }
+
+    private void showFailure(RuntimeException exception) {
+        if (exception instanceof BlankPromptException
+                || exception instanceof InsufficientPairsException
+                || exception instanceof IncompletePairException
+                || exception instanceof DuplicatePairException
+                || exception instanceof ConflictingPairException
+                || exception instanceof ChapterNotFoundException
+                || exception instanceof QuestionNotFoundException
+                || exception instanceof DeletionNotConfirmedException
+                || exception instanceof InvalidDisplayOrderException
+                || exception instanceof DataAccessException) {
+            show(exception.getMessage());
+            return;
+        }
+        throw exception;
+    }
+
+    private void show(String message) {
+        if (messageArea != null) {
+            messageArea.setText(message == null ? " " : message);
+            messageArea.setForeground(new Color(0x1E1512));
+        }
+    }
+
+    private JTextField rtlField() {
+        JTextField field = AppTheme.styledTextField();
+        field.setFont(AppTheme.FONT_RTL);
+        field.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        return field;
+    }
+
+    private JPanel labeled(String caption, JTextField field) {
+        JPanel panel = new JPanel(new BorderLayout(6, 0));
+        panel.setOpaque(false);
+        panel.add(AppTheme.captionLabel(caption), BorderLayout.NORTH);
+        panel.add(field, BorderLayout.CENTER);
+        return panel;
     }
 
     private void goBack() {
