@@ -351,7 +351,7 @@ public class BusinessFacade implements IBusinessFacade {
         }
     }
 
-    // UC-06: Vocabulary Matching Questions
+ // UC-06: Vocabulary Matching Questions
     @Override
     public List<QuestionDTO> getMatchingQuestions(String chapterId) {
         if (matchingBO != null) {
@@ -412,6 +412,24 @@ public class BusinessFacade implements IBusinessFacade {
             return matchingBO.deleteQuestion(questionId, confirmed);
         } else {
             return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public ValidationResult reorderMatchingQuestion(String chapterId, String questionId, boolean moveUp) {
+        if (matchingBO != null) {
+            return matchingBO.reorderQuestion(chapterId, questionId, moveUp);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public com.persianlearning.model.MatchingPair pairFromGlossary(String chapterId, String entryId) {
+        if (matchingBO != null) {
+            return matchingBO.pairFromGlossary(chapterId, entryId);
+        } else {
+            return null;
         }
     }
 
