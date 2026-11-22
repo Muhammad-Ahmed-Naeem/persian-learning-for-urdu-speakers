@@ -4,6 +4,11 @@ import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
 import com.persianlearning.model.AlternativeCompletion;
 import com.persianlearning.model.AlternativeTranslation;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -41,25 +46,79 @@ public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
 
     @Override
     public List<AlternativeTranslation> getTranslationsByQuestionId(String questionId) {
-        // TODO: Member 4 implement query from alternative_translation table by questionId
-        return Collections.emptyList();
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        String sql = "SELECT alt_id, question_id, alternative_text, order_index FROM alternative_translation WHERE question_id = ? ORDER BY order_index ASC";
+        List<AlternativeTranslation> list = new ArrayList<>();
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, questionId.trim());
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new AlternativeTranslation(
+                            rs.getString("alt_id"),
+                            rs.getString("question_id"),
+                            rs.getString("alternative_text"),
+                            rs.getInt("order_index")
+                    ));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
     }
 
     @Override
     public boolean addTranslation(AlternativeTranslation translation) {
-        // TODO: Member 4 implement insert into alternative_translation table
-        return false;
+        if (translation == null || translation.getAltId() == null || translation.getQuestionId() == null) {
+            return false;
+        }
+        String sql = "INSERT INTO alternative_translation (alt_id, question_id, alternative_text, order_index) VALUES (?, ?, ?, ?)";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, translation.getAltId().trim());
+            stmt.setString(2, translation.getQuestionId().trim());
+            stmt.setString(3, translation.getAlternativeText() != null ? translation.getAlternativeText() : "");
+            stmt.setInt(4, translation.getOrderIndex());
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     @Override
     public boolean deleteTranslation(String altId) {
-        // TODO: Member 4 implement delete from alternative_translation by altId
-        return false;
+        if (altId == null || altId.trim().isEmpty()) {
+            return false;
+        }
+        String sql = "DELETE FROM alternative_translation WHERE alt_id = ?";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, altId.trim());
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     @Override
     public boolean deleteTranslationsByQuestionId(String questionId) {
-        // TODO: Member 4 implement delete all translation alternatives for questionId
-        return false;
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return false;
+        }
+        String sql = "DELETE FROM alternative_translation WHERE question_id = ?";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, questionId.trim());
+            stmt.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 }

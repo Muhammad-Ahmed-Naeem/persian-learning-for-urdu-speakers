@@ -119,6 +119,10 @@ public class InMemoryDALFacade implements IDALFacade {
 
     @Override
     public boolean updateComponentContent(String id, String content) {
+        if (failNextWrite) {
+            failNextWrite = false;
+            return false;
+        }
         ChapterComponent cc = components.get(id);
         if (cc != null) {
             cc.setContent(content);
