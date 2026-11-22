@@ -342,6 +342,15 @@ public class BusinessFacade implements IBusinessFacade {
         }
     }
 
+    @Override
+    public ValidationResult reorderMcq(String chapterId, String questionId, boolean moveUp) {
+        if (mcqBO != null) {
+            return mcqBO.reorderQuestion(chapterId, questionId, moveUp);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
     // UC-06: Vocabulary Matching Questions
     @Override
     public List<QuestionDTO> getMatchingQuestions(String chapterId) {
