@@ -1,6 +1,7 @@
 package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.model.ExerciseType;
 
 import javax.swing.BorderFactory;
@@ -17,6 +18,7 @@ import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class ExerciseManagementView {
@@ -31,6 +33,11 @@ public class ExerciseManagementView {
     private JCheckBox matchingCheckBox;
     private JCheckBox sentenceCompletionCheckBox;
     private JCheckBox translationCheckBox;
+
+    private JButton btnMcq;
+    private JButton btnMatching;
+    private JButton btnSentence;
+    private JButton btnTranslation;
 
     // Sub-views for each use case
     private McqView mcqView;
@@ -114,6 +121,7 @@ public class ExerciseManagementView {
         mcqCheckBox = new JCheckBox("Multiple-Choice Questions (MCQ)");
         matchingCheckBox = new JCheckBox("Vocabulary-Matching Questions");
         sentenceCompletionCheckBox = new JCheckBox("Sentence-Completion Questions");
+        sentenceCompletionCheckBox.setName("exercises.enableSentenceCompletion");
         translationCheckBox = new JCheckBox("Translation Questions");
 
         mcqCheckBox.setOpaque(false);
@@ -127,6 +135,7 @@ public class ExerciseManagementView {
         checkGrid.add(translationCheckBox);
 
         JButton saveConfigBtn = AppTheme.secondaryButton("Save Exercise Configuration");
+        saveConfigBtn.setName("exercises.saveConfiguration");
         saveConfigBtn.addActionListener(e -> saveConfiguration());
 
         JPanel configBottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -142,10 +151,15 @@ public class ExerciseManagementView {
         exerciseButtonsPanel.setOpaque(false);
         exerciseButtonsPanel.setBorder(BorderFactory.createTitledBorder("Manage Questions by Exercise Type"));
 
-        JButton btnMcq = AppTheme.primaryButton("1.  UC-05: Multiple-Choice Questions");
-        JButton btnMatching = AppTheme.primaryButton("2.  UC-06: Vocabulary-Matching Questions");
-        JButton btnSentence = AppTheme.primaryButton("3.  UC-07: Sentence-Completion Questions");
-        JButton btnTranslation = AppTheme.primaryButton("4.  UC-08: Translation Questions");
+        btnMcq = AppTheme.primaryButton("1.  UC-05: Multiple-Choice Questions");
+        btnMatching = AppTheme.primaryButton("2.  UC-06: Vocabulary-Matching Questions");
+        btnSentence = AppTheme.primaryButton("3.  UC-07: Sentence-Completion Questions");
+        btnTranslation = AppTheme.primaryButton("4.  UC-08: Translation Questions");
+        btnMcq.setName("exercises.openMcq");
+        btnMatching.setName("exercises.openMatching");
+        btnSentence.setName("exercises.openSentenceCompletion");
+        btnTranslation.setName("exercises.openTranslation");
+        applySavedConfiguration(Collections.emptyList());
 
         btnMcq.addActionListener(e -> openMcqView());
         btnMatching.addActionListener(e -> openMatchingView());
@@ -158,6 +172,8 @@ public class ExerciseManagementView {
         exerciseButtonsPanel.add(btnTranslation);
 
         centerPanel.add(exerciseButtonsPanel, BorderLayout.CENTER);
+        centerPanel.add(AppTheme.captionLabel("Enable an exercise type above and save the configuration to open it."),
+                BorderLayout.SOUTH);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
@@ -202,21 +218,33 @@ public class ExerciseManagementView {
     }
 
     private void loadConfiguration() {
-        if (businessFacade == null || currentChapterId == null) {
-            return;
+        List<ExerciseType> activeTypes = Collections.emptyList();
+        if (businessFacade != null && currentChapterId != null) {
+            try {
+                activeTypes = businessFacade.getConfiguredExerciseTypes(currentChapterId);
+            } catch (RuntimeException failure) {
+                showConfigurationMessage("Could not load the saved exercise configuration.", "Error",
+                        JOptionPane.ERROR_MESSAGE);
+            }
         }
-        try {
-            List<ExerciseType> activeTypes = businessFacade.getConfiguredExerciseTypes(currentChapterId);
-            mcqCheckBox.setSelected(activeTypes != null && activeTypes.contains(ExerciseType.MULTIPLE_CHOICE));
-            matchingCheckBox.setSelected(activeTypes != null && activeTypes.contains(ExerciseType.VOCABULARY_MATCHING));
-            sentenceCompletionCheckBox.setSelected(activeTypes != null && activeTypes.contains(ExerciseType.SENTENCE_COMPLETION));
-            translationCheckBox.setSelected(activeTypes != null && activeTypes.contains(ExerciseType.TRANSLATION));
-        } catch (Exception e) {
-            mcqCheckBox.setSelected(false);
-            matchingCheckBox.setSelected(false);
-            sentenceCompletionCheckBox.setSelected(false);
-            translationCheckBox.setSelected(false);
+        applySavedConfiguration(activeTypes);
+    }
+
+    private void applySavedConfiguration(List<ExerciseType> activeTypes) {
+        if (activeTypes == null) {
+            activeTypes = Collections.emptyList();
         }
+
+        // Buttons sirf save ki hui settings se enable hon.
+        mcqCheckBox.setSelected(activeTypes.contains(ExerciseType.MULTIPLE_CHOICE));
+        matchingCheckBox.setSelected(activeTypes.contains(ExerciseType.VOCABULARY_MATCHING));
+        sentenceCompletionCheckBox.setSelected(activeTypes.contains(ExerciseType.SENTENCE_COMPLETION));
+        translationCheckBox.setSelected(activeTypes.contains(ExerciseType.TRANSLATION));
+
+        btnMcq.setEnabled(mcqCheckBox.isSelected());
+        btnMatching.setEnabled(matchingCheckBox.isSelected());
+        btnSentence.setEnabled(sentenceCompletionCheckBox.isSelected());
+        btnTranslation.setEnabled(translationCheckBox.isSelected());
     }
 
     private void saveConfiguration() {
@@ -229,16 +257,23 @@ public class ExerciseManagementView {
         if (sentenceCompletionCheckBox.isSelected()) types.add(ExerciseType.SENTENCE_COMPLETION);
         if (translationCheckBox.isSelected()) types.add(ExerciseType.TRANSLATION);
 
-        com.persianlearning.business.validation.ValidationResult result =
-                businessFacade.saveConfiguredExerciseTypes(currentChapterId, types);
+        ValidationResult result = businessFacade.saveConfiguredExerciseTypes(currentChapterId, types);
         if (result != null && result.isValid()) {
-            JOptionPane.showMessageDialog(frame, "Exercise configuration updated successfully.", "Saved", JOptionPane.INFORMATION_MESSAGE);
+            applySavedConfiguration(types);
+            showConfigurationMessage("Exercise configuration updated successfully.", "Saved",
+                    JOptionPane.INFORMATION_MESSAGE);
         } else {
             String error = "Failed to save configuration";
             if (result != null) {
                 error = result.getMessage();
             }
-            JOptionPane.showMessageDialog(frame, error, "Error", JOptionPane.ERROR_MESSAGE);
+            showConfigurationMessage(error, "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void showConfigurationMessage(String message, String title, int messageType) {
+        if (frame != null) {
+            JOptionPane.showMessageDialog(frame, message, title, messageType);
         }
     }
 
@@ -268,6 +303,10 @@ public class ExerciseManagementView {
             if (frame != null) frame.setVisible(false);
             translationView.openForChapter(currentChapterId, currentChapterTitle);
         }
+    }
+
+    JPanel getContentPanel() {
+        return mainPanel;
     }
 
     private void goBack() {
