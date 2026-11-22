@@ -11,6 +11,8 @@ import com.persianlearning.dal.dao.IQuestionDAO;
 import com.persianlearning.dal.dao.mongo.ChapterMongoDAO;
 import com.persianlearning.dal.dao.mongo.ChapterComponentMongoDAO;
 import com.persianlearning.dal.dao.mongo.GlossaryEntryMongoDAO;
+import com.persianlearning.dal.dao.mongo.McqOptionMongoDAO;
+import com.persianlearning.dal.dao.mongo.QuestionMongoDAO;
 
 public class MongoDAOFactory extends AbstractDAOFactory {
 
@@ -34,12 +36,12 @@ public class MongoDAOFactory extends AbstractDAOFactory {
 
     @Override
     public IQuestionDAO createQuestionDAO() {
-        return null;
+        return new QuestionMongoDAO();
     }
 
     @Override
     public IMcqOptionDAO createMcqOptionDAO() {
-        return null;
+        return new McqOptionMongoDAO();
     }
 
     @Override
