@@ -1,7 +1,18 @@
 package com.persianlearning.business.bo;
 
+import com.persianlearning.business.exception.BlankOptionException;
+import com.persianlearning.business.exception.BlankPromptException;
+import com.persianlearning.business.exception.ChapterNotFoundException;
+import com.persianlearning.business.exception.DeletionNotConfirmedException;
+import com.persianlearning.business.exception.DuplicateOptionException;
+import com.persianlearning.business.exception.InsufficientOptionsException;
+import com.persianlearning.business.exception.InvalidDisplayOrderException;
+import com.persianlearning.business.exception.MultipleCorrectOptionsException;
+import com.persianlearning.business.exception.NoCorrectOptionException;
+import com.persianlearning.business.exception.QuestionNotFoundException;
 import com.persianlearning.business.validation.McqValidator;
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dto.McqOptionDTO;
 import com.persianlearning.dto.QuestionDTO;
@@ -96,6 +107,18 @@ public class McqBO {
         }
     }
 
+    // domain lookup throwing QuestionNotFoundException if not found
+    public MultipleChoiceQuestion requireQuestion(String questionId) {
+        if (questionId == null || questionId.trim().isEmpty()) {
+            throw new QuestionNotFoundException("questionId", "Question ID cannot be empty.");
+        }
+        MultipleChoiceQuestion mcq = getQuestion(questionId.trim());
+        if (mcq == null) {
+            throw new QuestionNotFoundException("questionId", "Question was not found. Select a saved multiple-choice question.");
+        }
+        return mcq;
+    }
+
     // returns options for a questionn mapped to McqOptionDTO objects
     public List<McqOptionDTO> getOptions(String questionId) {
         if (questionId == null || questionId.trim().isEmpty()) {
@@ -124,24 +147,48 @@ public class McqBO {
 
     // creates and saves a new mcq with all its options
     public ValidationResult createQuestion(String chapterId, String prompt, List<McqOption> options) {
+        try {
+            createQuestionOrThrow(chapterId, prompt, options);
+            return ValidationResult.ok();
+        } catch (ChapterNotFoundException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (BlankPromptException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (InsufficientOptionsException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (BlankOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (DuplicateOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (NoCorrectOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (MultipleCorrectOptionsException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (InvalidDisplayOrderException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (Exception e) {
+            return ValidationResult.error("general", "An error occurred while creating question: " + e.getMessage());
+        }
+    }
+
+    public ValidationResult createQuestionOrThrow(String chapterId, String prompt, List<McqOption> options) {
         if (chapterId == null || chapterId.trim().isEmpty()) {
-            return ValidationResult.error("chapterId", "Chapter ID cannot be empty.");
+            throw new ChapterNotFoundException("chapterId", "Chapter ID cannot be empty.");
         }
 
         // r1: check that the parent chapter actually exists in database
         try {
             if (dalFacade.getChapterById(chapterId.trim()) == null) {
-                return ValidationResult.error("chapterId", "Selected chapter does not exist.");
+                throw new ChapterNotFoundException("chapterId", "Selected chapter does not exist.");
             }
+        } catch (ChapterNotFoundException e) {
+            throw e;
         } catch (Exception e) {
-            return ValidationResult.error("general", "Could not verify chapter: " + e.getMessage());
+            throw new DataAccessException("Could not verify chapter: " + e.getMessage(), e);
         }
 
         // r2: validate prompt and options with validator
-        ValidationResult validation = McqValidator.validate(prompt, options);
-        if (!validation.isValid()) {
-            return validation;
-        }
+        McqValidator.validateOrThrow(prompt, options);
 
         String questionId = UUID.randomUUID().toString();
 
@@ -168,7 +215,7 @@ public class McqBO {
 
             boolean questionSaved = dalFacade.addQuestion(baseQuestion);
             if (!questionSaved) {
-                return ValidationResult.error("general", "Failed to save base question to database.");
+                throw new DataAccessException("Failed to save base question to database.", null);
             }
 
             // save each option associated with this Q
@@ -185,7 +232,7 @@ public class McqBO {
                 if (!optionSaved) {
                     // rollback base Q to avoid orphan records in case of option insert failure
                     dalFacade.deleteQuestionCascade(questionId);
-                    return ValidationResult.error("general", "Failed to save question options. Changes rolled back.");
+                    throw new DataAccessException("Failed to save question options. Changes rolled back.", null);
                 }
             }
 
@@ -194,32 +241,55 @@ public class McqBO {
         } catch (Exception e) {
             // safety rollback
             dalFacade.deleteQuestionCascade(questionId);
-            return ValidationResult.error("general", "An error occurred while creating question: " + e.getMessage());
+            if (e instanceof DataAccessException) {
+                throw (DataAccessException) e;
+            }
+            throw new DataAccessException("An error occurred while creating question: " + e.getMessage(), e);
         }
     }
 
     // updates prompt and replaces options of an existing MCQ
     public ValidationResult updateQuestion(String questionId, String prompt, List<McqOption> options) {
+        try {
+            updateQuestionOrThrow(questionId, prompt, options);
+            return ValidationResult.ok();
+        } catch (QuestionNotFoundException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (BlankPromptException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (InsufficientOptionsException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (BlankOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (DuplicateOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (NoCorrectOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (MultipleCorrectOptionsException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (Exception e) {
+            return ValidationResult.error("general", "An error occurred while updating question: " + e.getMessage());
+        }
+    }
+
+    public ValidationResult updateQuestionOrThrow(String questionId, String prompt, List<McqOption> options) {
         if (questionId == null || questionId.trim().isEmpty()) {
-            return ValidationResult.error("questionId", "Question ID cannot be empty.");
+            throw new QuestionNotFoundException("questionId", "Question ID cannot be empty.");
         }
 
         try {
             Question existing = dalFacade.getQuestionById(questionId.trim());
             if (existing == null) {
-                return ValidationResult.error("questionId", "Question not found. It may have been deleted.");
+                throw new QuestionNotFoundException("questionId", "Question not found. It may have been deleted.");
             }
 
-            ValidationResult validation = McqValidator.validate(prompt, options);
-            if (!validation.isValid()) {
-                return validation;
-            }
+            McqValidator.validateOrThrow(prompt, options);
 
             // update the prompt text of base question
             existing.setPrompt(prompt.trim());
             boolean updated = dalFacade.updateQuestion(existing);
             if (!updated) {
-                return ValidationResult.error("general", "Failed to update question prompt.");
+                throw new DataAccessException("Failed to update question prompt.", null);
             }
 
             // replace options cleanly.. delete old options and insert the new ones
@@ -236,18 +306,21 @@ public class McqBO {
 
                 boolean optionSaved = dalFacade.addOption(opt);
                 if (!optionSaved) {
-                    return ValidationResult.error("general", "Failed to update answer options.");
+                    throw new DataAccessException("Failed to update answer options.", null);
                 }
             }
 
             return ValidationResult.ok();
 
+        } catch (QuestionNotFoundException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw e;
         } catch (Exception e) {
-            return ValidationResult.error("general", "An error occurred while updating question: " + e.getMessage());
+            throw new DataAccessException("An error occurred while updating question: " + e.getMessage(), e);
         }
     }
 
-    
     public String getDeleteWarning(String questionId) {
         if (questionId == null || questionId.trim().isEmpty()) {
             return "Are you sure you want to delete this question?";
@@ -271,41 +344,72 @@ public class McqBO {
 
     // deletes q and its options when confirmed by user
     public ValidationResult deleteQuestion(String questionId, boolean confirmed) {
+        try {
+            deleteQuestionOrThrow(questionId, confirmed);
+            return ValidationResult.ok();
+        } catch (DeletionNotConfirmedException e) {
+            return ValidationResult.error("delete", e.getMessage());
+        } catch (QuestionNotFoundException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (Exception e) {
+            return ValidationResult.error("general", "Error while deleting question: " + e.getMessage());
+        }
+    }
+
+    public ValidationResult deleteQuestionOrThrow(String questionId, boolean confirmed) {
         if (!confirmed) {
-            return ValidationResult.error("delete", "Deletion cancelled by user.");
+            throw new DeletionNotConfirmedException("delete", "Deletion cancelled by user.");
         }
 
         if (questionId == null || questionId.trim().isEmpty()) {
-            return ValidationResult.error("questionId", "Question ID cannot be empty.");
+            throw new QuestionNotFoundException("questionId", "Question ID cannot be empty.");
         }
 
         try {
             Question q = dalFacade.getQuestionById(questionId.trim());
             if (q == null) {
-                return ValidationResult.error("questionId", "Question does not exist or was already deleted.");
+                throw new QuestionNotFoundException("questionId", "Question does not exist or was already deleted.");
             }
 
             boolean deleted = dalFacade.deleteQuestionCascade(questionId.trim());
             if (deleted) {
                 return ValidationResult.ok();
             } else {
-                return ValidationResult.error("general", "Could not delete question from database.");
+                throw new DataAccessException("Could not delete question from database.", null);
             }
+        } catch (QuestionNotFoundException e) {
+            throw e;
+        } catch (DataAccessException e) {
+            throw e;
         } catch (Exception e) {
-            return ValidationResult.error("general", "Error while deleting question: " + e.getMessage());
+            throw new DataAccessException("Error while deleting question: " + e.getMessage(), e);
         }
     }
 
     // reorders a question up or down within its chapter
     public ValidationResult reorderQuestion(String chapterId, String questionId, boolean moveUp) {
+        try {
+            return reorderQuestionOrThrow(chapterId, questionId, moveUp);
+        } catch (ChapterNotFoundException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (QuestionNotFoundException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (InvalidDisplayOrderException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (Exception e) {
+            return ValidationResult.error("general", "Failed to reorder questions: " + e.getMessage());
+        }
+    }
+
+    public ValidationResult reorderQuestionOrThrow(String chapterId, String questionId, boolean moveUp) {
         if (chapterId == null || questionId == null) {
-            return ValidationResult.error("reorder", "Chapter ID and Question ID are required.");
+            throw new QuestionNotFoundException("reorder", "Chapter ID and Question ID are required.");
         }
 
         try {
             List<Question> questions = dalFacade.getQuestionsByChapterAndType(chapterId.trim(), ExerciseType.MULTIPLE_CHOICE);
             if (questions == null || questions.size() < 2) {
-                return ValidationResult.error("reorder", "At least two questions are required to reorder.");
+                throw new InvalidDisplayOrderException("reorder", "At least two questions are required to reorder.");
             }
 
             int targetIndex = -1;
@@ -317,7 +421,7 @@ public class McqBO {
             }
 
             if (targetIndex == -1) {
-                return ValidationResult.error("reorder", "Question not found in this chapter.");
+                throw new QuestionNotFoundException("reorder", "Question not found in this chapter.");
             }
 
             int swapIndex;
@@ -344,8 +448,12 @@ public class McqBO {
 
             return ValidationResult.ok();
 
+        } catch (QuestionNotFoundException e) {
+            throw e;
+        } catch (InvalidDisplayOrderException e) {
+            throw e;
         } catch (Exception e) {
-            return ValidationResult.error("general", "Failed to reorder questions: " + e.getMessage());
+            throw new DataAccessException("Failed to reorder questions: " + e.getMessage(), e);
         }
     }
 }

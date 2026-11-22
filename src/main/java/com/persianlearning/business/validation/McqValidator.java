@@ -1,5 +1,11 @@
 package com.persianlearning.business.validation;
 
+import com.persianlearning.business.exception.BlankOptionException;
+import com.persianlearning.business.exception.BlankPromptException;
+import com.persianlearning.business.exception.DuplicateOptionException;
+import com.persianlearning.business.exception.InsufficientOptionsException;
+import com.persianlearning.business.exception.MultipleCorrectOptionsException;
+import com.persianlearning.business.exception.NoCorrectOptionException;
 import com.persianlearning.model.McqOption;
 
 import java.util.HashSet;
@@ -12,21 +18,40 @@ public class McqValidator {
 
     // validates prompt text and options list according to SRS rules BR-03 and BR-05
     public static ValidationResult validate(String prompt, List<McqOption> options) {
+        try {
+            validateOrThrow(prompt, options);
+            return ValidationResult.ok();
+        } catch (BlankPromptException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (InsufficientOptionsException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (BlankOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (DuplicateOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (NoCorrectOptionException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        } catch (MultipleCorrectOptionsException e) {
+            return ValidationResult.error(e.getField(), e.getMessage());
+        }
+    }
+
+    public static void validateOrThrow(String prompt, List<McqOption> options) {
         
     	// R1: prompt must not be blank
         if (isBlank(prompt)) {
-            return ValidationResult.error("prompt",
+            throw new BlankPromptException("prompt",
                     "Question prompt cannot be empty. Please enter a question prompt.");
         }
 
         // R2: options list must exist and have atleast 2 items
         if (options == null || options.isEmpty()) {
-            return ValidationResult.error("options",
+            throw new InsufficientOptionsException("options",
                     "A multiple-choice question requires at least two answer options.");
         }
 
         if (options.size() < 2) {
-            return ValidationResult.error("options",
+            throw new InsufficientOptionsException("options",
                     "Please provide at least two answer options for this question.");
         }
 
@@ -38,14 +63,14 @@ public class McqValidator {
             McqOption opt = options.get(i);
 
             if (opt == null || isBlank(opt.getOptionText())) {
-                return ValidationResult.error("options",
+                throw new BlankOptionException("options",
                         "Option " + (i + 1) + " cannot be blank. Please enter text for every option.");
             }
 
             // check for duplicate options (ignoring case and surrounding spaces)
             String normalized = opt.getOptionText().trim().toLowerCase();
             if (seenTexts.contains(normalized)) {
-                return ValidationResult.error("options",
+                throw new DuplicateOptionException("options",
                         "Duplicate option found: \"" + opt.getOptionText().trim() + "\". All options must be distinct.");
             }
             seenTexts.add(normalized);
@@ -59,16 +84,14 @@ public class McqValidator {
         
         // R3: exactly one option must be marked correct
         if (correctCount == 0) {
-            return ValidationResult.error("correctOption",
+            throw new NoCorrectOptionException("correctOption",
                     "No correct answer selected. Please mark exactly one option as correct.");
         }
 
         if (correctCount > 1) {
-            return ValidationResult.error("correctOption",
+            throw new MultipleCorrectOptionsException("correctOption",
                     "Multiple options are marked as correct. Please select only one correct option.");
         }
-
-        return ValidationResult.ok();
     }
 
     // helper func to check for null or whitespace only text
