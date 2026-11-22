@@ -77,6 +77,10 @@ public interface IBusinessFacade {
     String getMatchingDeleteWarning(String questionId);
     ValidationResult deleteMatchingQuestion(String questionId, boolean confirmed);
 
+    ValidationResult reorderMatchingQuestion(String chapterId, String questionId, boolean moveUp);
+    com.persianlearning.model.MatchingPair pairFromGlossary(String chapterId, String entryId);
+    
+    
     // UC-07: Sentence Completion Questions
     List<com.persianlearning.dto.QuestionDTO> getSentenceCompletionQuestions(String chapterId);
     com.persianlearning.model.SentenceCompletionQuestion getSentenceCompletionQuestion(String questionId);
