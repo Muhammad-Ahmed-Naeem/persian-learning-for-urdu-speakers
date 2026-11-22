@@ -85,6 +85,7 @@ public interface IBusinessFacade {
     ValidationResult updateSentenceCompletion(String questionId, String prompt, String sentence, String modelCompletion, List<com.persianlearning.model.AlternativeCompletion> alternatives);
     String getSentenceCompletionDeleteWarning(String questionId);
     ValidationResult deleteSentenceCompletion(String questionId, boolean confirmed);
+    ValidationResult moveSentenceCompletionQuestion(String chapterId, String questionId, int direction);
 
     // UC-08: Translation Questions
     List<com.persianlearning.dto.QuestionDTO> getTranslationQuestions(String chapterId);

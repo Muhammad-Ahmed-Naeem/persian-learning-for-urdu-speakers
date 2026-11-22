@@ -8,6 +8,7 @@ import com.persianlearning.dal.dao.IGlossaryEntryDAO;
 import com.persianlearning.dal.dao.IMatchingPairDAO;
 import com.persianlearning.dal.dao.IMcqOptionDAO;
 import com.persianlearning.dal.dao.IQuestionDAO;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.model.AlternativeCompletion;
 import com.persianlearning.model.AlternativeTranslation;
 import com.persianlearning.model.Chapter;
@@ -17,6 +18,7 @@ import com.persianlearning.model.GlossaryEntry;
 import com.persianlearning.model.MatchingPair;
 import com.persianlearning.model.McqOption;
 import com.persianlearning.model.Question;
+import com.persianlearning.model.SentenceCompletionQuestion;
 
 import java.util.Collections;
 import java.util.List;
@@ -185,11 +187,10 @@ public class DALFacade implements IDALFacade {
 
     @Override
     public List<Question> getQuestionsByChapterAndType(String chapterId, ExerciseType type) {
-        if (questionDAO != null) {
-            return questionDAO.getQuestionsByChapterAndType(chapterId, type);
-        } else {
-            return Collections.emptyList();
+        if (questionDAO == null) {
+            throw new DataAccessException("Question storage is unavailable.", null);
         }
+        return questionDAO.getQuestionsByChapterAndType(chapterId, type);
     }
 
     @Override
@@ -244,6 +245,38 @@ public class DALFacade implements IDALFacade {
         } else {
             return false;
         }
+    }
+
+    @Override
+    public SentenceCompletionQuestion getSentenceCompletionById(String questionId) {
+        if (questionDAO == null) {
+            return IDALFacade.super.getSentenceCompletionById(questionId);
+        }
+        return questionDAO.getSentenceCompletionById(questionId);
+    }
+
+    @Override
+    public boolean saveSentenceCompletion(SentenceCompletionQuestion question, boolean creating) {
+        if (questionDAO == null) {
+            return IDALFacade.super.saveSentenceCompletion(question, creating);
+        }
+        return questionDAO.saveSentenceCompletion(question, creating);
+    }
+
+    @Override
+    public boolean deleteSentenceCompletionQuestion(String questionId) {
+        if (questionDAO == null) {
+            return IDALFacade.super.deleteSentenceCompletionQuestion(questionId);
+        }
+        return questionDAO.deleteSentenceCompletionQuestion(questionId);
+    }
+
+    @Override
+    public boolean moveSentenceCompletionQuestion(String chapterId, String questionId, int direction) {
+        if (questionDAO == null) {
+            return IDALFacade.super.moveSentenceCompletionQuestion(chapterId, questionId, direction);
+        }
+        return questionDAO.moveSentenceCompletionQuestion(chapterId, questionId, direction);
     }
 
     // MCQ Options DAO methods

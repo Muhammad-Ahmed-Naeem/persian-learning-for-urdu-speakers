@@ -10,6 +10,7 @@ import com.persianlearning.business.bo.McqBO;
 import com.persianlearning.business.bo.SentenceCompletionBO;
 import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
@@ -418,65 +419,61 @@ public class BusinessFacade implements IBusinessFacade {
     // UC-07: Sentence Completion Questions
     @Override
     public List<QuestionDTO> getSentenceCompletionQuestions(String chapterId) {
-        if (sentenceCompletionBO != null) {
-            return sentenceCompletionBO.getQuestions(chapterId);
-        } else {
-            return Collections.emptyList();
-        }
+        return requireSentenceCompletionBO().getQuestions(chapterId);
     }
 
     @Override
     public SentenceCompletionQuestion getSentenceCompletionQuestion(String questionId) {
-        if (sentenceCompletionBO != null) {
-            return sentenceCompletionBO.getQuestion(questionId);
-        } else {
-            return null;
-        }
+        return requireSentenceCompletionBO().getQuestion(questionId);
     }
 
     @Override
     public List<AlternativeAnswerDTO> getSentenceCompletionAlternatives(String questionId) {
-        if (sentenceCompletionBO != null) {
-            return sentenceCompletionBO.getAlternatives(questionId);
-        } else {
-            return Collections.emptyList();
+        return requireSentenceCompletionBO().getAlternatives(questionId);
+    }
+
+    private SentenceCompletionBO requireSentenceCompletionBO() {
+        if (sentenceCompletionBO == null) {
+            throw new DataAccessException("Sentence completion is unavailable.", null);
         }
+        return sentenceCompletionBO;
     }
 
     @Override
     public ValidationResult createSentenceCompletion(String chapterId, String prompt, String sentence, String modelCompletion, List<AlternativeCompletion> alternatives) {
         if (sentenceCompletionBO != null) {
             return sentenceCompletionBO.createQuestion(chapterId, prompt, sentence, modelCompletion, alternatives);
-        } else {
-            return ValidationResult.ok();
         }
+        return ValidationResult.error("general", "Sentence completion is unavailable.");
     }
 
     @Override
     public ValidationResult updateSentenceCompletion(String questionId, String prompt, String sentence, String modelCompletion, List<AlternativeCompletion> alternatives) {
         if (sentenceCompletionBO != null) {
             return sentenceCompletionBO.updateQuestion(questionId, prompt, sentence, modelCompletion, alternatives);
-        } else {
-            return ValidationResult.ok();
         }
+        return ValidationResult.error("general", "Sentence completion is unavailable.");
     }
 
     @Override
     public String getSentenceCompletionDeleteWarning(String questionId) {
-        if (sentenceCompletionBO != null) {
-            return sentenceCompletionBO.getDeleteWarning(questionId);
-        } else {
-            return "";
-        }
+        return requireSentenceCompletionBO().getDeleteWarning(questionId);
     }
 
     @Override
     public ValidationResult deleteSentenceCompletion(String questionId, boolean confirmed) {
         if (sentenceCompletionBO != null) {
             return sentenceCompletionBO.deleteQuestion(questionId, confirmed);
-        } else {
-            return ValidationResult.ok();
         }
+        return ValidationResult.error("general", "Sentence completion is unavailable.");
+    }
+
+    @Override
+    public ValidationResult moveSentenceCompletionQuestion(String chapterId, String questionId, int direction) {
+        if (sentenceCompletionBO != null) {
+            return sentenceCompletionBO.moveQuestion(chapterId, questionId, direction);
+        }
+        return ValidationResult.error("general", "Sentence completion is unavailable.");
     }
 
     // UC-08: Translation Questions
