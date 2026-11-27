@@ -1,8 +1,8 @@
 package com.persianlearning.dal.dao.mysql;
 
 import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.model.ChapterComponent;
-import com.persianlearning.model.ComponentType;
+import com.persianlearning.dto.ChapterComponent;
+import com.persianlearning.dto.ComponentType;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationHandler;

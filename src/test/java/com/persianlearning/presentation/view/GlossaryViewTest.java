@@ -1,9 +1,8 @@
 package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.bo.GlossaryBO;
-import com.persianlearning.model.Chapter;
-import com.persianlearning.model.GlossaryEntry;
-import com.persianlearning.presentation.controller.GlossaryController;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;

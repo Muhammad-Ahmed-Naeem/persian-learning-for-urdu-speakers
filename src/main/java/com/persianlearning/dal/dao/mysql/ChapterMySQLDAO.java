@@ -1,8 +1,5 @@
 package com.persianlearning.dal.dao.mysql;
 
-import com.persianlearning.dal.dao.IChapterDAO;
-import com.persianlearning.model.Chapter;
-
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +11,9 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+
+import com.persianlearning.dal.dao.IChapterDAO;
+import com.persianlearning.dto.Chapter;
 
 public class ChapterMySQLDAO implements IChapterDAO {
 

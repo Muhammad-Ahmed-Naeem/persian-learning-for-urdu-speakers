@@ -21,5 +21,4 @@ docs/assumptions-log.md
 docs/reference/
 *.pdf
 
-# Local tests - excluded from iteration submissions
-/src/test/
+

@@ -1,13 +1,8 @@
 package com.persianlearning.presentation.view;
 
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.model.Chapter;
-import com.persianlearning.model.GlossaryEntry;
-import com.persianlearning.presentation.controller.GlossaryController;
-
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -18,6 +13,17 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
+
+import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.state.ScreenContext;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.GlossaryEntry;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+import com.persianlearning.presentation.view.GlossaryController;
+
 import java.awt.BorderLayout;
 import java.awt.ComponentOrientation;
 import java.awt.FlowLayout;
@@ -28,7 +34,7 @@ import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 
-public class GlossaryView {
+public class GlossaryView implements Observer {
     private IBusinessFacade businessFacade;
     private GlossaryController controller;
 
@@ -41,7 +47,13 @@ public class GlossaryView {
 
     private String selectedChapterId;
     private List<GlossaryEntry> currentEntries = new ArrayList<>();
-    private JComboBox<Chapter> chapterCombo = new JComboBox<>();
+    private JComboBox<Chapter> chapterCombo = new JComboBox<Chapter>();
+    private boolean suppressChapterChoice;
+    private JButton addButton;
+    private JButton editButton;
+    private JButton deleteButton;
+    private JButton closeButton;
+    private final ScreenContext entryState = new ScreenContext();
     private Runnable onBack;
 
     public void setBusinessFacade(IBusinessFacade businessFacade) {
@@ -90,20 +102,52 @@ public class GlossaryView {
         }
     }
 
+    public void showView() {
+        createWindowIfNeeded();
+        frame.setVisible(true);
+        frame.toFront();
+    }
+
     public void setVisible(boolean visible) {
         createWindowIfNeeded();
         frame.setVisible(visible);
     }
 
     public void displayChapters(List<Chapter> chapters) {
-        if (chapterCombo != null) {
-            chapterCombo.removeAllItems();
-            if (chapters != null) {
-                for (Chapter c : chapters) {
-                    chapterCombo.addItem(c);
+        if (chapterCombo == null) {
+            return;
+        }
+        Chapter selected = (Chapter) chapterCombo.getSelectedItem();
+        String keep = selected == null ? selectedChapterId : selected.getChapterId();
+        suppressChapterChoice = true;
+        chapterCombo.removeAllItems();
+        Chapter match = null;
+        if (chapters != null) {
+            for (int i = 0; i < chapters.size(); i++) {
+                Chapter chapter = chapters.get(i);
+                chapterCombo.addItem(chapter);
+                if (keep != null && keep.equals(chapter.getChapterId())) {
+                    match = chapter;
                 }
             }
         }
+        if (match != null) {
+            chapterCombo.setSelectedItem(match);
+            selectedChapterId = match.getChapterId();
+            if (currentChapterLabel != null) {
+                currentChapterLabel.setText("Glossary for: " + match.getTitle());
+            }
+        } else if (keep != null) {
+            selectedChapterId = null;
+            if (tableModel != null) {
+                tableModel.setRowCount(0);
+            }
+            if (currentChapterLabel != null) {
+                currentChapterLabel.setText("No chapter selected");
+            }
+        }
+        suppressChapterChoice = false;
+        applyGlossaryState();
     }
 
     public void displayGlossary(List<GlossaryEntry> entries) {
@@ -120,6 +164,12 @@ public class GlossaryView {
         }
         persianField.setText("");
         urduField.setText("");
+        if (getSelectedChapterId() != null) {
+            entryState.ready();
+        } else {
+            entryState.unavailable();
+        }
+        applyGlossaryState();
     }
 
     public void displayEntry(GlossaryEntry entry) {
@@ -144,6 +194,16 @@ public class GlossaryView {
 
     private String getSelectedChapterId() {
         return this.selectedChapterId;
+    }
+
+    private void applyGlossaryState() {
+        if (addButton == null) {
+            return;
+        }
+        addButton.setEnabled(entryState.canCreate());
+        editButton.setEnabled(entryState.canEdit());
+        deleteButton.setEnabled(entryState.canDelete());
+        closeButton.setEnabled(entryState.canGoBack());
     }
 
     private String getSelectedEntryId() {
@@ -204,7 +264,40 @@ public class GlossaryView {
 
         topBar.add(backBtn, BorderLayout.WEST);
         topBar.add(headingText, BorderLayout.CENTER);
-        frame.getContentPane().add(topBar, BorderLayout.NORTH);
+
+        chapterCombo.setName("glossary.chapterChooser");
+        chapterCombo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(
+                    javax.swing.JList<?> source, Object value, int index, boolean selected, boolean focused) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(
+                        source, value, index, selected, focused);
+                if (value instanceof Chapter) {
+                    label.setText(((Chapter) value).getTitle());
+                }
+                return label;
+            }
+        });
+        chapterCombo.addActionListener(event -> {
+            if (suppressChapterChoice) {
+                return;
+            }
+            Chapter selected = (Chapter) chapterCombo.getSelectedItem();
+            if (selected != null) {
+                openForChapter(selected.getChapterId(), selected.getTitle());
+            }
+        });
+        JPanel chooserRow = new JPanel(new BorderLayout(8, 0));
+        chooserRow.setBackground(AppTheme.BG_PAGE);
+        chooserRow.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
+        chooserRow.add(AppTheme.captionLabel("Chapter"), BorderLayout.WEST);
+        chooserRow.add(chapterCombo, BorderLayout.CENTER);
+
+        JPanel north = new JPanel(new BorderLayout());
+        north.setOpaque(false);
+        north.add(topBar, BorderLayout.NORTH);
+        north.add(chooserRow, BorderLayout.SOUTH);
+        frame.getContentPane().add(north, BorderLayout.NORTH);
 
         // ---- Words / meanings table ----
         tableModel = new DefaultTableModel(new Object[]{"Persian word", "Urdu meaning"}, 0);
@@ -215,7 +308,11 @@ public class GlossaryView {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         table.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && getSelectedEntryId() != null) {
+            if (e.getValueIsAdjusting()) {
+                return;
+            }
+            if (getSelectedEntryId() != null) {
+                entryState.select(table.getSelectedRow(), table.getRowCount());
                 if (businessFacade != null) {
                     GlossaryEntry entry = businessFacade.getGlossaryEntry(getSelectedEntryId());
                     if (entry != null) {
@@ -226,7 +323,12 @@ public class GlossaryView {
                 } else if (controller != null) {
                     controller.viewEntry(getSelectedEntryId());
                 }
+            } else if (getSelectedChapterId() != null) {
+                entryState.ready();
+            } else {
+                entryState.unavailable();
             }
+            applyGlossaryState();
         });
         JScrollPane tableScroll = new JScrollPane(table);
         AppTheme.styleScrollPane(tableScroll);
@@ -249,11 +351,12 @@ public class GlossaryView {
         urduField.setBorder(AppTheme.inputBorder());
 
         // ---- Buttons ----
-        JButton addButton    = AppTheme.primaryButton("Add");
-        JButton editButton   = AppTheme.secondaryButton("Save Changes");
-        JButton deleteButton = AppTheme.dangerButton("Delete");
-        JButton closeButton  = AppTheme.secondaryButton("Close");
+        addButton    = AppTheme.primaryButton("Add");
+        editButton   = AppTheme.secondaryButton("Save Changes");
+        deleteButton = AppTheme.dangerButton("Delete");
+        closeButton  = AppTheme.secondaryButton("Close");
         closeButton.setName("glossary.close");
+        applyGlossaryState();
 
         addButton.addActionListener(e -> {
             String chapterId = getSelectedChapterId();
@@ -329,5 +432,21 @@ public class GlossaryView {
         bottomPanel.add(fieldsPanel, BorderLayout.CENTER);
         bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
         frame.getContentPane().add(bottomPanel, BorderLayout.SOUTH);
+    }
+
+    @Override
+    public void update(Observable subject) {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if (subject instanceof ChapterBO) {
+                displayChapters(((ChapterBO) subject).currentChapters());
+                return;
+            }
+            String chapterId = getSelectedChapterId();
+            if (chapterId == null || businessFacade == null) {
+                return;
+            }
+            displayGlossary(businessFacade.getGlossaryEntries(chapterId));
+            displayMessage("Glossary updated.");
+        });
     }
 }

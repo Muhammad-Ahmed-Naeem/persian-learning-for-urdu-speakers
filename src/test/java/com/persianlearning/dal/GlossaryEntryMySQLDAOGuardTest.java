@@ -1,7 +1,7 @@
 package com.persianlearning.dal;
 
 import com.persianlearning.dal.dao.mysql.GlossaryEntryMySQLDAO;
-import com.persianlearning.model.GlossaryEntry;
+import com.persianlearning.dto.GlossaryEntry;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
