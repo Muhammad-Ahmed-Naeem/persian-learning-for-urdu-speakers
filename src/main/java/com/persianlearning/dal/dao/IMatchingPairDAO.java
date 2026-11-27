@@ -1,7 +1,8 @@
 package com.persianlearning.dal.dao;
 
-import com.persianlearning.model.MatchingPair;
 import java.util.List;
+
+import com.persianlearning.dto.MatchingPair;
 
 public interface IMatchingPairDAO {
     List<MatchingPair> getPairsByQuestionId(String questionId);

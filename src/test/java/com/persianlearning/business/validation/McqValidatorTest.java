@@ -1,6 +1,6 @@
 package com.persianlearning.business.validation;
 
-import com.persianlearning.model.McqOption;
+import com.persianlearning.dto.McqOption;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

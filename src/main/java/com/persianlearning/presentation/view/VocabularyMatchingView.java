@@ -1,22 +1,5 @@
 package com.persianlearning.presentation.view;
 
-import com.persianlearning.business.exception.BlankPromptException;
-import com.persianlearning.business.exception.ChapterNotFoundException;
-import com.persianlearning.business.exception.ConflictingPairException;
-import com.persianlearning.business.exception.DeletionNotConfirmedException;
-import com.persianlearning.business.exception.DuplicatePairException;
-import com.persianlearning.business.exception.IncompletePairException;
-import com.persianlearning.business.exception.InsufficientPairsException;
-import com.persianlearning.business.exception.InvalidDisplayOrderException;
-import com.persianlearning.business.exception.QuestionNotFoundException;
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.GlossaryEntry;
-import com.persianlearning.model.MatchingPair;
-import com.persianlearning.model.VocabularyMatchingQuestion;
-
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -29,6 +12,26 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+
+import com.persianlearning.business.exception.BlankPromptException;
+import com.persianlearning.business.exception.ChapterNotFoundException;
+import com.persianlearning.business.exception.ConflictingPairException;
+import com.persianlearning.business.exception.DeletionNotConfirmedException;
+import com.persianlearning.business.exception.DuplicatePairException;
+import com.persianlearning.business.exception.IncompletePairException;
+import com.persianlearning.business.exception.InsufficientPairsException;
+import com.persianlearning.business.exception.InvalidDisplayOrderException;
+import com.persianlearning.business.exception.QuestionNotFoundException;
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dto.GlossaryEntry;
+import com.persianlearning.dto.MatchingPair;
+import com.persianlearning.dto.QuestionDTO;
+import com.persianlearning.dto.VocabularyMatchingQuestion;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.ComponentOrientation;
@@ -41,7 +44,7 @@ import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 
-public class VocabularyMatchingView {
+public class VocabularyMatchingView implements Observer {
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -57,6 +60,21 @@ public class VocabularyMatchingView {
     private JTextField promptField;
     private JTextField leftField;
     private JTextField rightField;
+    private JButton addPairButton;
+    private JButton updatePairButton;
+    private JButton removePairButton;
+    private JButton pairUpButton;
+    private JButton pairDownButton;
+    private JButton useGlossaryButton;
+    private JButton newQuestionButton;
+    private JButton saveQuestionButton;
+    private JButton questionUpButton;
+    private JButton questionDownButton;
+    private JButton deleteQuestionButton;
+    private JButton confirmDeleteButton;
+    private JButton cancelDeleteButton;
+    private final com.persianlearning.business.state.ScreenContext questionState =
+            new com.persianlearning.business.state.ScreenContext();
 
     private String currentChapterId;
     private String currentChapterTitle;
@@ -140,6 +158,7 @@ public class VocabularyMatchingView {
         pairList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 fillPairFields();
+                applyMatchingState();
             }
         });
         JScrollPane pairScroll = new JScrollPane(pairList);
@@ -151,24 +170,24 @@ public class VocabularyMatchingView {
         sides.add(labeled("Right item", rightField));
         JPanel pairButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         pairButtons.setOpaque(false);
-        JButton addPair = AppTheme.primaryButton("Add pair");
-        JButton updatePair = AppTheme.secondaryButton("Update pair");
-        JButton removePair = AppTheme.dangerButton("Remove pair");
-        JButton pairUp = AppTheme.secondaryButton("Pair up");
-        JButton pairDown = AppTheme.secondaryButton("Pair down");
-        JButton useGlossary = AppTheme.secondaryButton("Use glossary term");
-        addPair.addActionListener(e -> addDraftPair());
-        updatePair.addActionListener(e -> updateDraftPair());
-        removePair.addActionListener(e -> removeDraftPair());
-        pairUp.addActionListener(e -> moveDraftPair(-1));
-        pairDown.addActionListener(e -> moveDraftPair(1));
-        useGlossary.addActionListener(e -> importFromGlossary());
-        pairButtons.add(useGlossary);
-        pairButtons.add(addPair);
-        pairButtons.add(updatePair);
-        pairButtons.add(removePair);
-        pairButtons.add(pairUp);
-        pairButtons.add(pairDown);
+        addPairButton = AppTheme.primaryButton("Add pair");
+        updatePairButton = AppTheme.secondaryButton("Update pair");
+        removePairButton = AppTheme.dangerButton("Remove pair");
+        pairUpButton = AppTheme.secondaryButton("Pair up");
+        pairDownButton = AppTheme.secondaryButton("Pair down");
+        useGlossaryButton = AppTheme.secondaryButton("Use glossary term");
+        addPairButton.addActionListener(e -> addDraftPair());
+        updatePairButton.addActionListener(e -> updateDraftPair());
+        removePairButton.addActionListener(e -> removeDraftPair());
+        pairUpButton.addActionListener(e -> moveDraftPair(-1));
+        pairDownButton.addActionListener(e -> moveDraftPair(1));
+        useGlossaryButton.addActionListener(e -> importFromGlossary());
+        pairButtons.add(useGlossaryButton);
+        pairButtons.add(addPairButton);
+        pairButtons.add(updatePairButton);
+        pairButtons.add(removePairButton);
+        pairButtons.add(pairUpButton);
+        pairButtons.add(pairDownButton);
 
         JPanel editor = new JPanel(new BorderLayout(0, 4));
         editor.setOpaque(false);
@@ -189,27 +208,27 @@ public class VocabularyMatchingView {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         actions.setOpaque(false);
-        JButton fresh = AppTheme.secondaryButton("New question");
-        JButton save = AppTheme.primaryButton("Save question");
-        JButton up = AppTheme.secondaryButton("Move question up");
-        JButton down = AppTheme.secondaryButton("Move question down");
-        JButton delete = AppTheme.dangerButton("Delete question");
-        JButton confirm = AppTheme.dangerButton("Confirm delete");
-        JButton cancel = AppTheme.secondaryButton("Cancel delete");
-        fresh.addActionListener(e -> clearForm());
-        save.addActionListener(e -> saveQuestion());
-        up.addActionListener(e -> moveQuestionUp());
-        down.addActionListener(e -> moveQuestionDown());
-        delete.addActionListener(e -> deleteQuestion());
-        confirm.addActionListener(e -> confirmDelete(true));
-        cancel.addActionListener(e -> confirmDelete(false));
-        actions.add(fresh);
-        actions.add(save);
-        actions.add(up);
-        actions.add(down);
-        actions.add(delete);
-        actions.add(confirm);
-        actions.add(cancel);
+        newQuestionButton = AppTheme.secondaryButton("New question");
+        saveQuestionButton = AppTheme.primaryButton("Save question");
+        questionUpButton = AppTheme.secondaryButton("Move question up");
+        questionDownButton = AppTheme.secondaryButton("Move question down");
+        deleteQuestionButton = AppTheme.dangerButton("Delete question");
+        confirmDeleteButton = AppTheme.dangerButton("Confirm delete");
+        cancelDeleteButton = AppTheme.secondaryButton("Cancel delete");
+        newQuestionButton.addActionListener(e -> clearForm());
+        saveQuestionButton.addActionListener(e -> saveQuestion());
+        questionUpButton.addActionListener(e -> moveQuestionUp());
+        questionDownButton.addActionListener(e -> moveQuestionDown());
+        deleteQuestionButton.addActionListener(e -> deleteQuestion());
+        confirmDeleteButton.addActionListener(e -> confirmDelete(true));
+        cancelDeleteButton.addActionListener(e -> confirmDelete(false));
+        actions.add(newQuestionButton);
+        actions.add(saveQuestionButton);
+        actions.add(questionUpButton);
+        actions.add(questionDownButton);
+        actions.add(deleteQuestionButton);
+        actions.add(confirmDeleteButton);
+        actions.add(cancelDeleteButton);
         messageArea = new JTextArea(3, 40);
         messageArea.setLineWrap(true);
         messageArea.setWrapStyleWord(true);
@@ -236,6 +255,8 @@ public class VocabularyMatchingView {
                 }
             });
         }
+        questionState.ready();
+        applyMatchingState();
     }
 
     public void openForChapter(String chapterId, String chapterTitle) {
@@ -285,6 +306,7 @@ public class VocabularyMatchingView {
         } catch (RuntimeException exception) {
             showFailure(exception);
         }
+        syncQuestionState();
     }
 
     public void saveQuestion() {
@@ -317,6 +339,8 @@ public class VocabularyMatchingView {
         }
         try {
             show(businessFacade.getMatchingDeleteWarning(selectedQuestionId));
+            questionState.confirmDelete();
+            applyMatchingState();
         } catch (RuntimeException exception) {
             showFailure(exception);
         }
@@ -367,6 +391,8 @@ public class VocabularyMatchingView {
             suppressSelection = false;
         }
         showPairs();
+        questionState.ready();
+        applyMatchingState();
     }
 
     private void confirmDelete(boolean confirmed) {
@@ -386,6 +412,9 @@ public class VocabularyMatchingView {
             }
         } catch (RuntimeException exception) {
             showFailure(exception);
+        }
+        if (selectedQuestionId != null) {
+            syncQuestionState();
         }
     }
 
@@ -410,6 +439,9 @@ public class VocabularyMatchingView {
     private void showSelectedQuestion() {
         int index = questionList.getSelectedIndex();
         if (businessFacade == null || index < 0 || index >= questions.size()) {
+            selectedQuestionId = null;
+            questionState.ready();
+            applyMatchingState();
             return;
         }
         try {
@@ -420,7 +452,9 @@ public class VocabularyMatchingView {
             if (question.getPairs() != null) {
                 draftPairs.addAll(question.getPairs());
             }
+            questionState.select(index, questions.size());
             showPairs();
+            applyMatchingState();
         } catch (RuntimeException exception) {
             showFailure(exception);
         }
@@ -503,6 +537,54 @@ public class VocabularyMatchingView {
             pair.setOrderIndex(i + 1);
             pairModel.addElement((i + 1) + ".  " + pair.getLeftItem() + "  =  " + pair.getRightItem());
         }
+        applyMatchingState();
+    }
+
+    private void syncQuestionState() {
+        int index = -1;
+        if (selectedQuestionId != null) {
+            for (int i = 0; i < questions.size(); i++) {
+                if (selectedQuestionId.equals(questions.get(i).getQuestionId())) {
+                    index = i;
+                    break;
+                }
+            }
+        }
+        if (index >= 0) {
+            questionState.select(index, questions.size());
+            if (questionList != null) {
+                suppressSelection = true;
+                questionList.setSelectedIndex(index);
+                suppressSelection = false;
+            }
+        } else {
+            questionState.ready();
+        }
+        applyMatchingState();
+    }
+
+    private void applyMatchingState() {
+        int pairIndex = pairList == null ? -1 : pairList.getSelectedIndex();
+        questionState.child(pairIndex, draftPairs.size());
+        if (questionList != null) {
+            questionList.setEnabled(questionState.listEnabled());
+        }
+        if (addPairButton == null) {
+            return;
+        }
+        addPairButton.setEnabled(questionState.canAddChild());
+        updatePairButton.setEnabled(questionState.canUpdateChild());
+        removePairButton.setEnabled(questionState.canRemoveChild());
+        pairUpButton.setEnabled(questionState.canMoveChildUp());
+        pairDownButton.setEnabled(questionState.canMoveChildDown());
+        useGlossaryButton.setEnabled(questionState.canUseGlossary());
+        newQuestionButton.setEnabled(questionState.canCreate());
+        saveQuestionButton.setEnabled(questionState.canWrite());
+        questionUpButton.setEnabled(questionState.canMoveUp());
+        questionDownButton.setEnabled(questionState.canMoveDown());
+        deleteQuestionButton.setEnabled(questionState.canDelete());
+        confirmDeleteButton.setEnabled(questionState.canConfirm());
+        cancelDeleteButton.setEnabled(questionState.canCancel());
     }
 
     private void fillPairFields() {
@@ -580,5 +662,10 @@ public class VocabularyMatchingView {
         if (onBack != null) {
             onBack.run();
         }
+    }
+
+    @Override
+    public void update(Observable subject) {
+        javax.swing.SwingUtilities.invokeLater(() -> { if (currentChapterId != null) { loadQuestions(); } });
     }
 }

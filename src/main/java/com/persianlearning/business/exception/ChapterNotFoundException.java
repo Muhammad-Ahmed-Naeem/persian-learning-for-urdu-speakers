@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class ChapterNotFoundException extends RuntimeException {
+public class ChapterNotFoundException extends BusinessException {
 
     private final String field;
 

@@ -1,5 +1,9 @@
 package com.persianlearning.business.facade;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
@@ -12,30 +16,26 @@ import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeAnswerDTO;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.AlternativeTranslation;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
+import com.persianlearning.dto.ComponentType;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.GlossaryEntryDTO;
+import com.persianlearning.dto.MatchingPair;
 import com.persianlearning.dto.MatchingPairDTO;
+import com.persianlearning.dto.McqOption;
 import com.persianlearning.dto.McqOptionDTO;
+import com.persianlearning.dto.MultipleChoiceQuestion;
 import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.AlternativeTranslation;
-import com.persianlearning.model.Chapter;
-import com.persianlearning.model.ChapterComponent;
-import com.persianlearning.model.ComponentType;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.GlossaryEntry;
-import com.persianlearning.model.MatchingPair;
-import com.persianlearning.model.McqOption;
-import com.persianlearning.model.MultipleChoiceQuestion;
-import com.persianlearning.model.SentenceCompletionQuestion;
-import com.persianlearning.model.TranslationQuestion;
-import com.persianlearning.model.VocabularyMatchingQuestion;
+import com.persianlearning.dto.SentenceCompletionQuestion;
+import com.persianlearning.dto.TranslationQuestion;
+import com.persianlearning.dto.VocabularyMatchingQuestion;
 import com.persianlearning.patterns.observer.Observer;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 public class BusinessFacade implements IBusinessFacade {
 
@@ -115,8 +115,63 @@ public class BusinessFacade implements IBusinessFacade {
     }
 
     @Override
+    public void publishChapters() {
+        chapterBO.publishChapters();
+    }
+
+    @Override
     public void removeChapterObserver(Observer observer) {
         chapterBO.removeObserver(observer);
+    }
+
+    @Override
+    public void addStructureObserver(Observer observer) {
+        structureBO.addObserver(observer);
+    }
+
+    @Override
+    public void addContentObserver(Observer observer) {
+        contentBO.addObserver(observer);
+    }
+
+    @Override
+    public void addGlossaryObserver(Observer observer) {
+        glossaryBO.addObserver(observer);
+    }
+
+    @Override
+    public void addExerciseObserver(Observer observer) {
+        if (exerciseConfigBO != null) {
+            exerciseConfigBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void addMcqObserver(Observer observer) {
+        if (mcqBO != null) {
+            mcqBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void addMatchingObserver(Observer observer) {
+        if (matchingBO != null) {
+            matchingBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void addSentenceObserver(Observer observer) {
+        if (sentenceCompletionBO != null) {
+            sentenceCompletionBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void addTranslationObserver(Observer observer) {
+        if (translationBO != null) {
+            translationBO.addObserver(observer);
+        }
     }
 
     // UC-02: Chapter Structure
@@ -426,7 +481,7 @@ public class BusinessFacade implements IBusinessFacade {
     }
 
     @Override
-    public com.persianlearning.model.MatchingPair pairFromGlossary(String chapterId, String entryId) {
+    public com.persianlearning.dto.MatchingPair pairFromGlossary(String chapterId, String entryId) {
         if (matchingBO != null) {
             return matchingBO.pairFromGlossary(chapterId, entryId);
         } else {

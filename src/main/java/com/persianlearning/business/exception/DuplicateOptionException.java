@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class DuplicateOptionException extends RuntimeException {
+public class DuplicateOptionException extends InvalidMCQException {
 
     private final String field;
 

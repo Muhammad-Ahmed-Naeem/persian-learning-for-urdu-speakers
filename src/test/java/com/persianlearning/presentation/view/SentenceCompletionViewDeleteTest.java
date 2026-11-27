@@ -4,8 +4,8 @@ import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.SentenceCompletionQuestion;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,7 +100,7 @@ class SentenceCompletionViewDeleteTest {
         facade.warningFailure = new DataAccessException("Could not load the question.", new SQLException("Test cause"));
         selectQuestion();
         pressDelete();
-        await(() -> status().startsWith("Could not load deletion details."));
+        await(() -> status().startsWith("Could not load the question."));
 
         assertEquals(0, view.confirmationCalls);
         assertEquals(0, facade.deleteCalls.get());

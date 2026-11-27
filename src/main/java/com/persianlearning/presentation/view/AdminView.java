@@ -1,22 +1,25 @@
 package com.persianlearning.presentation.view;
 
-import com.persianlearning.business.bo.ChapterBO;
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.dto.ChapterDTO;
-import com.persianlearning.model.Chapter;
-
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+
+import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterDTO;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+
 import java.awt.BorderLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.util.List;
 
-public class AdminView {
+public class AdminView implements Observer {
 
     private JFrame frame;
     private JPanel mainPanel;
@@ -163,221 +166,27 @@ public class AdminView {
     }
 
     public void openContentView() {
-        if (contentView == null || (businessFacade == null && chapterBO == null)) {
+        if (contentView == null) {
             return;
         }
-
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
-        }
-
-        List<ChapterDTO> chapters;
-
-        try {
-            if (businessFacade != null) {
-                chapters = businessFacade.getAllChapters();
-            } else {
-                chapters = chapterBO.getAllChapterDTOs();
-            }
-        } catch (RuntimeException exception) {
-            JOptionPane.showMessageDialog(
-                    frame,
-                    "Could not load chapters. Please try again.",
-                    "Error: Manage Instructional Content",
-                    JOptionPane.ERROR_MESSAGE
-            );
-            return;
-        }
-
-        if (chapters == null || chapters.isEmpty()) {
-            JOptionPane.showMessageDialog(
-                    frame,
-                    "No chapters found. Create a chapter first.",
-                    "Manage Instructional Content",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-            return;
-        }
-
-        // Only chapter titles are shown in the picker
-        String[] chapterChoices = new String[chapters.size()];
-
-        for (int index = 0; index < chapters.size(); index++) {
-            ChapterDTO chapter = chapters.get(index);
-            chapterChoices[index] = chapter.getTitle();
-        }
-
-        String selectedChoice = (String) JOptionPane.showInputDialog(
-                frame,
-                "Select a chapter to manage its instructional content:",
-                "Open Manage Instructional Content",
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                chapterChoices,
-                chapterChoices[0]
-        );
-
-        if (selectedChoice == null) {
-            return;
-        }
-
-        for (int index = 0; index < chapterChoices.length; index++) {
-            if (chapterChoices[index].equals(selectedChoice)) {
-                ChapterDTO selectedChapter = chapters.get(index);
-
-                contentView.openForChapter(
-                        selectedChapter.getChapterId(),
-                        selectedChapter.getTitle()
-                );
-                if (frame != null) frame.setVisible(false);
-                return;
-            }
-        }
+        if (frame != null) frame.setVisible(false);
+        contentView.showView();
     }
 
     public void openGlossaryView() {
-        if (glossaryView == null || (businessFacade == null && chapterBO == null)) {
+        if (glossaryView == null) {
             return;
         }
-
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
-        }
-
-        List<ChapterDTO> chapters;
-
-        try {
-            if (businessFacade != null) {
-                chapters = businessFacade.getAllChapters();
-            } else {
-                chapters = chapterBO.getAllChapterDTOs();
-            }
-        } catch (RuntimeException exception) {
-            JOptionPane.showMessageDialog(
-                    frame,
-                    "Could not load chapters. Please try again.",
-                    "Error: Manage Chapter Glossary",
-                    JOptionPane.ERROR_MESSAGE
-            );
-            return;
-        }
-
-        if (chapters == null || chapters.isEmpty()) {
-            JOptionPane.showMessageDialog(
-                    frame,
-                    "No chapters found. Create a chapter first.",
-                    "Manage Chapter Glossary",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-            return;
-        }
-
-        // Only chapter titles are shown in the picker
-        String[] chapterChoices = new String[chapters.size()];
-
-        for (int index = 0; index < chapters.size(); index++) {
-            ChapterDTO chapter = chapters.get(index);
-            chapterChoices[index] = chapter.getTitle();
-        }
-
-        String selectedChoice = (String) JOptionPane.showInputDialog(
-                frame,
-                "Select a chapter to manage its glossary:",
-                "Open Manage Chapter Glossary",
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                chapterChoices,
-                chapterChoices[0]
-        );
-
-        if (selectedChoice == null) {
-            return;
-        }
-
-        for (int index = 0; index < chapterChoices.length; index++) {
-            if (chapterChoices[index].equals(selectedChoice)) {
-                ChapterDTO selectedChapter = chapters.get(index);
-
-                glossaryView.openForChapter(
-                        selectedChapter.getChapterId(),
-                        selectedChapter.getTitle()
-                );
-                if (frame != null) frame.setVisible(false);
-                return;
-            }
-        }
+        if (frame != null) frame.setVisible(false);
+        glossaryView.showView();
     }
 
     public void openExerciseManagementView() {
-        if (exerciseManagementView == null || (businessFacade == null && chapterBO == null)) {
+        if (exerciseManagementView == null) {
             return;
         }
-
-        if (GraphicsEnvironment.isHeadless()) {
-            return;
-        }
-
-        List<ChapterDTO> chapters;
-
-        try {
-            if (businessFacade != null) {
-                chapters = businessFacade.getAllChapters();
-            } else {
-                chapters = chapterBO.getAllChapterDTOs();
-            }
-        } catch (RuntimeException exception) {
-            JOptionPane.showMessageDialog(
-                    frame,
-                    "Could not load chapters. Please try again.",
-                    "Error: Manage Chapter Exercises",
-                    JOptionPane.ERROR_MESSAGE
-            );
-            return;
-        }
-
-        if (chapters == null || chapters.isEmpty()) {
-            JOptionPane.showMessageDialog(
-                    frame,
-                    "No chapters found. Create a chapter first.",
-                    "Manage Chapter Exercises",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-            return;
-        }
-
-        String[] chapterChoices = new String[chapters.size()];
-
-        for (int index = 0; index < chapters.size(); index++) {
-            ChapterDTO chapter = chapters.get(index);
-            chapterChoices[index] = chapter.getTitle();
-        }
-
-        String selectedChoice = (String) JOptionPane.showInputDialog(
-                frame,
-                "Select a chapter to manage its exercises:",
-                "Open Manage Chapter Exercises",
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                chapterChoices,
-                chapterChoices[0]
-        );
-
-        if (selectedChoice == null) {
-            return;
-        }
-
-        for (int index = 0; index < chapterChoices.length; index++) {
-            if (chapterChoices[index].equals(selectedChoice)) {
-                ChapterDTO selectedChapter = chapters.get(index);
-
-                exerciseManagementView.openForChapter(
-                        selectedChapter.getChapterId(),
-                        selectedChapter.getTitle()
-                );
-                if (frame != null) frame.setVisible(false);
-                return;
-            }
-        }
+        if (frame != null) frame.setVisible(false);
+        exerciseManagementView.setVisible(true);
     }
 
     JPanel getDashboardPanel() {
@@ -396,5 +205,10 @@ public class AdminView {
         if (contentView   != null) contentView.setOnBack(showDashboard);
         if (glossaryView  != null) glossaryView.setOnBack(showDashboard);
         if (exerciseManagementView != null) exerciseManagementView.setOnBack(showDashboard);
+    }
+
+    @Override
+    public void update(Observable subject) {
+        javax.swing.SwingUtilities.invokeLater(this::updateContentButtonState);
     }
 }

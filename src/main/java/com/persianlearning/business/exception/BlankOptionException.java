@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class BlankOptionException extends RuntimeException {
+public class BlankOptionException extends InvalidMCQException {
 
     private final String field;
 

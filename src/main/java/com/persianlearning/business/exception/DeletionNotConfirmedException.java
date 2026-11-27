@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class DeletionNotConfirmedException extends RuntimeException {
+public class DeletionNotConfirmedException extends BusinessException {
 
     private final String field;
 

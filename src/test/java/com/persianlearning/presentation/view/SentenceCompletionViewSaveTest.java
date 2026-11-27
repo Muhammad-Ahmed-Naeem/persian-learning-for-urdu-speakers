@@ -4,9 +4,9 @@ import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.SentenceCompletionQuestion;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -166,7 +166,7 @@ class SentenceCompletionViewSaveTest {
         press("new");
         enterQuestion();
         press("editor.save");
-        await(() -> editorStatus().startsWith("Could not confirm the save."));
+        await(() -> editorStatus().startsWith("Could not save."));
         assertEquals(MODEL, onEdt(() -> area("editor.modelAnswer").getText()));
 
         press("reload");

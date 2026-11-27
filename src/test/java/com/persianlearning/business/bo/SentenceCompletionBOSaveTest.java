@@ -1,13 +1,16 @@
 package com.persianlearning.business.bo;
 
+import com.persianlearning.business.exception.BusinessException;
+import com.persianlearning.business.exception.ChapterNotFoundException;
+import com.persianlearning.business.exception.QuestionNotFoundException;
 import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dal.exception.DuplicateAlternativeCompletionException;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.SentenceCompletionQuestion;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SentenceCompletionBOSaveTest {
@@ -84,10 +89,11 @@ class SentenceCompletionBOSaveTest {
 
     @Test
     void rejectsInvalidCreateBeforeStorage() {
-        ValidationResult result = facade.createSentenceCompletion(CHAPTER_ID, PROMPT, "من نان می‌خورم.",
-                MODEL_ANSWER, null);
+        BusinessException result = assertThrows(BusinessException.class, () -> facade.createSentenceCompletion(
+                CHAPTER_ID, PROMPT, "من نان می‌خورم.", MODEL_ANSWER, null));
 
-        assertError("sentence", result);
+        assertEquals("sentence", result.getField());
+        assertTrue(result.getMessage().contains("___"));
         assertEquals(0, storage.calls);
     }
 
@@ -95,9 +101,11 @@ class SentenceCompletionBOSaveTest {
     void rejectsInvalidEditBeforeReplacingTheSavedQuestion() {
         assertTrue(facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, MODEL_ANSWER, null).isValid());
 
-        ValidationResult result = facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, "", null);
+        BusinessException result = assertThrows(BusinessException.class,
+                () -> facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, "", null));
 
-        assertError("modelCompletion", result);
+        assertEquals("modelCompletion", result.getField());
+        assertFalse(result.getMessage().trim().isEmpty());
         assertEquals(1, storage.calls);
         assertEquals(MODEL_ANSWER, storage.saved.getModelCompletion());
     }
@@ -106,9 +114,10 @@ class SentenceCompletionBOSaveTest {
     void reportsUnavailableChapterOnCreate() {
         storage.recordAvailable = false;
 
-        ValidationResult result = facade.createSentenceCompletion(CHAPTER_ID, PROMPT, SENTENCE, MODEL_ANSWER, null);
+        ChapterNotFoundException result = assertThrows(ChapterNotFoundException.class,
+                () -> facade.createSentenceCompletion(CHAPTER_ID, PROMPT, SENTENCE, MODEL_ANSWER, null));
 
-        assertError("chapterId", result);
+        assertEquals("chapterId", result.getField());
         assertEquals(1, storage.calls);
         assertNull(storage.saved);
     }
@@ -117,9 +126,10 @@ class SentenceCompletionBOSaveTest {
     void reportsMissingQuestionOnEdit() {
         storage.recordAvailable = false;
 
-        ValidationResult result = facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, MODEL_ANSWER, null);
+        QuestionNotFoundException result = assertThrows(QuestionNotFoundException.class,
+                () -> facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, MODEL_ANSWER, null));
 
-        assertError("questionId", result);
+        assertEquals("questionId", result.getField());
         assertNull(storage.saved);
     }
 
@@ -128,10 +138,11 @@ class SentenceCompletionBOSaveTest {
         assertTrue(facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, MODEL_ANSWER, null).isValid());
         storage.failure = new DataAccessException("Test storage failure", new SQLException("Test SQL cause"));
 
-        ValidationResult result = facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, "سیب", null);
+        DataAccessException result = assertThrows(DataAccessException.class,
+                () -> facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, "سیب", null));
 
-        assertError("general", result);
-        assertEquals("Could not confirm the save. Reload the question list before trying again.", result.getMessage());
+        assertTrue(result.getMessage().contains("Nothing was stored"));
+        assertSame(storage.failure, result.getCause());
         assertEquals(2, storage.calls);
         assertEquals(MODEL_ANSWER, storage.saved.getModelCompletion());
     }
@@ -142,12 +153,13 @@ class SentenceCompletionBOSaveTest {
         SentenceCompletionQuestion previous = storage.saved;
         storage.failure = new DuplicateAlternativeCompletionException(new SQLException("Test duplicate alternative"));
 
-        ValidationResult result = facade.updateSentenceCompletion(QUESTION_ID, PROMPT, SENTENCE, MODEL_ANSWER,
+        BusinessException result = assertThrows(BusinessException.class, () -> facade.updateSentenceCompletion(
+                QUESTION_ID, PROMPT, SENTENCE, MODEL_ANSWER,
                 Arrays.asList(new AlternativeCompletion(null, null, "\u06a9\u062a\u0627\u0628", 1),
-                        new AlternativeCompletion(null, null, "\u06a9\u0650\u062a\u0627\u0628", 2)));
+                        new AlternativeCompletion(null, null, "\u06a9\u0650\u062a\u0627\u0628", 2))));
 
-        assertError("alternatives", result);
-        assertEquals("Each accepted completion must be different, including the model completion.", result.getMessage());
+        assertEquals("alternatives", result.getField());
+        assertTrue(result.getMessage().toLowerCase().contains("repeated"));
         assertEquals(2, storage.calls);
         assertEquals(previous, storage.saved);
     }

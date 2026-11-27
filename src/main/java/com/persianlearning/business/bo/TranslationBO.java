@@ -1,23 +1,29 @@
 package com.persianlearning.business.bo;
 
-import com.persianlearning.business.validation.TranslationValidator;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dal.facade.IDALFacade;
-import com.persianlearning.dto.AlternativeAnswerDTO;
-import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.AlternativeTranslation;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.Question;
-import com.persianlearning.model.TranslationQuestion;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
+import com.persianlearning.business.exception.ChapterNotFoundException;
+import com.persianlearning.business.exception.DeletionNotConfirmedException;
+import com.persianlearning.business.exception.QuestionNotFoundException;
+import com.persianlearning.business.validation.TranslationValidator;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dal.facade.IDALFacade;
+import com.persianlearning.dto.AlternativeAnswerDTO;
+import com.persianlearning.dto.AlternativeTranslation;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.Question;
+import com.persianlearning.dto.QuestionDTO;
+import com.persianlearning.dto.TranslationQuestion;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+
 // UC-08 BO - Member 4
-public class TranslationBO {
+public class TranslationBO extends Observable {
 
     private final IDALFacade dalFacade;
 
@@ -111,17 +117,9 @@ public class TranslationBO {
     }
 
     public ValidationResult createQuestion(String chapterId, String prompt, String sourceText, String modelTranslation, List<AlternativeTranslation> alternatives) {
-        if (chapterId == null || chapterId.trim().isEmpty()) {
-            return ValidationResult.error("chapterId", "Chapter ID cannot be empty.");
-        }
-
-        if (dalFacade.getChapterById(chapterId.trim()) == null) {
-            return ValidationResult.error("chapterId", "Selected chapter does not exist.");
-        }
-
-        ValidationResult validation = TranslationValidator.validate(prompt, sourceText, modelTranslation, alternatives);
-        if (!validation.isValid()) {
-            return validation;
+        TranslationValidator.validate(prompt, sourceText, modelTranslation, alternatives);
+        if (chapterId == null || chapterId.trim().isEmpty() || dalFacade.getChapterById(chapterId.trim()) == null) {
+            throw new ChapterNotFoundException("chapterId", "Chapter was not found. Choose an existing chapter before saving the question.");
         }
 
         int nextOrder = 1;
@@ -139,48 +137,39 @@ public class TranslationBO {
         question.setSourceText(sourceText.trim());
         question.setModelAnswer(modelTranslation.trim());
 
-        boolean saved = dalFacade.addQuestion(question);
-        if (!saved) {
-            return ValidationResult.error("general", "Could not save translation question to database.");
-        }
-
-        if (alternatives != null && !alternatives.isEmpty()) {
-            int orderIndex = 0;
-            for (AlternativeTranslation alt : alternatives) {
-                String altId = (alt.getAltId() != null && !alt.getAltId().trim().isEmpty())
-                        ? alt.getAltId().trim()
-                        : UUID.randomUUID().toString();
-                AlternativeTranslation toSave = new AlternativeTranslation(
-                        altId,
-                        questionId,
-                        alt.getAlternativeText().trim(),
-                        orderIndex++
-                );
-                boolean altSaved = dalFacade.addTranslation(toSave);
-                if (!altSaved) {
-                    // Rollback to avoid partial or malformed record (BR-14, NFR-RL-02)
-                    dalFacade.deleteQuestionCascade(questionId);
-                    return ValidationResult.error("general", "Failed to save alternative translations. Operation rolled back.");
+        try {
+            if (!dalFacade.addQuestion(question)) {
+                throw new DataAccessException("Could not save the translation question. Nothing was stored.", null);
+            }
+            if (alternatives != null) {
+                int orderIndex = 0;
+                for (AlternativeTranslation alt : alternatives) {
+                    String altId = (alt.getAltId() != null && !alt.getAltId().trim().isEmpty())
+                            ? alt.getAltId().trim()
+                            : UUID.randomUUID().toString();
+                    AlternativeTranslation toSave = new AlternativeTranslation(
+                            altId, questionId, alt.getAlternativeText().trim(), orderIndex++);
+                    if (!dalFacade.addTranslation(toSave)) {
+                        throw new DataAccessException("Could not save an accepted translation. The question was not left half-saved.", null);
+                    }
                 }
             }
+        } catch (RuntimeException failure) {
+            dalFacade.deleteQuestionCascade(questionId);
+            throw failure;
         }
-
+        notifyObservers();
         return ValidationResult.ok();
     }
 
     public ValidationResult updateQuestion(String questionId, String prompt, String sourceText, String modelTranslation, List<AlternativeTranslation> alternatives) {
+        TranslationValidator.validate(prompt, sourceText, modelTranslation, alternatives);
         if (questionId == null || questionId.trim().isEmpty()) {
-            return ValidationResult.error("questionId", "Question ID cannot be empty.");
+            throw new QuestionNotFoundException("questionId", "Question was not found. Select a saved translation question and try again.");
         }
-
         Question existing = dalFacade.getQuestionById(questionId.trim());
         if (existing == null || existing.getExerciseType() != ExerciseType.TRANSLATION) {
-            return ValidationResult.error("questionId", "Translation question not found.");
-        }
-
-        ValidationResult validation = TranslationValidator.validate(prompt, sourceText, modelTranslation, alternatives);
-        if (!validation.isValid()) {
-            return validation;
+            throw new QuestionNotFoundException("questionId", "Question was not found. Select a saved translation question and try again.");
         }
 
         String oldPrompt = existing.getPrompt();
@@ -193,11 +182,10 @@ public class TranslationBO {
 
         boolean updated = dalFacade.updateQuestion(existing);
         if (!updated) {
-            // Restore previous in-memory state on failed update (BR-15)
             existing.setPrompt(oldPrompt);
             existing.setSourceText(oldSource);
             existing.setModelAnswer(oldModel);
-            return ValidationResult.error("general", "Failed to update question in database.");
+            throw new DataAccessException("Could not update the translation question. The saved question was left unchanged.", null);
         }
 
         dalFacade.deleteTranslationsByQuestionId(questionId.trim());
@@ -217,6 +205,7 @@ public class TranslationBO {
             }
         }
 
+        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -234,19 +223,16 @@ public class TranslationBO {
     }
 
     public ValidationResult deleteQuestion(String questionId, boolean confirmed) {
-        if (!confirmed) {
-            return ValidationResult.ok();
-        }
-
         if (questionId == null || questionId.trim().isEmpty()) {
-            return ValidationResult.error("questionId", "Question ID cannot be empty.");
+            throw new QuestionNotFoundException("questionId", "Question was not found. Select a saved translation question and try again.");
         }
-
-        boolean deleted = dalFacade.deleteQuestionCascade(questionId.trim());
-        if (!deleted) {
-            return ValidationResult.error("general", "Could not delete question from database.");
+        if (!confirmed) {
+            throw new DeletionNotConfirmedException("confirmation", "Deletion was not confirmed. The question and its accepted translations were left unchanged.");
         }
-
+        if (!dalFacade.deleteQuestionCascade(questionId.trim())) {
+            throw new DataAccessException("Could not delete the translation question. The saved question was left unchanged.", null);
+        }
+        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -304,5 +290,10 @@ public class TranslationBO {
         dalFacade.updateQuestionOrder(current.getQuestionId(), current.getDisplayOrder());
         dalFacade.updateQuestionOrder(next.getQuestionId(), next.getDisplayOrder());
         return true;
+    }
+
+    @Override
+    protected void dispatch(Observer observer) {
+        observer.update(this);
     }
 }

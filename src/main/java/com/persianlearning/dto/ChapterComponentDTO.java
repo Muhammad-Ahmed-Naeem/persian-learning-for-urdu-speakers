@@ -1,6 +1,6 @@
 package com.persianlearning.dto;
 
-import com.persianlearning.model.ComponentType;
+import com.persianlearning.dto.ComponentType;
 
 public class ChapterComponentDTO {
 

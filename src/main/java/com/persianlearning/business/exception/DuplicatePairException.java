@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class DuplicatePairException extends RuntimeException {
+public class DuplicatePairException extends BusinessException {
 
     private final String field;
 

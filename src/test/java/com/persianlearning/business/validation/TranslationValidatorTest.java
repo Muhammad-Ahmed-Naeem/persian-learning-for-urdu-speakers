@@ -1,13 +1,17 @@
 package com.persianlearning.business.validation;
 
-import com.persianlearning.model.AlternativeTranslation;
+import com.persianlearning.business.exception.BlankModelAnswerException;
+import com.persianlearning.business.exception.BlankPromptException;
+import com.persianlearning.business.exception.BlankSourceTextException;
+import com.persianlearning.business.exception.BusinessException;
+import com.persianlearning.business.exception.DuplicateAcceptedAnswerException;
+import com.persianlearning.dto.AlternativeTranslation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -47,34 +51,27 @@ public class TranslationValidatorTest {
     @Test
     @DisplayName("Null prompt fails with error on prompt field")
     public void testNullPromptFails() {
-        ValidationResult result = TranslationValidator.validate(null, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("prompt", result.getField());
-        assertNotNull(result.getMessage());
+        BusinessException error = expect(BlankPromptException.class, "prompt",
+                null, validSource, validModel, alternatives);
+        assertNotNull(error.getMessage());
     }
 
     @Test
     @DisplayName("Empty string prompt fails")
     public void testEmptyPromptFails() {
-        ValidationResult result = TranslationValidator.validate("", validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("prompt", result.getField());
+        expect(BlankPromptException.class, "prompt", "", validSource, validModel, alternatives);
     }
 
     @Test
     @DisplayName("Whitespace-only prompt fails")
     public void testWhitespacePromptFails() {
-        ValidationResult result = TranslationValidator.validate("   \t \n ", validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("prompt", result.getField());
+        expect(BlankPromptException.class, "prompt", "   \t \n ", validSource, validModel, alternatives);
     }
 
     @Test
     @DisplayName("Non-breaking space / format character only prompt fails")
     public void testInvisibleCharactersOnlyPromptFails() {
-        ValidationResult result = TranslationValidator.validate("\u00A0\u200C", validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("prompt", result.getField());
+        expect(BlankPromptException.class, "prompt", "\u00A0\u200C", validSource, validModel, alternatives);
     }
 
     // ===============================================
@@ -84,34 +81,27 @@ public class TranslationValidatorTest {
     @Test
     @DisplayName("Null source text fails with error on sourceText field")
     public void testNullSourceTextFails() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, null, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("sourceText", result.getField());
-        assertNotNull(result.getMessage());
+        BusinessException error = expect(BlankSourceTextException.class, "sourceText",
+                validPrompt, null, validModel, alternatives);
+        assertNotNull(error.getMessage());
     }
 
     @Test
     @DisplayName("Empty source text fails")
     public void testEmptySourceTextFails() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, "", validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("sourceText", result.getField());
+        expect(BlankSourceTextException.class, "sourceText", validPrompt, "", validModel, alternatives);
     }
 
     @Test
     @DisplayName("Whitespace-only source text fails")
     public void testWhitespaceSourceTextFails() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, "   \t ", validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("sourceText", result.getField());
+        expect(BlankSourceTextException.class, "sourceText", validPrompt, "   \t ", validModel, alternatives);
     }
 
     @Test
     @DisplayName("Format char only source text fails")
     public void testFormatCharSourceTextFails() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, "\u200C", validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("sourceText", result.getField());
+        expect(BlankSourceTextException.class, "sourceText", validPrompt, "\u200C", validModel, alternatives);
     }
 
     // =====================================================
@@ -121,26 +111,21 @@ public class TranslationValidatorTest {
     @Test
     @DisplayName("Null model translation fails with error on modelTranslation field")
     public void testNullModelTranslationFails() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, null, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("modelTranslation", result.getField());
-        assertNotNull(result.getMessage());
+        BusinessException error = expect(BlankModelAnswerException.class, "modelTranslation",
+                validPrompt, validSource, null, alternatives);
+        assertNotNull(error.getMessage());
     }
 
     @Test
     @DisplayName("Empty model translation fails")
     public void testEmptyModelTranslationFails() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, "", alternatives);
-        assertFalse(result.isValid());
-        assertEquals("modelTranslation", result.getField());
+        expect(BlankModelAnswerException.class, "modelTranslation", validPrompt, validSource, "", alternatives);
     }
 
     @Test
     @DisplayName("Whitespace-only model translation fails")
     public void testWhitespaceModelTranslationFails() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, "   ", alternatives);
-        assertFalse(result.isValid());
-        assertEquals("modelTranslation", result.getField());
+        expect(BlankModelAnswerException.class, "modelTranslation", validPrompt, validSource, "   ", alternatives);
     }
 
     // =========================================================
@@ -150,17 +135,13 @@ public class TranslationValidatorTest {
     @Test
     @DisplayName("Valid prompt, source, and model with null alternatives passes")
     public void testNullAlternativesPasses() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, null);
-        assertTrue(result.isValid());
-        assertNull(result.getField());
-        assertNull(result.getMessage());
+        accept(validPrompt, validSource, validModel, null);
     }
 
     @Test
     @DisplayName("Valid prompt, source, and model with empty alternatives passes")
     public void testEmptyAlternativesPasses() {
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, Collections.emptyList());
-        assertTrue(result.isValid());
+        accept(validPrompt, validSource, validModel, Collections.emptyList());
     }
 
     // =========================================================
@@ -171,63 +152,57 @@ public class TranslationValidatorTest {
     @DisplayName("Null AlternativeTranslation item inside list fails")
     public void testNullAlternativeItemFails() {
         alternatives.add(null);
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        expect(BlankModelAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
     @DisplayName("Null text inside AlternativeTranslation item fails")
     public void testNullTextAlternativeItemFails() {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", null, 0));
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        expect(BlankModelAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
     @DisplayName("Empty text inside AlternativeTranslation item fails")
     public void testEmptyTextAlternativeItemFails() {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", "", 0));
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        expect(BlankModelAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
     @DisplayName("Whitespace text inside AlternativeTranslation item fails")
     public void testWhitespaceTextAlternativeItemFails() {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", "   ", 0));
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        expect(BlankModelAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
     @DisplayName("Single valid alternative translation passes")
     public void testSingleValidAlternativePasses() {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", "میں جامعہ جاتا ہوں۔", 0));
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertTrue(result.isValid());
+        accept(validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
     @DisplayName("Alternative duplicate of model translation fails (exact match)")
     public void testAlternativeDuplicateOfModelFails() {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", validModel, 0));
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
-        assertTrue(result.getMessage().contains("identical to the required model translation"));
+        BusinessException error = expect(DuplicateAcceptedAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
+        assertTrue(error.getMessage().contains(validModel));
+        assertTrue(error.getMessage().toLowerCase().contains("repeated"));
     }
 
     @Test
     @DisplayName("Alternative duplicate of model translation fails (trimmed match)")
     public void testAlternativeDuplicateOfModelWithWhitespaceFails() {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", "  " + validModel + "   ", 0));
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        expect(DuplicateAcceptedAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
@@ -237,20 +212,20 @@ public class TranslationValidatorTest {
         alternatives.add(new AlternativeTranslation("alt-2", "q-1", "میں یونیورسٹی جا رہا ہوں۔", 1));
         alternatives.add(new AlternativeTranslation("alt-3", "q-1", "میرا سفر یونیورسٹی کی طرف ہے۔", 2));
 
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertTrue(result.isValid());
+        accept(validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
     @DisplayName("Duplicate alternatives within same question fails")
     public void testDuplicateAlternativesFail() {
-        alternatives.add(new AlternativeTranslation("alt-1", "q-1", "میں جامعہ جاتا ہوں۔", 0));
-        alternatives.add(new AlternativeTranslation("alt-2", "q-1", "میں جامعہ جاتا ہوں۔", 1));
+        String repeated = "میں جامعہ جاتا ہوں۔";
+        alternatives.add(new AlternativeTranslation("alt-1", "q-1", repeated, 0));
+        alternatives.add(new AlternativeTranslation("alt-2", "q-1", repeated, 1));
 
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
-        assertTrue(result.getMessage().contains("Duplicate alternative translation"));
+        BusinessException error = expect(DuplicateAcceptedAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
+        assertTrue(error.getMessage().contains(repeated));
+        assertTrue(error.getMessage().toLowerCase().contains("repeated"));
     }
 
     @Test
@@ -259,9 +234,8 @@ public class TranslationValidatorTest {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", "میں جامعہ جاتا ہوں۔", 0));
         alternatives.add(new AlternativeTranslation("alt-2", "q-1", "  میں   جامعہ جاتا ہوں۔ ", 1));
 
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        expect(DuplicateAcceptedAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
     }
 
     // =========================================================
@@ -274,8 +248,7 @@ public class TranslationValidatorTest {
         String persianText = "او کتاب می‌خواند"; // contains \u200C
         String urduText = "وہ کتاب پڑھتا ہے۔";
 
-        ValidationResult result = TranslationValidator.validate("ترجمه کنید", persianText, urduText, null);
-        assertTrue(result.isValid());
+        accept("ترجمه کنید", persianText, urduText, null);
     }
 
     @Test
@@ -284,8 +257,7 @@ public class TranslationValidatorTest {
         String persianText = "من ۲۵ سال دارم.";
         String urduText = "میری عمر ۲۵ سال ہے۔";
 
-        ValidationResult result = TranslationValidator.validate("ترجمه", persianText, urduText, null);
-        assertTrue(result.isValid());
+        accept("ترجمه", persianText, urduText, null);
     }
 
     // =========================================================
@@ -298,9 +270,8 @@ public class TranslationValidatorTest {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", "متبادل اول", 0));
         alternatives.add(null);
 
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        expect(BlankModelAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
@@ -309,9 +280,8 @@ public class TranslationValidatorTest {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", "متبادل اول", 0));
         alternatives.add(new AlternativeTranslation("alt-2", "q-1", validModel, 1));
 
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        expect(DuplicateAcceptedAnswerException.class, "alternativeTranslation",
+                validPrompt, validSource, validModel, alternatives);
     }
 
     @Test
@@ -320,7 +290,20 @@ public class TranslationValidatorTest {
         alternatives.add(new AlternativeTranslation("alt-1", "q-1", "متبادل اول", 0));
         alternatives.add(new AlternativeTranslation("alt-2", "q-1", "متبادل دوم", 1));
 
-        ValidationResult result = TranslationValidator.validate(validPrompt, validSource, validModel, alternatives);
-        assertTrue(result.isValid());
+        accept(validPrompt, validSource, validModel, alternatives);
+    }
+
+    private BusinessException expect(Class<? extends BusinessException> type, String field,
+            String prompt, String source, String model, List<AlternativeTranslation> alts) {
+        BusinessException error = assertThrows(type,
+                () -> TranslationValidator.validate(prompt, source, model, alts));
+        assertEquals(field, error.getField());
+        assertNotNull(error.getMessage());
+        assertFalse(error.getMessage().trim().isEmpty());
+        return error;
+    }
+
+    private void accept(String prompt, String source, String model, List<AlternativeTranslation> alts) {
+        assertDoesNotThrow(() -> TranslationValidator.validate(prompt, source, model, alts));
     }
 }

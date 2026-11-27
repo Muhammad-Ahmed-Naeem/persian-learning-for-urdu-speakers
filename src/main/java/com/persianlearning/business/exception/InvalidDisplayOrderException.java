@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class InvalidDisplayOrderException extends RuntimeException {
+public class InvalidDisplayOrderException extends BusinessException {
 
     private final String field;
 

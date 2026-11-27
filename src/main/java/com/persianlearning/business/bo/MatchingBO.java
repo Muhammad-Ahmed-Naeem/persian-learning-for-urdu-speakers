@@ -1,5 +1,10 @@
 package com.persianlearning.business.bo;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
 import com.persianlearning.business.exception.ChapterNotFoundException;
 import com.persianlearning.business.exception.DeletionNotConfirmedException;
 import com.persianlearning.business.exception.InvalidDisplayOrderException;
@@ -8,20 +13,17 @@ import com.persianlearning.business.validation.MatchingValidator;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dal.facade.IDALFacade;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.GlossaryEntry;
+import com.persianlearning.dto.MatchingPair;
 import com.persianlearning.dto.MatchingPairDTO;
+import com.persianlearning.dto.Question;
 import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.GlossaryEntry;
-import com.persianlearning.model.MatchingPair;
-import com.persianlearning.model.Question;
-import com.persianlearning.model.VocabularyMatchingQuestion;
+import com.persianlearning.dto.VocabularyMatchingQuestion;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.UUID;
-
-public class MatchingBO {
+public class MatchingBO extends Observable {
 
     private final IDALFacade dalFacade;
 
@@ -109,6 +111,7 @@ public class MatchingBO {
             dalFacade.deleteQuestionCascade(questionId);
             throw exception;
         }
+        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -132,6 +135,7 @@ public class MatchingBO {
             restorePairs(oldPairs);
             throw exception;
         }
+        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -166,6 +170,7 @@ public class MatchingBO {
         if (!dalFacade.deleteQuestionCascade(question.getQuestionId())) {
             throw new DataAccessException("Could not delete the vocabulary-matching question. The saved question was left unchanged.", null);
         }
+        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -210,6 +215,7 @@ public class MatchingBO {
             dalFacade.updateQuestionOrder(neighbor.getQuestionId(), neighborOrder);
             throw new DataAccessException("Could not save the question order. The previous order was restored.", null);
         }
+        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -297,5 +303,10 @@ public class MatchingBO {
             copy.add(cloned);
         }
         return copy;
+    }
+
+    @Override
+    protected void dispatch(Observer observer) {
+        observer.update(this);
     }
 }

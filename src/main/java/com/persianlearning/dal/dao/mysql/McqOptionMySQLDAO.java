@@ -1,8 +1,5 @@
 package com.persianlearning.dal.dao.mysql;
 
-import com.persianlearning.dal.dao.IMcqOptionDAO;
-import com.persianlearning.model.McqOption;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -10,6 +7,9 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
+import com.persianlearning.dal.dao.IMcqOptionDAO;
+import com.persianlearning.dto.McqOption;
 
 // Dao for handling mcq_option table in MySQL
 

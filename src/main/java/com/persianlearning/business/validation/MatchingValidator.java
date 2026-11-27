@@ -1,14 +1,14 @@
 package com.persianlearning.business.validation;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.persianlearning.business.exception.BlankPromptException;
 import com.persianlearning.business.exception.ConflictingPairException;
 import com.persianlearning.business.exception.DuplicatePairException;
 import com.persianlearning.business.exception.IncompletePairException;
 import com.persianlearning.business.exception.InsufficientPairsException;
-import com.persianlearning.model.MatchingPair;
-
-import java.util.ArrayList;
-import java.util.List;
+import com.persianlearning.dto.MatchingPair;
 
 public class MatchingValidator {
 

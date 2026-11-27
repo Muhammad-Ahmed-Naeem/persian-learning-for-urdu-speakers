@@ -5,10 +5,10 @@ import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.Question;
-import com.persianlearning.model.SentenceCompletionQuestion;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.Question;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.Test;
 

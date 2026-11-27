@@ -1,14 +1,5 @@
 package com.persianlearning.presentation.view;
 
-import com.persianlearning.business.bo.ChapterBO;
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dto.ChapterDTO;
-import com.persianlearning.model.Chapter;
-import com.persianlearning.patterns.observer.Observable;
-import com.persianlearning.patterns.observer.Observer;
-import com.persianlearning.presentation.controller.ChapterController;
-
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -20,6 +11,17 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+
+import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.state.ScreenContext;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterDTO;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+import com.persianlearning.presentation.view.ChapterController;
+
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
@@ -40,6 +42,10 @@ public class ChapterView implements Observer {
     private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
+    private JButton createButton;
+    private JButton renameButton;
+    private JButton deleteButton;
+    private final ScreenContext chapterState = new ScreenContext();
 
     public ChapterView() {
         initUI();
@@ -66,18 +72,14 @@ public class ChapterView implements Observer {
         titleField = AppTheme.styledTextField();
         titleField.setName("chapter.title");
 
-        JButton createButton  = AppTheme.primaryButton("Create Chapter");
-        JButton renameButton  = AppTheme.secondaryButton("Rename");
-        JButton deleteButton  = AppTheme.dangerButton("Delete");
+        createButton  = AppTheme.primaryButton("Create Chapter");
+        renameButton  = AppTheme.secondaryButton("Rename");
+        deleteButton  = AppTheme.dangerButton("Delete");
+        applyChapterState();
         JButton refreshButton = new JButton();
         refreshButton.setName("chapter.refresh");
         refreshButton.setVisible(false);
         refreshButton.addActionListener(e -> {
-            if (businessFacade != null) {
-                displayChapterList(businessFacade.getAllChapters());
-            } else if (controller != null) {
-                controller.showChapterList();
-            }
         });
 
         createButton.setName("chapter.create");
@@ -157,9 +159,12 @@ public class ChapterView implements Observer {
                     ChapterDTO selected = currentChapters.get(index);
                     selectedChapterId = selected.getChapterId();
                     titleField.setText(selected.getTitle());
+                    chapterState.select(index, currentChapters.size());
                 } else {
                     selectedChapterId = null;
+                    chapterState.clear();
                 }
+                applyChapterState();
             }
         });
 
@@ -188,6 +193,18 @@ public class ChapterView implements Observer {
         }
     }
 
+    private void applyChapterState() {
+        if (createButton != null) {
+            createButton.setEnabled(chapterState.canCreate());
+        }
+        if (renameButton != null) {
+            renameButton.setEnabled(chapterState.canEdit());
+        }
+        if (deleteButton != null) {
+            deleteButton.setEnabled(chapterState.canDelete());
+        }
+    }
+
     public void setBusinessFacade(IBusinessFacade businessFacade) {
         this.businessFacade = businessFacade;
     }
@@ -207,10 +224,8 @@ public class ChapterView implements Observer {
     // Pull-style Observer update method
     @Override
     public void update(Observable subject) {
-        if (businessFacade != null) {
-            displayChapterList(businessFacade.getAllChapters());
-        } else if (subject instanceof ChapterBO) {
-            displayChapterList(((ChapterBO) subject).getAllChapterDTOs());
+        if (subject instanceof ChapterBO) {
+            displayChapterList(((ChapterBO) subject).currentChapterDTOs());
         }
     }
 
@@ -219,6 +234,8 @@ public class ChapterView implements Observer {
         this.currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
         listModel.clear();
         selectedChapterId = null;
+        chapterState.clear();
+        applyChapterState();
         for (ChapterDTO c : currentChapters) {
             listModel.addElement(c.getTitle());
         }

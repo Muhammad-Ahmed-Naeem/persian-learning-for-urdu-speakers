@@ -1,5 +1,8 @@
 package com.persianlearning.dal.facade;
 
+import java.util.Collections;
+import java.util.List;
+
 import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
 import com.persianlearning.dal.dao.IChapterComponentDAO;
 import com.persianlearning.dal.dao.IChapterDAO;
@@ -9,19 +12,16 @@ import com.persianlearning.dal.dao.IMatchingPairDAO;
 import com.persianlearning.dal.dao.IMcqOptionDAO;
 import com.persianlearning.dal.dao.IQuestionDAO;
 import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.AlternativeTranslation;
-import com.persianlearning.model.Chapter;
-import com.persianlearning.model.ChapterComponent;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.GlossaryEntry;
-import com.persianlearning.model.MatchingPair;
-import com.persianlearning.model.McqOption;
-import com.persianlearning.model.Question;
-import com.persianlearning.model.SentenceCompletionQuestion;
-
-import java.util.Collections;
-import java.util.List;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.AlternativeTranslation;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterComponent;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.GlossaryEntry;
+import com.persianlearning.dto.MatchingPair;
+import com.persianlearning.dto.McqOption;
+import com.persianlearning.dto.Question;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 
 public class DALFacade implements IDALFacade {
 

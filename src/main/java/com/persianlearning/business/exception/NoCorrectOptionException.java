@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class NoCorrectOptionException extends RuntimeException {
+public class NoCorrectOptionException extends InvalidMCQException {
 
     private final String field;
 

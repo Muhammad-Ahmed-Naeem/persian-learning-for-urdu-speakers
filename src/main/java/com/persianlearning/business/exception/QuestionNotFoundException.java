@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class QuestionNotFoundException extends RuntimeException {
+public class QuestionNotFoundException extends BusinessException {
 
     private final String field;
 

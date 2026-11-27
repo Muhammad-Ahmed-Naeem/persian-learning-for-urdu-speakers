@@ -1,15 +1,15 @@
 package com.persianlearning.stubs;
 
 import com.persianlearning.dal.facade.IDALFacade;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.AlternativeTranslation;
-import com.persianlearning.model.Chapter;
-import com.persianlearning.model.ChapterComponent;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.GlossaryEntry;
-import com.persianlearning.model.MatchingPair;
-import com.persianlearning.model.McqOption;
-import com.persianlearning.model.Question;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.AlternativeTranslation;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterComponent;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.GlossaryEntry;
+import com.persianlearning.dto.MatchingPair;
+import com.persianlearning.dto.McqOption;
+import com.persianlearning.dto.Question;
 
 import java.util.ArrayList;
 import java.util.Collections;

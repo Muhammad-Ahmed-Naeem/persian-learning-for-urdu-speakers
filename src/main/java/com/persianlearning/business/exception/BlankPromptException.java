@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class BlankPromptException extends RuntimeException {
+public class BlankPromptException extends BusinessException {
 
     private final String field;
 

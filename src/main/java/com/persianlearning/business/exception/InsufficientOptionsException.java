@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class InsufficientOptionsException extends RuntimeException {
+public class InsufficientOptionsException extends InvalidMCQException {
 
     private final String field;
 

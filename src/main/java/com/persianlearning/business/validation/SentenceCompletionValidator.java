@@ -1,25 +1,49 @@
 package com.persianlearning.business.validation;
 
-import com.persianlearning.model.AlternativeCompletion;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+import com.persianlearning.business.exception.BlankModelAnswerException;
+import com.persianlearning.business.exception.BlankPromptException;
+import com.persianlearning.business.exception.DuplicateAcceptedAnswerException;
+import com.persianlearning.business.exception.IncompleteSentenceException;
+import com.persianlearning.business.exception.MissingBlankMarkerException;
+import com.persianlearning.dto.AlternativeCompletion;
 
 public class SentenceCompletionValidator {
 
     private static final String BLANK_MARKER = "___";
     private static final int MAX_ALTERNATIVE_LENGTH = 255;
 
-    public static ValidationResult validate(String prompt, String sentence, String modelCompletion,
+    public static void validate(String prompt, String sentence, String modelCompletion,
             List<AlternativeCompletion> alternatives) {
         try {
             validateFields(prompt, sentence, modelCompletion, alternatives);
-            return ValidationResult.ok();
         } catch (InvalidSentenceCompletionException error) {
-            // Field aur msg ko ValidationResult mein dubara bhejo.
-            return ValidationResult.error(error.field, error.getMessage());
+            throw asBusinessException(error);
         }
+    }
+
+    private static RuntimeException asBusinessException(InvalidSentenceCompletionException error) {
+        String field = error.field;
+        String message = error.getMessage();
+        if ("prompt".equals(field)) {
+            return new BlankPromptException(field, "Prompt cannot be blank. Enter the question prompt and try again.");
+        }
+        if ("sentence".equals(field) && message.contains("___")) {
+            return new MissingBlankMarkerException(field, "The incomplete sentence must contain ___. Mark the missing text and try again.");
+        }
+        if ("sentence".equals(field)) {
+            return new IncompleteSentenceException(field, "The incomplete sentence cannot be blank. Enter the sentence and mark the gap with ___.");
+        }
+        if ("modelCompletion".equals(field)) {
+            return new BlankModelAnswerException(field, "The model completion cannot be blank. Enter the required completion and try again.");
+        }
+        if (message.contains("different")) {
+            return new DuplicateAcceptedAnswerException(field, "That accepted completion is repeated. Remove the duplicate and try again.");
+        }
+        return new BlankModelAnswerException(field, "An accepted completion cannot be blank. Enter text for every alternative and try again.");
     }
 
     private static void validateFields(String prompt, String sentence, String modelCompletion,

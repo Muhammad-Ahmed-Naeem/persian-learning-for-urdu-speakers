@@ -5,7 +5,7 @@ import com.persianlearning.business.exception.ConflictingPairException;
 import com.persianlearning.business.exception.DuplicatePairException;
 import com.persianlearning.business.exception.IncompletePairException;
 import com.persianlearning.business.exception.InsufficientPairsException;
-import com.persianlearning.model.MatchingPair;
+import com.persianlearning.dto.MatchingPair;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

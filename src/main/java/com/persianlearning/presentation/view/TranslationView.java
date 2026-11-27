@@ -1,13 +1,16 @@
 package com.persianlearning.presentation.view;
 
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.AlternativeAnswerDTO;
+import com.persianlearning.dto.AlternativeTranslation;
 import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.AlternativeTranslation;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
 
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -16,7 +19,7 @@ import java.util.Collections;
 import java.util.List;
 
 // UC-08 View - Translation Questions (Member 4)
-public class TranslationView {
+public class TranslationView implements Observer {
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -52,6 +55,8 @@ public class TranslationView {
 
     private JLabel statusLabel;
     private String editingQuestionId = null;
+    private final com.persianlearning.business.state.ScreenContext translationState =
+            new com.persianlearning.business.state.ScreenContext();
 
     public TranslationView() {
         initUI();
@@ -230,6 +235,11 @@ public class TranslationView {
         alternativesTable.setFont(AppTheme.FONT_RTL);
         alternativesTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         alternativesTable.setRowHeight(24);
+        alternativesTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                applyTranslationState();
+            }
+        });
         alternativesTable.getColumnModel().getColumn(0).setMaxWidth(60);
         JScrollPane altsScroll = new JScrollPane(alternativesTable);
         altsScroll.setPreferredSize(new Dimension(380, 110));
@@ -316,6 +326,8 @@ public class TranslationView {
                 }
             });
         }
+        translationState.ready();
+        applyTranslationState();
     }
 
     public void openForChapter(String chapterId, String chapterTitle) {
@@ -366,19 +378,60 @@ public class TranslationView {
                 });
             }
         }
+        restoreTranslationSelection();
+    }
+
+    private void restoreTranslationSelection() {
+        if (editingQuestionId == null || questionsModel == null) {
+            translationState.ready();
+            applyTranslationState();
+            return;
+        }
+        for (int i = 0; i < questionsModel.getRowCount(); i++) {
+            if (editingQuestionId.equals(questionsModel.getValueAt(i, 0))) {
+                questionsTable.setRowSelectionInterval(i, i);
+                return;
+            }
+        }
+        translationState.ready();
+        applyTranslationState();
+    }
+
+    private void applyTranslationState() {
+        int altRow = alternativesTable == null ? -1 : alternativesTable.getSelectedRow();
+        int altCount = alternativesModel == null ? 0 : alternativesModel.getRowCount();
+        translationState.child(altRow, altCount);
+        if (questionsTable != null) {
+            questionsTable.setEnabled(translationState.listEnabled());
+        }
+        if (btnSave == null) {
+            return;
+        }
+        btnQuestionUp.setEnabled(translationState.canMoveUp());
+        btnQuestionDown.setEnabled(translationState.canMoveDown());
+        btnDelete.setEnabled(translationState.canDelete());
+        btnSave.setEnabled(translationState.canWrite());
+        btnClear.setEnabled(translationState.canClear());
+        btnAddAlt.setEnabled(translationState.canAddChild());
+        btnRemoveAlt.setEnabled(translationState.canUpdateChild());
+        btnAltUp.setEnabled(translationState.canMoveChildUp());
+        btnAltDown.setEnabled(translationState.canMoveChildDown());
     }
 
     private void onQuestionSelected() {
         int row = questionsTable.getSelectedRow();
         if (row < 0 || row >= questionsModel.getRowCount()) {
+            translationState.ready();
+            applyTranslationState();
             return;
         }
+        translationState.select(row, questionsModel.getRowCount());
 
         String qId = (String) questionsModel.getValueAt(row, 0);
         editingQuestionId = qId;
 
         if (businessFacade == null) return;
-        com.persianlearning.model.TranslationQuestion q = businessFacade.getTranslationQuestion(qId);
+        com.persianlearning.dto.TranslationQuestion q = businessFacade.getTranslationQuestion(qId);
         if (q != null) {
             promptField.setText(q.getPrompt());
             sourceTextField.setText(q.getSourceText());
@@ -398,6 +451,7 @@ public class TranslationView {
                 statusLabel.setText("Editing Question #" + q.getDisplayOrder());
             }
         }
+        applyTranslationState();
     }
 
     public void addAlternativeFromField() {
@@ -416,6 +470,7 @@ public class TranslationView {
         if (alternativesModel != null && alternativeText != null) {
             int nextOrder = alternativesModel.getRowCount() + 1;
             alternativesModel.addRow(new Object[]{nextOrder, alternativeText.trim()});
+            applyTranslationState();
         }
     }
 
@@ -423,6 +478,7 @@ public class TranslationView {
         if (alternativesModel != null && row >= 0 && row < alternativesModel.getRowCount()) {
             alternativesModel.removeRow(row);
             renumberAlternatives();
+            applyTranslationState();
         }
     }
 
@@ -479,10 +535,15 @@ public class TranslationView {
         }
 
         ValidationResult result;
-        if (editingQuestionId == null) {
-            result = businessFacade.createTranslationQuestion(currentChapterId, prompt, sourceText, modelTranslation, alts);
-        } else {
-            result = businessFacade.updateTranslationQuestion(editingQuestionId, prompt, sourceText, modelTranslation, alts);
+        try {
+            if (editingQuestionId == null) {
+                result = businessFacade.createTranslationQuestion(currentChapterId, prompt, sourceText, modelTranslation, alts);
+            } else {
+                result = businessFacade.updateTranslationQuestion(editingQuestionId, prompt, sourceText, modelTranslation, alts);
+            }
+        } catch (RuntimeException failure) {
+            showError(failure.getMessage());
+            return;
         }
 
         if (result.isValid()) {
@@ -517,7 +578,13 @@ public class TranslationView {
         );
 
         if (choice == JOptionPane.YES_OPTION) {
-            ValidationResult res = businessFacade.deleteTranslationQuestion(qId, true);
+            ValidationResult res;
+            try {
+                res = businessFacade.deleteTranslationQuestion(qId, true);
+            } catch (RuntimeException failure) {
+                showError(failure.getMessage());
+                return;
+            }
             if (res.isValid()) {
                 clearForm();
                 loadQuestions();
@@ -571,6 +638,8 @@ public class TranslationView {
         if (alternativesModel != null) alternativesModel.setRowCount(0);
         if (questionsTable != null) questionsTable.clearSelection();
         if (statusLabel != null) statusLabel.setText("Ready");
+        translationState.ready();
+        applyTranslationState();
     }
 
     private void showError(String message) {
@@ -602,4 +671,9 @@ public class TranslationView {
     public DefaultTableModel getAlternativesModel() { return alternativesModel; }
     public JLabel getStatusLabel() { return statusLabel; }
     public String getEditingQuestionId() { return editingQuestionId; }
+
+    @Override
+    public void update(Observable subject) {
+        javax.swing.SwingUtilities.invokeLater(() -> { if (currentChapterId != null) { loadQuestions(); } });
+    }
 }

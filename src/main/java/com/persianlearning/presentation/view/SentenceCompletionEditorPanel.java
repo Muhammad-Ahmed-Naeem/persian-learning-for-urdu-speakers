@@ -1,9 +1,5 @@
 package com.persianlearning.presentation.view;
 
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.SentenceCompletionQuestion;
-
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -15,6 +11,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+
+import com.persianlearning.business.state.ScreenContext;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.SentenceCompletionQuestion;
+
 import java.awt.BorderLayout;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
@@ -44,6 +46,7 @@ final class SentenceCompletionEditorPanel extends JPanel {
     private final JButton save = AppTheme.primaryButton("Save question");
     private final JButton cancel = button("Cancel", "cancel");
     private final Predicate<String> confirmRemoval;
+    private final ScreenContext editorState = new ScreenContext();
     private boolean busy;
 
     SentenceCompletionEditorPanel(Runnable saveAction, Runnable cancelAction, Predicate<String> confirmRemoval) {
@@ -237,13 +240,6 @@ final class SentenceCompletionEditorPanel extends JPanel {
 
     void setBusy(boolean busy) {
         this.busy = busy;
-        prompt.setEditable(!busy);
-        sentence.setEditable(!busy);
-        modelAnswer.setEditable(!busy);
-        alternativeInput.setEditable(!busy);
-        alternativeList.setEnabled(!busy);
-        save.setEnabled(!busy);
-        cancel.setEnabled(!busy);
         updateAlternativeActions();
     }
 
@@ -305,12 +301,25 @@ final class SentenceCompletionEditorPanel extends JPanel {
     }
 
     private void updateAlternativeActions() {
-        int index = alternativeList.getSelectedIndex();
-        add.setEnabled(!busy);
-        update.setEnabled(!busy && index >= 0);
-        remove.setEnabled(!busy && index >= 0);
-        moveUp.setEnabled(!busy && index > 0);
-        moveDown.setEnabled(!busy && index >= 0 && index + 1 < alternatives.size());
+        if (busy) {
+            editorState.busy();
+        } else {
+            editorState.edit();
+        }
+        editorState.child(alternativeList.getSelectedIndex(), alternatives.size());
+        boolean fields = editorState.fieldsEnabled();
+        prompt.setEditable(fields);
+        sentence.setEditable(fields);
+        modelAnswer.setEditable(fields);
+        alternativeInput.setEditable(fields);
+        alternativeList.setEnabled(fields);
+        save.setEnabled(editorState.canSave());
+        cancel.setEnabled(editorState.canCancel());
+        add.setEnabled(editorState.canAddChild());
+        update.setEnabled(editorState.canUpdateChild());
+        remove.setEnabled(editorState.canRemoveChild());
+        moveUp.setEnabled(editorState.canMoveChildUp());
+        moveDown.setEnabled(editorState.canMoveChildDown());
     }
 
     private static JButton button(String label, String name) {

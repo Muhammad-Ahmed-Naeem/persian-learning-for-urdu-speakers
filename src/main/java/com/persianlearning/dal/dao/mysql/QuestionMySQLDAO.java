@@ -1,13 +1,5 @@
 package com.persianlearning.dal.dao.mysql;
 
-import com.persianlearning.dal.dao.IQuestionDAO;
-import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.dal.exception.DuplicateAlternativeCompletionException;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.Question;
-import com.persianlearning.model.SentenceCompletionQuestion;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,6 +7,14 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import com.persianlearning.dal.dao.IQuestionDAO;
+import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dal.exception.DuplicateAlternativeCompletionException;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.Question;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 
 // Common DAO for question table shared across all exercise types
 public class QuestionMySQLDAO implements IQuestionDAO {

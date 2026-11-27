@@ -1,7 +1,8 @@
 package com.persianlearning.dal.dao;
 
-import com.persianlearning.model.GlossaryEntry;
 import java.util.List;
+
+import com.persianlearning.dto.GlossaryEntry;
 
 public interface IGlossaryEntryDAO {
 	

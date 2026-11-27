@@ -7,7 +7,7 @@ import java.awt.*;
 
 /**
  * Central design-system for the Persian Learning App.
- * Import this class in every view and call AppTheme.apply() in AppMain.
+ * Import this class in every view and call AppTheme.apply() in Main.
  */
 public class AppTheme {
 
@@ -237,7 +237,7 @@ public class AppTheme {
     }
 
     /**
-     * Call once in AppMain BEFORE any views are created.
+     * Call once in Main BEFORE any views are created.
      * Sets the system Look-and-Feel and global UI defaults so that all
      * standard Swing controls inherit the theme colours automatically.
      */

@@ -1,10 +1,11 @@
 package com.persianlearning.dal.dao;
 
-import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.Question;
-import com.persianlearning.model.SentenceCompletionQuestion;
 import java.util.List;
+
+import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.Question;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 
 public interface IQuestionDAO {
     List<Question> getQuestionsByChapterId(String chapterId);

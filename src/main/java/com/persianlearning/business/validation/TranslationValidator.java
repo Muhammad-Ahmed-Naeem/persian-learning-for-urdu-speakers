@@ -1,52 +1,43 @@
 package com.persianlearning.business.validation;
 
-import com.persianlearning.model.AlternativeTranslation;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.persianlearning.business.exception.BlankModelAnswerException;
+import com.persianlearning.business.exception.BlankPromptException;
+import com.persianlearning.business.exception.BlankSourceTextException;
+import com.persianlearning.business.exception.DuplicateAcceptedAnswerException;
+import com.persianlearning.dto.AlternativeTranslation;
+
 // UC-08 Translation Validator - Member 4
 public class TranslationValidator {
 
-    public static ValidationResult validate(String prompt, String sourceText, String modelTranslation, List<AlternativeTranslation> alternatives) {
+    public static void validate(String prompt, String sourceText, String modelTranslation, List<AlternativeTranslation> alternatives) {
         if (isBlank(prompt)) {
-            return ValidationResult.error("prompt", "Prompt cannot be blank. Please enter a question prompt.");
+            throw new BlankPromptException("prompt", "Prompt cannot be blank. Enter the question prompt and try again.");
         }
-
         if (isBlank(sourceText)) {
-            return ValidationResult.error("sourceText", "Source text cannot be blank. Please enter the source sentence.");
+            throw new BlankSourceTextException("sourceText", "Source text cannot be blank. Enter the source sentence and try again.");
         }
-
         if (isBlank(modelTranslation)) {
-            return ValidationResult.error("modelTranslation", "Model translation cannot be blank. Please provide the required translation.");
+            throw new BlankModelAnswerException("modelTranslation", "Model translation cannot be blank. Enter the required translation and try again.");
         }
-
-        if (alternatives != null && !alternatives.isEmpty()) {
-            Set<String> seen = new HashSet<>();
-            String normalizedModel = normalize(modelTranslation);
-
-            for (AlternativeTranslation alt : alternatives) {
-                if (alt == null || isBlank(alt.getAlternativeText())) {
-                    return ValidationResult.error("alternativeTranslation", "Alternative translation cannot be blank.");
-                }
-
-                String text = alt.getAlternativeText();
-                String normalized = normalize(text);
-
-                if (normalized.equals(normalizedModel)) {
-                    return ValidationResult.error("alternativeTranslation",
-                            "Alternative translation cannot be identical to the required model translation.");
-                }
-
-                if (!seen.add(normalized)) {
-                    return ValidationResult.error("alternativeTranslation",
-                            "Duplicate alternative translation found: \"" + text.trim() + "\". Each accepted alternative must be distinct.");
-                }
+        if (alternatives == null || alternatives.isEmpty()) {
+            return;
+        }
+        Set<String> seen = new HashSet<String>();
+        String normalizedModel = normalize(modelTranslation);
+        for (AlternativeTranslation alt : alternatives) {
+            if (alt == null || isBlank(alt.getAlternativeText())) {
+                throw new BlankModelAnswerException("alternativeTranslation", "An accepted translation cannot be blank. Enter text for every alternative and try again.");
+            }
+            String text = alt.getAlternativeText();
+            String normalized = normalize(text);
+            if (normalized.equals(normalizedModel) || !seen.add(normalized)) {
+                throw new DuplicateAcceptedAnswerException("alternativeTranslation", "The accepted translation \"" + text.trim() + "\" is repeated. Remove the duplicate and try again.");
             }
         }
-
-        return ValidationResult.ok();
     }
 
     private static String normalize(String s) {

@@ -1,7 +1,8 @@
 package com.persianlearning.dal.dao;
 
-import com.persianlearning.model.ExerciseType;
 import java.util.List;
+
+import com.persianlearning.dto.ExerciseType;
 
 public interface IExerciseConfigDAO {
     List<ExerciseType> getConfiguredTypes(String chapterId);

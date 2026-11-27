@@ -1,8 +1,9 @@
 package com.persianlearning.dal.dao;
 
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.AlternativeTranslation;
 import java.util.List;
+
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.AlternativeTranslation;
 
 public interface IAlternativeAnswerDAO {
     List<AlternativeCompletion> getCompletionsByQuestionId(String questionId);

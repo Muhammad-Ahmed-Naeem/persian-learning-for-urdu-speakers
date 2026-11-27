@@ -1,7 +1,8 @@
 package com.persianlearning.dal.dao;
 
-import com.persianlearning.model.ChapterComponent;
 import java.util.List;
+
+import com.persianlearning.dto.ChapterComponent;
 
 public interface IChapterComponentDAO {
 	

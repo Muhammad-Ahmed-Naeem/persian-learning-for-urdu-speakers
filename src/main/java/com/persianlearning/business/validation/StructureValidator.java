@@ -1,10 +1,10 @@
 package com.persianlearning.business.validation;
 
-import com.persianlearning.model.ComponentType;
-
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+
+import com.persianlearning.dto.ComponentType;
 
 public class StructureValidator {
 

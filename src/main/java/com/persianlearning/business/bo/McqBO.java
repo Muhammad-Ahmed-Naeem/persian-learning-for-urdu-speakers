@@ -1,5 +1,10 @@
 package com.persianlearning.business.bo;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
 import com.persianlearning.business.exception.BlankOptionException;
 import com.persianlearning.business.exception.BlankPromptException;
 import com.persianlearning.business.exception.ChapterNotFoundException;
@@ -14,21 +19,18 @@ import com.persianlearning.business.validation.McqValidator;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dal.facade.IDALFacade;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.McqOption;
 import com.persianlearning.dto.McqOptionDTO;
+import com.persianlearning.dto.MultipleChoiceQuestion;
+import com.persianlearning.dto.Question;
 import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.McqOption;
-import com.persianlearning.model.MultipleChoiceQuestion;
-import com.persianlearning.model.Question;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.UUID;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
 
 // BO for Uc5 Mcqs
 
-public class McqBO {
+public class McqBO extends Observable {
 
     private final IDALFacade dalFacade;
 
@@ -149,7 +151,8 @@ public class McqBO {
     public ValidationResult createQuestion(String chapterId, String prompt, List<McqOption> options) {
         try {
             createQuestionOrThrow(chapterId, prompt, options);
-            return ValidationResult.ok();
+            notifyObservers();
+        return ValidationResult.ok();
         } catch (ChapterNotFoundException e) {
             return ValidationResult.error(e.getField(), e.getMessage());
         } catch (BlankPromptException e) {
@@ -236,7 +239,8 @@ public class McqBO {
                 }
             }
 
-            return ValidationResult.ok();
+            notifyObservers();
+        return ValidationResult.ok();
 
         } catch (Exception e) {
             // safety rollback
@@ -252,7 +256,8 @@ public class McqBO {
     public ValidationResult updateQuestion(String questionId, String prompt, List<McqOption> options) {
         try {
             updateQuestionOrThrow(questionId, prompt, options);
-            return ValidationResult.ok();
+            notifyObservers();
+        return ValidationResult.ok();
         } catch (QuestionNotFoundException e) {
             return ValidationResult.error(e.getField(), e.getMessage());
         } catch (BlankPromptException e) {
@@ -310,7 +315,8 @@ public class McqBO {
                 }
             }
 
-            return ValidationResult.ok();
+            notifyObservers();
+        return ValidationResult.ok();
 
         } catch (QuestionNotFoundException e) {
             throw e;
@@ -346,7 +352,8 @@ public class McqBO {
     public ValidationResult deleteQuestion(String questionId, boolean confirmed) {
         try {
             deleteQuestionOrThrow(questionId, confirmed);
-            return ValidationResult.ok();
+            notifyObservers();
+        return ValidationResult.ok();
         } catch (DeletionNotConfirmedException e) {
             return ValidationResult.error("delete", e.getMessage());
         } catch (QuestionNotFoundException e) {
@@ -373,7 +380,8 @@ public class McqBO {
 
             boolean deleted = dalFacade.deleteQuestionCascade(questionId.trim());
             if (deleted) {
-                return ValidationResult.ok();
+                notifyObservers();
+        return ValidationResult.ok();
             } else {
                 throw new DataAccessException("Could not delete question from database.", null);
             }
@@ -432,7 +440,8 @@ public class McqBO {
             }
 
             if (swapIndex < 0 || swapIndex >= questions.size()) {
-                return ValidationResult.ok(); // already at boundary
+                notifyObservers();
+        return ValidationResult.ok(); // already at boundary
             }
 
             Question q1 = questions.get(targetIndex);
@@ -446,7 +455,8 @@ public class McqBO {
             dalFacade.updateQuestionOrder(q2.getQuestionId(), order1);
             dalFacade.updateQuestionOrder(q1.getQuestionId(), order2);
 
-            return ValidationResult.ok();
+            notifyObservers();
+        return ValidationResult.ok();
 
         } catch (QuestionNotFoundException e) {
             throw e;
@@ -455,5 +465,10 @@ public class McqBO {
         } catch (Exception e) {
             throw new DataAccessException("Failed to reorder questions: " + e.getMessage(), e);
         }
+    }
+
+    @Override
+    protected void dispatch(Observer observer) {
+        observer.update(this);
     }
 }

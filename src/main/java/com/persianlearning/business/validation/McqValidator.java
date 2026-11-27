@@ -1,16 +1,16 @@
 package com.persianlearning.business.validation;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 import com.persianlearning.business.exception.BlankOptionException;
 import com.persianlearning.business.exception.BlankPromptException;
 import com.persianlearning.business.exception.DuplicateOptionException;
 import com.persianlearning.business.exception.InsufficientOptionsException;
 import com.persianlearning.business.exception.MultipleCorrectOptionsException;
 import com.persianlearning.business.exception.NoCorrectOptionException;
-import com.persianlearning.model.McqOption;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import com.persianlearning.dto.McqOption;
 
 // Validator for Uc5- Mcqs
 

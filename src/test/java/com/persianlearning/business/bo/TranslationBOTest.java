@@ -1,12 +1,21 @@
 package com.persianlearning.business.bo;
 
+import com.persianlearning.business.exception.BusinessException;
+import com.persianlearning.business.exception.BlankModelAnswerException;
+import com.persianlearning.business.exception.BlankPromptException;
+import com.persianlearning.business.exception.BlankSourceTextException;
+import com.persianlearning.business.exception.ChapterNotFoundException;
+import com.persianlearning.business.exception.DeletionNotConfirmedException;
+import com.persianlearning.business.exception.DuplicateAcceptedAnswerException;
+import com.persianlearning.business.exception.QuestionNotFoundException;
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.AlternativeTranslation;
-import com.persianlearning.model.Chapter;
-import com.persianlearning.model.ExerciseType;
-import com.persianlearning.model.TranslationQuestion;
+import com.persianlearning.dto.AlternativeTranslation;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.TranslationQuestion;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,7 +25,13 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for TranslationBO (UC-08 - Member 4).
@@ -118,52 +133,43 @@ public class TranslationBOTest {
     @Test
     @DisplayName("BR-01: Question cannot be saved without an existing parent chapter")
     public void testCreateQuestionNonExistentChapterFails() {
-        ValidationResult result = translationBO.createQuestion(
+        rejected(ChapterNotFoundException.class, "chapterId", () -> translationBO.createQuestion(
                 "non-existent-ch",
                 "ترجمه کنید",
                 "من می‌روم",
                 "میں جاتا ہوں",
                 null
-        );
-
-        assertFalse(result.isValid());
-        assertEquals("chapterId", result.getField());
+        ));
     }
 
     @Test
     @DisplayName("Null or blank chapter ID fails")
     public void testCreateQuestionBlankChapterIdFails() {
-        ValidationResult result1 = translationBO.createQuestion(null, "سوال", "متن", "جواب", null);
-        assertFalse(result1.isValid());
-        assertEquals("chapterId", result1.getField());
-
-        ValidationResult result2 = translationBO.createQuestion("   ", "سوال", "متن", "جواب", null);
-        assertFalse(result2.isValid());
-        assertEquals("chapterId", result2.getField());
+        rejected(ChapterNotFoundException.class, "chapterId",
+                () -> translationBO.createQuestion(null, "سوال", "متن", "جواب", null));
+        rejected(ChapterNotFoundException.class, "chapterId",
+                () -> translationBO.createQuestion("   ", "سوال", "متن", "جواب", null));
     }
 
     @Test
     @DisplayName("BR-03: Blank prompt is rejected")
     public void testCreateQuestionBlankPromptFails() {
-        ValidationResult result = translationBO.createQuestion(CH_ID, "   ", "من می‌روم", "میں جاتا ہوں", null);
-        assertFalse(result.isValid());
-        assertEquals("prompt", result.getField());
+        rejected(BlankPromptException.class, "prompt",
+                () -> translationBO.createQuestion(CH_ID, "   ", "من می‌روم", "میں جاتا ہوں", null));
     }
 
     @Test
     @DisplayName("BR-08: Blank source text is rejected")
     public void testCreateQuestionBlankSourceFails() {
-        ValidationResult result = translationBO.createQuestion(CH_ID, "سوال", "   ", "میں جاتا ہوں", null);
-        assertFalse(result.isValid());
-        assertEquals("sourceText", result.getField());
+        rejected(BlankSourceTextException.class, "sourceText",
+                () -> translationBO.createQuestion(CH_ID, "سوال", "   ", "میں جاتا ہوں", null));
     }
 
     @Test
     @DisplayName("BR-08: Blank model translation is rejected")
     public void testCreateQuestionBlankModelFails() {
-        ValidationResult result = translationBO.createQuestion(CH_ID, "سوال", "من می‌روم", "   ", null);
-        assertFalse(result.isValid());
-        assertEquals("modelTranslation", result.getField());
+        rejected(BlankModelAnswerException.class, "modelTranslation",
+                () -> translationBO.createQuestion(CH_ID, "سوال", "من می‌روم", "   ", null));
     }
 
     @Test
@@ -172,9 +178,8 @@ public class TranslationBOTest {
         List<AlternativeTranslation> alts = new ArrayList<>();
         alts.add(new AlternativeTranslation(null, null, "   ", 0));
 
-        ValidationResult result = translationBO.createQuestion(CH_ID, "سوال", "من می‌روم", "میں جاتا ہوں", alts);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        rejected(BlankModelAnswerException.class, "alternativeTranslation",
+                () -> translationBO.createQuestion(CH_ID, "سوال", "من می‌روم", "میں جاتا ہوں", alts));
     }
 
     @Test
@@ -184,9 +189,8 @@ public class TranslationBOTest {
         alts.add(new AlternativeTranslation(null, null, "متبادل ترجمہ", 0));
         alts.add(new AlternativeTranslation(null, null, "متبادل ترجمہ", 1));
 
-        ValidationResult result = translationBO.createQuestion(CH_ID, "سوال", "من می‌روم", "میں جاتا ہوں", alts);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        rejected(DuplicateAcceptedAnswerException.class, "alternativeTranslation",
+                () -> translationBO.createQuestion(CH_ID, "سوال", "من می‌روم", "میں جاتا ہوں", alts));
     }
 
     @Test
@@ -195,9 +199,8 @@ public class TranslationBOTest {
         List<AlternativeTranslation> alts = new ArrayList<>();
         alts.add(new AlternativeTranslation(null, null, "میں جاتا ہوں", 0));
 
-        ValidationResult result = translationBO.createQuestion(CH_ID, "سوال", "من می‌روم", "میں جاتا ہوں", alts);
-        assertFalse(result.isValid());
-        assertEquals("alternativeTranslation", result.getField());
+        rejected(DuplicateAcceptedAnswerException.class, "alternativeTranslation",
+                () -> translationBO.createQuestion(CH_ID, "سوال", "من می‌روم", "میں جاتا ہوں", alts));
     }
 
     // ========================================================
@@ -208,8 +211,8 @@ public class TranslationBOTest {
     @DisplayName("BR-14: Database failure during alternative save triggers complete rollback")
     public void testRollbackOnAlternativeSaveFailure() {
         dalFacade.setFailNextWrite(true); // first question insert will fail
-        ValidationResult result = translationBO.createQuestion(CH_ID, "سوال", "متن", "جواب", null);
-        assertFalse(result.isValid());
+        assertThrows(DataAccessException.class,
+                () -> translationBO.createQuestion(CH_ID, "سوال", "متن", "جواب", null));
         assertTrue(dalFacade.getQuestionsByChapterId(CH_ID).isEmpty());
     }
 
@@ -284,15 +287,13 @@ public class TranslationBOTest {
         translationBO.createQuestion(CH_ID, "اصلی سوال", "اصلی متن", "اصلی جواب", null);
         String qId = translationBO.getQuestions(CH_ID).get(0).getQuestionId();
 
-        ValidationResult failedUpdate = translationBO.updateQuestion(
+        rejected(BlankPromptException.class, "prompt", () -> translationBO.updateQuestion(
                 qId,
                 "   ", // invalid blank prompt
                 "جدید متن",
                 "جدید جواب",
                 null
-        );
-
-        assertFalse(failedUpdate.isValid());
+        ));
         TranslationQuestion unchanged = translationBO.getQuestion(qId);
         assertEquals("اصلی سوال", unchanged.getPrompt());
     }
@@ -300,9 +301,8 @@ public class TranslationBOTest {
     @Test
     @DisplayName("Updating non-existent question returns error")
     public void testUpdateNonExistentQuestion() {
-        ValidationResult result = translationBO.updateQuestion("no-id", "سوال", "متن", "جواب", null);
-        assertFalse(result.isValid());
-        assertEquals("questionId", result.getField());
+        rejected(QuestionNotFoundException.class, "questionId",
+                () -> translationBO.updateQuestion("no-id", "سوال", "متن", "جواب", null));
     }
 
     // ==============================================================
@@ -329,8 +329,7 @@ public class TranslationBOTest {
         translationBO.createQuestion(CH_ID, "سوال", "متن", "جواب", null);
         String qId = translationBO.getQuestions(CH_ID).get(0).getQuestionId();
 
-        ValidationResult result = translationBO.deleteQuestion(qId, false);
-        assertTrue(result.isValid());
+        assertThrows(DeletionNotConfirmedException.class, () -> translationBO.deleteQuestion(qId, false));
         assertNotNull(translationBO.getQuestion(qId));
     }
 
@@ -403,5 +402,12 @@ public class TranslationBOTest {
         assertEquals(urduModel, retrieved.getModelTranslation());
         assertEquals(1, retrieved.getAlternatives().size());
         assertEquals(alts.get(0).getAlternativeText(), retrieved.getAlternatives().get(0).getAlternativeText());
+    }
+
+    private void rejected(Class<? extends BusinessException> type, String field, Runnable action) {
+        BusinessException error = assertThrows(type, action::run);
+        assertEquals(field, error.getField());
+        assertNotNull(error.getMessage());
+        assertFalse(error.getMessage().trim().isEmpty());
     }
 }

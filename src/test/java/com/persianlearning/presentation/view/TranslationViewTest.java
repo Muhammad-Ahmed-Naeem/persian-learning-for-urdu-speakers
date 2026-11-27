@@ -6,7 +6,7 @@ import com.persianlearning.business.bo.ChapterStructureBO;
 import com.persianlearning.business.bo.GlossaryBO;
 import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.facade.BusinessFacade;
-import com.persianlearning.model.Chapter;
+import com.persianlearning.dto.Chapter;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

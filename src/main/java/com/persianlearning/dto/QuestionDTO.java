@@ -1,8 +1,8 @@
 package com.persianlearning.dto;
 
-import com.persianlearning.model.ExerciseType;
-
 import java.util.List;
+
+import com.persianlearning.dto.ExerciseType;
 
 public class QuestionDTO {
     private String questionId;

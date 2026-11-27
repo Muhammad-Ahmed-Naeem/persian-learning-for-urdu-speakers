@@ -1,16 +1,18 @@
 package com.persianlearning.business.bo;
 
-import com.persianlearning.business.validation.ContentValidator;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dal.facade.IDALFacade;
-import com.persianlearning.model.ChapterComponent;
-import com.persianlearning.model.ComponentType;
-import com.persianlearning.model.GlossaryEntry;
-
 import java.util.Collections;
 import java.util.List;
 
-public class ChapterContentBO {
+import com.persianlearning.business.validation.ContentValidator;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.facade.IDALFacade;
+import com.persianlearning.dto.ChapterComponent;
+import com.persianlearning.dto.ComponentType;
+import com.persianlearning.dto.GlossaryEntry;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+
+public class ChapterContentBO extends Observable {
     private final IDALFacade dalFacade;
     private final ContentValidator validator;
 
@@ -45,7 +47,8 @@ public class ChapterContentBO {
         try {
             boolean saved = dalFacade.updateComponentContent(componentId.trim(), content);
             if (saved) {
-                return ValidationResult.ok();
+                notifyObservers();
+        return ValidationResult.ok();
             } else {
                 return ValidationResult.error("content", "Failed to save content. Please try again.");
             }
@@ -61,7 +64,8 @@ public class ChapterContentBO {
         try {
             boolean done = dalFacade.updateComponentContent(componentId.trim(), "");
             if (done) {
-                return ValidationResult.ok();
+                notifyObservers();
+        return ValidationResult.ok();
             } else {
                 return ValidationResult.error("content", "Failed to remove content. Please try again.");
             }
@@ -100,5 +104,10 @@ public class ChapterContentBO {
             return false;
         }
         return !text.trim().isEmpty();
+    }
+
+    @Override
+    protected void dispatch(Observer observer) {
+        observer.update(this);
     }
 }

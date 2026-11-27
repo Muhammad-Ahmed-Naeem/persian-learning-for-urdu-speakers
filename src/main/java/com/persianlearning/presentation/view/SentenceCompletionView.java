@@ -1,11 +1,5 @@
 package com.persianlearning.presentation.view;
 
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.SentenceCompletionQuestion;
-
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
@@ -21,6 +15,16 @@ import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
+
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.state.ScreenContext;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.QuestionDTO;
+import com.persianlearning.dto.SentenceCompletionQuestion;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -34,7 +38,7 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 
-public class SentenceCompletionView {
+public class SentenceCompletionView implements Observer {
 
     private static final String LOADING_DETAILS = "Loading question details...";
 
@@ -59,6 +63,7 @@ public class SentenceCompletionView {
     private JButton deleteButton;
     private JButton moveUpButton;
     private JButton moveDownButton;
+    private final ScreenContext questionFlow = new ScreenContext();
     private final CardLayout detailLayout = new CardLayout();
     private JPanel detailCards;
     private SentenceCompletionEditorPanel editor;
@@ -528,18 +533,29 @@ public class SentenceCompletionView {
         boolean chapterReady = currentChapterId != null && !currentChapterId.trim().isEmpty()
                 && businessFacade != null;
         boolean busy = questionChangeInProgress();
-        boolean canChooseQuestion = chapterReady && !editorOpen && !busy;
-        boolean canChangeSelection = canChooseQuestion && selectedQuestion != null;
         int selectedIndex = questionList.getSelectedIndex();
-
-        backButton.setEnabled(!busy);
-        questionList.setEnabled(!editorOpen && !busy);
-        reloadButton.setEnabled(chapterReady && !busy);
-        newButton.setEnabled(canChooseQuestion && detailLoader == null);
-        editButton.setEnabled(canChangeSelection);
-        deleteButton.setEnabled(canChangeSelection);
-        moveUpButton.setEnabled(canChangeSelection && selectedIndex > 0);
-        moveDownButton.setEnabled(canChangeSelection && selectedIndex >= 0 && selectedIndex + 1 < questions.size());
+        if (busy) {
+            questionFlow.busy();
+        } else if (!chapterReady) {
+            questionFlow.unavailable();
+        } else if (editorOpen) {
+            questionFlow.edit();
+        } else if (selectedQuestion != null) {
+            questionFlow.select(selectedIndex, questions.size());
+        } else {
+            questionFlow.ready();
+        }
+        if (detailLoader != null) {
+            questionFlow.holdCreate();
+        }
+        backButton.setEnabled(questionFlow.canGoBack());
+        questionList.setEnabled(questionFlow.listEnabled());
+        reloadButton.setEnabled(questionFlow.canReload());
+        newButton.setEnabled(questionFlow.canCreate());
+        editButton.setEnabled(questionFlow.canEdit());
+        deleteButton.setEnabled(questionFlow.canDelete());
+        moveUpButton.setEnabled(questionFlow.canMoveUp());
+        moveDownButton.setEnabled(questionFlow.canMoveDown());
     }
 
     private boolean questionChangeInProgress() {
@@ -602,7 +618,7 @@ public class SentenceCompletionView {
                     Thread.currentThread().interrupt();
                     editor.showStatus("Saving was interrupted. Select Reload to check the list before trying again.");
                 } catch (ExecutionException failure) {
-                    editor.showStatus("Could not confirm the save. Select Reload to check the list before trying again.");
+                    editor.showStatus(failureMessage(failure));
                 }
             }
         };
@@ -637,11 +653,7 @@ public class SentenceCompletionView {
                     finishDeletion("Loading deletion details was interrupted.");
                     return;
                 } catch (ExecutionException failure) {
-                    if (failure.getCause() instanceof IllegalArgumentException) {
-                        finishDeletion("This question is no longer available. Select Reload to update the list.");
-                    } else {
-                        finishDeletion("Could not load deletion details. Select Reload to try again.");
-                    }
+                    finishDeletion(failureMessage(failure));
                     return;
                 }
 
@@ -691,10 +703,18 @@ public class SentenceCompletionView {
                     Thread.currentThread().interrupt();
                     finishDeletion("Deletion was interrupted. Select Reload to check the list.");
                 } catch (ExecutionException failure) {
-                    finishDeletion("Could not confirm the deletion. Select Reload to check the list.");
+                    finishDeletion(failureMessage(failure));
                 }
             }
         }.execute();
+    }
+
+    private String failureMessage(ExecutionException failure) {
+        Throwable cause = failure.getCause();
+        if (cause != null && cause.getMessage() != null) {
+            return cause.getMessage();
+        }
+        return "The sentence-completion action could not be completed. Reload the list and try again.";
     }
 
     private void finishDeletion(String message) {
@@ -746,7 +766,7 @@ public class SentenceCompletionView {
                     Thread.currentThread().interrupt();
                     statusLabel.setText("Saving the order was interrupted. Select Reload to check the list.");
                 } catch (ExecutionException failure) {
-                    statusLabel.setText("Could not confirm the new order. Select Reload to check the list.");
+                    statusLabel.setText(failureMessage(failure));
                 }
             }
         }.execute();
@@ -772,5 +792,10 @@ public class SentenceCompletionView {
         if (onBack != null) {
             onBack.run();
         }
+    }
+
+    @Override
+    public void update(Observable subject) {
+        javax.swing.SwingUtilities.invokeLater(() -> { if (currentChapterId != null) { loadQuestions(); } });
     }
 }

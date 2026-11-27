@@ -2,7 +2,7 @@ package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.model.ExerciseType;
+import com.persianlearning.dto.ExerciseType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

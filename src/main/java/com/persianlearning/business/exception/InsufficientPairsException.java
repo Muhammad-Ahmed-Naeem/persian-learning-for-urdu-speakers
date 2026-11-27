@@ -1,6 +1,6 @@
 package com.persianlearning.business.exception;
 
-public class InsufficientPairsException extends RuntimeException {
+public class InsufficientPairsException extends BusinessException {
 
     private final String field;
 

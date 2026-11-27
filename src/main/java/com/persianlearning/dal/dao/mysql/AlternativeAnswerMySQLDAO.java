@@ -1,9 +1,5 @@
 package com.persianlearning.dal.dao.mysql;
 
-import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.AlternativeTranslation;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -11,6 +7,10 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.AlternativeTranslation;
 
 // DAO for tables alternative_completion (UC-07) and alternative_translation (UC-08)
 // Prototypes only - Member 3 and Member 4 will implement their respective methods

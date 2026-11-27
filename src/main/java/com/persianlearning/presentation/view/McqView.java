@@ -1,12 +1,5 @@
 package com.persianlearning.presentation.view;
 
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dto.McqOptionDTO;
-import com.persianlearning.dto.QuestionDTO;
-import com.persianlearning.model.McqOption;
-import com.persianlearning.model.MultipleChoiceQuestion;
-
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -22,6 +15,17 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
+
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.state.ScreenContext;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.McqOption;
+import com.persianlearning.dto.McqOptionDTO;
+import com.persianlearning.dto.MultipleChoiceQuestion;
+import com.persianlearning.dto.QuestionDTO;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+
 import java.awt.BorderLayout;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
@@ -35,7 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 
-public class McqView {
+public class McqView implements Observer {
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -65,6 +69,7 @@ public class McqView {
     private String currentChapterId;
     private String currentChapterTitle;
     private String selectedQuestionId = null;
+    private final ScreenContext questionState = new ScreenContext();
     private Runnable onBack;
 
   
@@ -156,6 +161,8 @@ public class McqView {
         splitPanel.add(leftPanel);
         splitPanel.add(rightPanel);
         mainPanel.add(splitPanel, BorderLayout.CENTER);
+        questionState.ready();
+        applyMcqState();
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("UC-05: Multiple-Choice Questions - Persian Learning App");
@@ -339,6 +346,7 @@ public class McqView {
         optionsContainer.add(javax.swing.Box.createVerticalStrut(6));
         optionsContainer.revalidate();
         optionsContainer.repaint();
+        applyMcqState();
     }
 
     private void removeOptionRow() {
@@ -371,6 +379,7 @@ public class McqView {
 
         optionsContainer.revalidate();
         optionsContainer.repaint();
+        applyMcqState();
     }
 
     private void onQuestionSelected() {
@@ -379,16 +388,31 @@ public class McqView {
             QuestionDTO selectedDTO = currentQuestions.get(row);
             selectedQuestionId = selectedDTO.getQuestionId();
 
-            moveUpBtn.setEnabled(row > 0);
-            moveDownBtn.setEnabled(row < currentQuestions.size() - 1);
-            deleteBtn.setEnabled(true);
-
+            questionState.select(row, currentQuestions.size());
             loadQuestionIntoForm(selectedDTO);
         } else {
             selectedQuestionId = null;
-            moveUpBtn.setEnabled(false);
-            moveDownBtn.setEnabled(false);
-            deleteBtn.setEnabled(false);
+            questionState.clear();
+        }
+        applyMcqState();
+    }
+
+    private void applyMcqState() {
+        questionState.child(optionRows.size() > 2 ? 0 : -1, optionRows.size());
+        moveUpBtn.setEnabled(questionState.canMoveUp());
+        moveDownBtn.setEnabled(questionState.canMoveDown());
+        deleteBtn.setEnabled(questionState.canDelete());
+        if (addOptionBtn != null) {
+            addOptionBtn.setEnabled(questionState.canAddChild());
+        }
+        if (removeOptionBtn != null) {
+            removeOptionBtn.setEnabled(questionState.canRemoveExtra());
+        }
+        if (saveBtn != null) {
+            saveBtn.setEnabled(questionState.canWrite());
+        }
+        if (clearBtn != null) {
+            clearBtn.setEnabled(questionState.canClear());
         }
     }
 
@@ -606,9 +630,8 @@ public class McqView {
             optionRows.get(0).correctRadio.setSelected(true);
         }
 
-        moveUpBtn.setEnabled(false);
-        moveDownBtn.setEnabled(false);
-        deleteBtn.setEnabled(false);
+        questionState.clear();
+        applyMcqState();
     }
 
     private void goBack() {
@@ -618,5 +641,10 @@ public class McqView {
         if (onBack != null) {
             onBack.run();
         }
+    }
+
+    @Override
+    public void update(Observable subject) {
+        javax.swing.SwingUtilities.invokeLater(() -> { if (currentChapterId != null) { loadQuestions(); } });
     }
 }

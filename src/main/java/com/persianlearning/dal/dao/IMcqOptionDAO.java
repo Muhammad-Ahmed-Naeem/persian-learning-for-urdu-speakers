@@ -1,7 +1,8 @@
 package com.persianlearning.dal.dao;
 
-import com.persianlearning.model.McqOption;
 import java.util.List;
+
+import com.persianlearning.dto.McqOption;
 
 public interface IMcqOptionDAO {
     List<McqOption> getOptionsByQuestionId(String questionId);

@@ -1,15 +1,17 @@
 package com.persianlearning.business.bo;
 
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dal.facade.IDALFacade;
-import com.persianlearning.model.ExerciseType;
-
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.facade.IDALFacade;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+
 // Common BO for managing chapter exercise configurations
-public class ExerciseConfigBO {
+public class ExerciseConfigBO extends Observable {
 
     private final IDALFacade dalFacade;
 
@@ -37,9 +39,14 @@ public class ExerciseConfigBO {
         }
         boolean ok = dalFacade.saveConfiguredTypes(chapterId, types);
         if (ok) {
+            notifyObservers();
             return ValidationResult.ok();
-        } else {
-            return ValidationResult.error("general", "Could not save exercise types.");
         }
+        return ValidationResult.error("general", "Could not save exercise types.");
+    }
+
+    @Override
+    protected void dispatch(Observer observer) {
+        observer.update(this);
     }
 }

@@ -1,11 +1,13 @@
 package com.persianlearning.business.bo;
 
+import com.persianlearning.business.exception.DeletionNotConfirmedException;
+import com.persianlearning.business.exception.QuestionNotFoundException;
 import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.model.AlternativeCompletion;
-import com.persianlearning.model.SentenceCompletionQuestion;
+import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.Test;
 
@@ -55,7 +57,7 @@ class SentenceCompletionBODeleteTest {
 
     @Test
     void warningForAnUnknownQuestionStopsBeforeDeletion() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(QuestionNotFoundException.class,
                 () -> facade.getSentenceCompletionDeleteWarning("missing"));
 
         assertEquals(0, storage.deleteCalls);
@@ -75,9 +77,11 @@ class SentenceCompletionBODeleteTest {
     void cancelledDeletionDoesNotCallStorage() {
         question.getAlternatives().add(new AlternativeCompletion("alt-1", QUESTION_ID, FIRST_ALTERNATIVE, 1));
 
-        ValidationResult result = facade.deleteSentenceCompletion(QUESTION_ID, false);
+        DeletionNotConfirmedException result = assertThrows(DeletionNotConfirmedException.class,
+                () -> facade.deleteSentenceCompletion(QUESTION_ID, false));
 
-        assertError("confirmation", result);
+        assertEquals("confirmation", result.getField());
+        assertFalse(result.getMessage().trim().isEmpty());
         assertEquals(0, storage.deleteCalls);
         assertSame(question, storage.saved);
         assertEquals(FIRST_ALTERNATIVE, storage.saved.getAlternatives().get(0).getAlternativeText());
@@ -94,10 +98,14 @@ class SentenceCompletionBODeleteTest {
 
     @Test
     void confirmedDeletionRejectsBlankOrMissingQuestions() {
-        assertError("questionId", facade.deleteSentenceCompletion(" ", true));
+        QuestionNotFoundException blank = assertThrows(QuestionNotFoundException.class,
+                () -> facade.deleteSentenceCompletion(" ", true));
+        assertEquals("questionId", blank.getField());
         assertEquals(0, storage.deleteCalls);
 
-        assertError("questionId", facade.deleteSentenceCompletion("missing", true));
+        QuestionNotFoundException missing = assertThrows(QuestionNotFoundException.class,
+                () -> facade.deleteSentenceCompletion("missing", true));
+        assertEquals("questionId", missing.getField());
         assertEquals(1, storage.deleteCalls);
         assertSame(question, storage.saved);
     }
@@ -106,10 +114,11 @@ class SentenceCompletionBODeleteTest {
     void deletionReportsAStorageFailureAsAnError() {
         storage.deleteFailure = new DataAccessException("Could not delete the question.", new SQLException("Test cause"));
 
-        ValidationResult result = facade.deleteSentenceCompletion(QUESTION_ID, true);
+        DataAccessException result = assertThrows(DataAccessException.class,
+                () -> facade.deleteSentenceCompletion(QUESTION_ID, true));
 
-        assertError("general", result);
-        assertEquals("Could not confirm the deletion. Reload the question list before trying again.", result.getMessage());
+        assertTrue(result.getMessage().contains("left unchanged"));
+        assertSame(storage.deleteFailure, result.getCause());
         assertEquals(1, storage.deleteCalls);
     }
 

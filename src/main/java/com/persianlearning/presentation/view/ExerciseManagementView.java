@@ -1,16 +1,24 @@
 package com.persianlearning.presentation.view;
 
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.model.ExerciseType;
-
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+
+import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.state.TypeGate;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.patterns.observer.Observable;
+import com.persianlearning.patterns.observer.Observer;
+
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
@@ -21,12 +29,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class ExerciseManagementView {
+public class ExerciseManagementView implements Observer {
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel currentChapterLabel;
+    private JComboBox<Chapter> chapterChooser;
+    private boolean suppressChapterChoice;
 
     // Checkboxes for chapter exercise configuration
     private JCheckBox mcqCheckBox;
@@ -104,7 +114,41 @@ public class ExerciseManagementView {
 
         headerPanel.add(backButton, BorderLayout.WEST);
         headerPanel.add(titleBlock, BorderLayout.CENTER);
-        mainPanel.add(headerPanel, BorderLayout.NORTH);
+
+        chapterChooser = new JComboBox<Chapter>();
+        chapterChooser.setName("exercises.chapterChooser");
+        chapterChooser.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(
+                    javax.swing.JList<?> source, Object value, int index, boolean selected, boolean focused) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(
+                        source, value, index, selected, focused);
+                if (value instanceof Chapter) {
+                    label.setText(((Chapter) value).getTitle());
+                }
+                return label;
+            }
+        });
+        chapterChooser.addActionListener(event -> {
+            if (suppressChapterChoice) {
+                return;
+            }
+            Chapter selected = (Chapter) chapterChooser.getSelectedItem();
+            if (selected != null) {
+                openForChapter(selected.getChapterId(), selected.getTitle());
+            }
+        });
+        JPanel chooserRow = new JPanel(new BorderLayout(8, 0));
+        chooserRow.setOpaque(false);
+        chooserRow.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+        chooserRow.add(AppTheme.captionLabel("Chapter"), BorderLayout.WEST);
+        chooserRow.add(chapterChooser, BorderLayout.CENTER);
+
+        JPanel north = new JPanel(new BorderLayout());
+        north.setOpaque(false);
+        north.add(headerPanel, BorderLayout.NORTH);
+        north.add(chooserRow, BorderLayout.SOUTH);
+        mainPanel.add(north, BorderLayout.NORTH);
 
         // Center: Exercise type configuration + launchers
         JPanel centerPanel = new JPanel(new BorderLayout(0, 16));
@@ -241,10 +285,10 @@ public class ExerciseManagementView {
         sentenceCompletionCheckBox.setSelected(activeTypes.contains(ExerciseType.SENTENCE_COMPLETION));
         translationCheckBox.setSelected(activeTypes.contains(ExerciseType.TRANSLATION));
 
-        btnMcq.setEnabled(mcqCheckBox.isSelected());
-        btnMatching.setEnabled(matchingCheckBox.isSelected());
-        btnSentence.setEnabled(sentenceCompletionCheckBox.isSelected());
-        btnTranslation.setEnabled(translationCheckBox.isSelected());
+        btnMcq.setEnabled(typeGate(mcqCheckBox.isSelected()).allowsOpen());
+        btnMatching.setEnabled(typeGate(matchingCheckBox.isSelected()).allowsOpen());
+        btnSentence.setEnabled(typeGate(sentenceCompletionCheckBox.isSelected()).allowsOpen());
+        btnTranslation.setEnabled(typeGate(translationCheckBox.isSelected()).allowsOpen());
     }
 
     private void saveConfiguration() {
@@ -305,6 +349,13 @@ public class ExerciseManagementView {
         }
     }
 
+    private TypeGate typeGate(boolean selected) {
+        if (selected) {
+            return TypeGate.open();
+        }
+        return TypeGate.closed();
+    }
+
     JPanel getContentPanel() {
         return mainPanel;
     }
@@ -316,5 +367,48 @@ public class ExerciseManagementView {
         if (onBack != null) {
             onBack.run();
         }
+    }
+
+    @Override
+    public void update(Observable subject) {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if (subject instanceof ChapterBO) {
+                applyChapterNotice((ChapterBO) subject);
+                return;
+            }
+            if (currentChapterId != null) {
+                loadConfiguration();
+            }
+        });
+    }
+
+    private void applyChapterNotice(ChapterBO source) {
+        java.util.List<Chapter> chapters = source.currentChapters();
+        String keep = currentChapterId;
+        suppressChapterChoice = true;
+        chapterChooser.removeAllItems();
+        Chapter match = null;
+        for (int i = 0; i < chapters.size(); i++) {
+            Chapter chapter = chapters.get(i);
+            chapterChooser.addItem(chapter);
+            if (keep != null && keep.equals(chapter.getChapterId())) {
+                match = chapter;
+            }
+        }
+        if (match != null) {
+            chapterChooser.setSelectedItem(match);
+            currentChapterTitle = match.getTitle();
+            if (currentChapterLabel != null) {
+                currentChapterLabel.setText("Selected Chapter: " + match.getTitle());
+            }
+        } else if (keep != null) {
+            currentChapterId = null;
+            currentChapterTitle = null;
+            if (currentChapterLabel != null) {
+                currentChapterLabel.setText("No chapter selected");
+            }
+            applySavedConfiguration(Collections.emptyList());
+        }
+        suppressChapterChoice = false;
     }
 }

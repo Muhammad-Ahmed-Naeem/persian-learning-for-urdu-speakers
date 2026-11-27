@@ -1,6 +1,6 @@
 package com.persianlearning.business.validation;
 
-import com.persianlearning.model.ComponentType;
+import com.persianlearning.dto.ComponentType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
