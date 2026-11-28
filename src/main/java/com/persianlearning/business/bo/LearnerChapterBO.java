@@ -42,8 +42,10 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: FR-LC-05 view glossary associated with selected chapter
     public List<GlossaryEntry> getChapterGlossary(String chapterId) {
-        // TODO: UC-10 implement fetching chapter glossary entries from dalFacade
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return dalFacade.getChapterGlossary(chapterId.trim());
     }
 
     // UC-10: FR-LC-06 and BR-06 precondition check if chapter has at least one configured question

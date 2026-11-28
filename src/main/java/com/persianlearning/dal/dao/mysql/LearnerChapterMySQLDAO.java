@@ -46,7 +46,15 @@ public class LearnerChapterMySQLDAO implements ILearnerChapterDAO {
 
     @Override
     public List<GlossaryEntry> getChapterGlossary(String chapterId) {
-        // TODO: UC-10 implement SQL query to fetch glossary entries for chapter
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<GlossaryEntry> entries = new ArrayList<>();
+        try (Connection connection = MySQLConnectionFactory.getConnection()) {
+            GlossaryEntryMySQLDAO.readChapterEntries(connection, chapterId.trim(), entries);
+            return entries;
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not load the learner chapter glossary.", failure);
+        }
     }
 }

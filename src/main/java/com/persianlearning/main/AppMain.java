@@ -68,7 +68,8 @@ public class AppMain {
             // DAL Facade (retained between BLL and DAL)
             IDALFacade dalFacade = new DALFacade(
                     chapterDAO, componentDAO, glossaryDAO,
-                    questionDAO, mcqOptionDAO, matchingPairDAO, alternativeAnswerDAO, exerciseConfigDAO
+                    questionDAO, mcqOptionDAO, matchingPairDAO, alternativeAnswerDAO, exerciseConfigDAO,
+                    factory.createLearnerChapterDAO(), null, null
             );
 
             // 2. Business Objects (encapsulated in BLL)

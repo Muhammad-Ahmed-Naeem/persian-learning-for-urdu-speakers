@@ -50,25 +50,26 @@ public List<GlossaryEntry> getEntriesByChapterId(String chapterId) {
         return entries;
     }
 
-    // this query gets all words that belong to the selected chapter
-    // ASC means words will be sorted in ascending order
-    String sql = "SELECT entry_id, chapter_id, persian_word, urdu_meaning "
-            + "FROM glossary_entry WHERE chapter_id = ? ORDER BY persian_word ASC";
-    try (Connection conn = MySQLConnectionFactory.getConnection();
-         PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-        stmt.setString(1, chapterId);
-        try (ResultSet rs = stmt.executeQuery()) {
-            // rs.next moves through the results one row at a time
-            while (rs.next()) {
-                entries.add(readEntry(rs));
-            }
-        }
-
+    try (Connection conn = MySQLConnectionFactory.getConnection()) {
+        readChapterEntries(conn, chapterId, entries);
     } catch (SQLException e) {
         e.printStackTrace();
     }
     return entries;
+}
+
+static void readChapterEntries(Connection connection, String chapterId, List<GlossaryEntry> entries)
+        throws SQLException {
+    String sql = "SELECT entry_id, chapter_id, persian_word, urdu_meaning "
+            + "FROM glossary_entry WHERE chapter_id = ? ORDER BY persian_word ASC";
+    try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+        stmt.setString(1, chapterId);
+        try (ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                entries.add(readEntry(rs));
+            }
+        }
+    }
 }
 
 @Override
@@ -190,7 +191,7 @@ private GlossaryEntry findOne(String sql, String value) {
     return null;
 }
 
-private GlossaryEntry readEntry(ResultSet rs) throws SQLException {
+private static GlossaryEntry readEntry(ResultSet rs) throws SQLException {
     // getting the database values and turning them into a GlossaryEntry object
     return new GlossaryEntry(
             rs.getString("entry_id"),

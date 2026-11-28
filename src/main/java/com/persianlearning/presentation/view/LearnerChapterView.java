@@ -13,8 +13,10 @@ import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextPane;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.SimpleAttributeSet;
@@ -25,6 +27,7 @@ import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ComponentType;
+import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
 
@@ -48,6 +51,9 @@ public class LearnerChapterView implements Observer {
     private static final String READING_ERROR = "سبق کا مواد لوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔";
     private static final String NO_READING = "اس سبق کا مطالعہ مواد ابھی دستیاب نہیں ہے۔";
     private static final String NO_SECTION_TEXT = "اس حصے کا مواد ابھی دستیاب نہیں ہے۔";
+    private static final String GLOSSARY_LOADING = "فرہنگ لوڈ ہو رہی ہے…";
+    private static final String GLOSSARY_EMPTY = "اس سبق کی فرہنگ میں ابھی کوئی لفظ دستیاب نہیں ہے۔";
+    private static final String GLOSSARY_ERROR = "فرہنگ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -61,6 +67,7 @@ public class LearnerChapterView implements Observer {
 
     private DefaultTableModel glossaryModel;
     private JTable glossaryTable;
+    private JLabel glossaryStatusLabel;
 
     private JButton btnProceedToExercise;
     private JButton btnBack;
@@ -74,6 +81,7 @@ public class LearnerChapterView implements Observer {
     private boolean refreshingChapterList;
     private SwingWorker<List<Chapter>, Void> chapterLoader;
     private SwingWorker<List<ChapterComponent>, Void> readingLoader;
+    private SwingWorker<List<GlossaryEntry>, Void> glossaryLoader;
 
     public LearnerChapterView() {
         initUI();
@@ -225,9 +233,21 @@ public class LearnerChapterView implements Observer {
         glossaryTable.setFont(AppTheme.FONT_RTL);
         glossaryTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         glossaryTable.setRowHeight(24);
+        glossaryTable.getAccessibleContext().setAccessibleName("سبق کی فرہنگ");
+        DefaultTableCellRenderer glossaryCell = new DefaultTableCellRenderer();
+        glossaryCell.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        glossaryCell.setHorizontalAlignment(SwingConstants.RIGHT);
+        glossaryTable.setDefaultRenderer(Object.class, glossaryCell);
+
         JScrollPane glossaryScroll = new JScrollPane(glossaryTable);
         glossaryScroll.setPreferredSize(new Dimension(400, 110));
         glossaryPanel.add(glossaryScroll, BorderLayout.CENTER);
+
+        glossaryStatusLabel = AppTheme.captionLabel(" ");
+        glossaryStatusLabel.setFont(AppTheme.FONT_RTL.deriveFont(13f));
+        glossaryStatusLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        glossaryStatusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        glossaryPanel.add(glossaryStatusLabel, BorderLayout.SOUTH);
 
         rightPanel.add(glossaryPanel, BorderLayout.SOUTH);
         splitPane.setRightComponent(rightPanel);
@@ -352,6 +372,9 @@ public class LearnerChapterView implements Observer {
         Chapter chapter = chaptersList.getSelectedValue();
         if (chapter == null) {
             cancelReadingLoad();
+            cancelGlossaryLoad();
+            glossaryModel.setRowCount(0);
+            glossaryStatusLabel.setText(" ");
             selectedChapterId = null;
             selectedChapterTitle = null;
             selectedChapterLabel.setText(SELECT_CHAPTER);
@@ -365,6 +388,7 @@ public class LearnerChapterView implements Observer {
         selectedChapterTitle = chapter.getTitle();
         selectedChapterLabel.setText(selectedChapterTitle);
         loadChapterContent(selectedChapterId);
+        loadChapterGlossary(selectedChapterId);
     }
 
     public void loadChapterContent(String chapterId) {
@@ -480,9 +504,63 @@ public class LearnerChapterView implements Observer {
         }
     }
 
-    // UC-10: prototype to populate chapter glossary table
     public void loadChapterGlossary(String chapterId) {
-        // TODO: UC-10 populate glossaryModel with glossary entries from businessFacade
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> loadChapterGlossary(chapterId));
+            return;
+        }
+        if (chapterId == null || !chapterId.equals(selectedChapterId)) {
+            return;
+        }
+
+        cancelGlossaryLoad();
+        glossaryModel.setRowCount(0);
+        IBusinessFacade facade = businessFacade;
+        if (facade == null) {
+            glossaryStatusLabel.setText(GLOSSARY_ERROR);
+            return;
+        }
+
+        glossaryStatusLabel.setText(GLOSSARY_LOADING);
+        glossaryLoader = new SwingWorker<List<GlossaryEntry>, Void>() {
+            @Override
+            protected List<GlossaryEntry> doInBackground() {
+                return facade.getLearnerChapterGlossary(chapterId);
+            }
+
+            @Override
+            protected void done() {
+                if (glossaryLoader != this || !chapterId.equals(selectedChapterId)) {
+                    return;
+                }
+                glossaryLoader = null;
+                try {
+                    List<GlossaryEntry> entries = get();
+                    for (GlossaryEntry entry : entries) {
+                        glossaryModel.addRow(new Object[]{entry.getPersianWord(), entry.getUrduMeaning()});
+                    }
+                    if (entries.isEmpty()) {
+                        glossaryStatusLabel.setText(GLOSSARY_EMPTY);
+                    } else {
+                        glossaryStatusLabel.setText(" ");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    glossaryStatusLabel.setText(GLOSSARY_ERROR);
+                } catch (ExecutionException failure) {
+                    glossaryStatusLabel.setText(GLOSSARY_ERROR);
+                }
+            }
+        };
+        glossaryLoader.execute();
+    }
+
+    private void cancelGlossaryLoad() {
+        SwingWorker<List<GlossaryEntry>, Void> previous = glossaryLoader;
+        glossaryLoader = null;
+        if (previous != null) {
+            previous.cancel(true);
+        }
     }
 
     // UC-10: prototype to navigate from reading view to exercise attempt
@@ -505,6 +583,7 @@ public class LearnerChapterView implements Observer {
     public DefaultListModel<Chapter> getChaptersModel() { return chaptersModel; }
     public JTable getGlossaryTable() { return glossaryTable; }
     public DefaultTableModel getGlossaryModel() { return glossaryModel; }
+    JLabel getGlossaryStatusLabel() { return glossaryStatusLabel; }
     public JButton getProceedButton() { return btnProceedToExercise; }
     public JLabel getStatusLabel() { return statusLabel; }
     JTextPane getReadingPane() { return readingPane; }
