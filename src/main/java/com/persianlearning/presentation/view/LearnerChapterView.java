@@ -64,6 +64,7 @@ public class LearnerChapterView implements Observer {
 
     private DefaultListModel<Chapter> chaptersModel;
     private JList<Chapter> chaptersList;
+    private JLabel chapterListStatusLabel;
 
     private JLabel selectedChapterLabel;
     private JTextPane readingPane;
@@ -74,7 +75,7 @@ public class LearnerChapterView implements Observer {
 
     private JButton btnProceedToExercise;
     private JButton btnBack;
-    private JLabel statusLabel;
+    private JLabel readingStatusLabel;
     private JLabel exerciseStatusLabel;
 
     private String selectedChapterId;
@@ -190,6 +191,11 @@ public class LearnerChapterView implements Observer {
 
         JScrollPane chaptersScroll = new JScrollPane(chaptersList);
         leftPanel.add(chaptersScroll, BorderLayout.CENTER);
+        chapterListStatusLabel = AppTheme.captionLabel(SELECT_CHAPTER);
+        chapterListStatusLabel.setFont(AppTheme.FONT_RTL.deriveFont(13f));
+        chapterListStatusLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        chapterListStatusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        leftPanel.add(chapterListStatusLabel, BorderLayout.SOUTH);
         splitPane.setLeftComponent(leftPanel);
 
         // Right: Reading and Content
@@ -262,8 +268,8 @@ public class LearnerChapterView implements Observer {
         JPanel bottomBar = new JPanel(new BorderLayout(8, 4));
         bottomBar.setOpaque(false);
 
-        statusLabel = AppTheme.captionLabel(SELECT_CHAPTER);
-        bottomBar.add(statusLabel, BorderLayout.WEST);
+        readingStatusLabel = AppTheme.captionLabel(" ");
+        bottomBar.add(readingStatusLabel, BorderLayout.WEST);
 
         btnProceedToExercise = AppTheme.primaryButton("مشق حل کریں (Proceed to Exercises) ←");
         if (AppTheme.FONT_RTL != null) {
@@ -323,11 +329,11 @@ public class LearnerChapterView implements Observer {
         resetExerciseAvailability();
         IBusinessFacade facade = businessFacade;
         if (facade == null) {
-            statusLabel.setText(LOAD_ERROR);
+            chapterListStatusLabel.setText(LOAD_ERROR);
             return;
         }
 
-        statusLabel.setText("اسباق لوڈ ہو رہے ہیں…");
+        chapterListStatusLabel.setText("اسباق لوڈ ہو رہے ہیں…");
         chapterLoader = new SwingWorker<List<Chapter>, Void>() {
             @Override
             protected List<Chapter> doInBackground() {
@@ -344,9 +350,9 @@ public class LearnerChapterView implements Observer {
                     displayChapters(get());
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
-                    statusLabel.setText(LOAD_ERROR);
+                    chapterListStatusLabel.setText(LOAD_ERROR);
                 } catch (ExecutionException failure) {
-                    statusLabel.setText(LOAD_ERROR);
+                    chapterListStatusLabel.setText(LOAD_ERROR);
                 }
             }
         };
@@ -370,6 +376,11 @@ public class LearnerChapterView implements Observer {
             refreshingChapterList = false;
         }
         onChapterSelected();
+        if (chapters.isEmpty()) {
+            chapterListStatusLabel.setText(NO_CHAPTERS);
+        } else {
+            chapterListStatusLabel.setText(SELECT_CHAPTER);
+        }
     }
 
     private void cancelChapterLoad() {
@@ -393,7 +404,7 @@ public class LearnerChapterView implements Observer {
             selectedChapterLabel.setText(SELECT_CHAPTER);
             String message = chaptersModel.isEmpty() ? NO_CHAPTERS : SELECT_CHAPTER;
             showReadingMessage(message);
-            statusLabel.setText(message);
+            readingStatusLabel.setText(" ");
             return;
         }
 
@@ -477,13 +488,13 @@ public class LearnerChapterView implements Observer {
             showReadingStatus(NO_READING);
         } else {
             alignReadingText();
-            statusLabel.setText("سبق کا مواد دستیاب ہے۔");
+            readingStatusLabel.setText("سبق کا مواد دستیاب ہے۔");
         }
     }
 
     private void showReadingStatus(String message) {
         showReadingMessage(message);
-        statusLabel.setText(message);
+        readingStatusLabel.setText(message);
     }
 
     private void showReadingMessage(String message) {
@@ -651,7 +662,8 @@ public class LearnerChapterView implements Observer {
     JLabel getGlossaryStatusLabel() { return glossaryStatusLabel; }
     public JButton getProceedButton() { return btnProceedToExercise; }
     JLabel getExerciseStatusLabel() { return exerciseStatusLabel; }
-    public JLabel getStatusLabel() { return statusLabel; }
+    public JLabel getStatusLabel() { return chapterListStatusLabel; }
+    JLabel getReadingStatusLabel() { return readingStatusLabel; }
     JTextPane getReadingPane() { return readingPane; }
     public String getSelectedChapterId() { return selectedChapterId; }
     public String getSelectedChapterTitle() { return selectedChapterTitle; }

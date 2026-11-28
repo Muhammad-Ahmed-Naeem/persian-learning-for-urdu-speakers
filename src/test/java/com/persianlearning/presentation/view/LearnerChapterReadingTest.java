@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import javax.swing.JLabel;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import javax.swing.text.StyleConstants;
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LearnerChapterReadingTest {
     private static final String SELECT_CHAPTER = "براہ کرم مطالعہ کے لیے سبق منتخب کریں";
+    private static final String LIST_ERROR = "اسباق لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔";
     private static final String READING_READY = "سبق کا مواد دستیاب ہے۔";
     private static final String NO_READING = "اس سبق کا مطالعہ مواد ابھی دستیاب نہیں ہے۔";
     private static final String READING_ERROR = "سبق کا مواد لوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔";
@@ -51,7 +53,7 @@ class LearnerChapterReadingTest {
                     null, null, null, new LearnerChapterBO(storage), null));
             return learner;
         });
-        actAndAwaitStatus(view::showPortal, SELECT_CHAPTER);
+        actAndAwaitStatus(view.getStatusLabel(), view::showPortal, SELECT_CHAPTER);
     }
 
     @AfterEach
@@ -120,6 +122,29 @@ class LearnerChapterReadingTest {
         });
     }
 
+    @Test
+    void readingCompletionKeepsTheChapterListErrorVisibleUntilTheNextSuccessfulRefresh() throws Exception {
+        onEdt(() -> {
+            selectChapter("slow");
+            return null;
+        });
+        assertTrue(storage.slowReadStarted.await(5, TimeUnit.SECONDS), "The reading load did not start.");
+
+        storage.failChapterReads = true;
+        actAndAwaitStatus(view.getStatusLabel(), () -> view.update(null), LIST_ERROR);
+        actAndAwaitStatus(storage.releaseSlowRead::countDown, READING_READY);
+
+        onEdt(() -> {
+            assertEquals(LIST_ERROR, view.getStatusLabel().getText());
+            assertTrue(view.getReadingPane().getText().contains(OLD_READING));
+            return null;
+        });
+
+        storage.failChapterReads = false;
+        actAndAwaitStatus(view.getStatusLabel(), () -> view.update(null), SELECT_CHAPTER);
+        assertEquals("slow", onEdt(view::getSelectedChapterId));
+    }
+
     private void selectChapter(String id) {
         for (int index = 0; index < view.getChaptersModel().size(); index++) {
             if (id.equals(view.getChaptersModel().get(index).getChapterId())) {
@@ -131,6 +156,10 @@ class LearnerChapterReadingTest {
     }
 
     private void actAndAwaitStatus(Runnable action, String expectedStatus) throws Exception {
+        actAndAwaitStatus(view.getReadingStatusLabel(), action, expectedStatus);
+    }
+
+    private void actAndAwaitStatus(JLabel label, Runnable action, String expectedStatus) throws Exception {
         CountDownLatch completed = new CountDownLatch(1);
         PropertyChangeListener listener = event -> {
             if (expectedStatus.equals(event.getNewValue())) {
@@ -138,7 +167,7 @@ class LearnerChapterReadingTest {
             }
         };
         onEdt(() -> {
-            view.getStatusLabel().addPropertyChangeListener("text", listener);
+            label.addPropertyChangeListener("text", listener);
             action.run();
             return null;
         });
@@ -146,7 +175,7 @@ class LearnerChapterReadingTest {
             assertTrue(completed.await(5, TimeUnit.SECONDS), "Expected status: " + expectedStatus);
         } finally {
             onEdt(() -> {
-                view.getStatusLabel().removePropertyChangeListener("text", listener);
+                label.removePropertyChangeListener("text", listener);
                 return null;
             });
         }
@@ -157,6 +186,15 @@ class LearnerChapterReadingTest {
         private final CountDownLatch slowReadCancelled = new CountDownLatch(1);
         private final CountDownLatch releaseSlowRead = new CountDownLatch(1);
         private volatile boolean readOnEventThread;
+        private volatile boolean failChapterReads;
+
+        @Override
+        public List<Chapter> getAvailableChapters() {
+            if (failChapterReads) {
+                throw new DataAccessException("Test chapter list read failed.", null);
+            }
+            return super.getAvailableChapters();
+        }
 
         @Override
         public List<ChapterComponent> getOrderedChapterComponents(String chapterId) {
