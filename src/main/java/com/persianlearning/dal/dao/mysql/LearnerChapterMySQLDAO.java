@@ -34,8 +34,14 @@ public class LearnerChapterMySQLDAO implements ILearnerChapterDAO {
 
     @Override
     public List<ChapterComponent> getOrderedChapterComponents(String chapterId) {
-        // TODO: UC-10 implement SQL query to fetch components ordered by order index ascending
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        try (Connection connection = MySQLConnectionFactory.getConnection()) {
+            return ChapterComponentMySQLDAO.loadComponents(connection, chapterId.trim(), false);
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not load the learner chapter content.", failure);
+        }
     }
 
     @Override

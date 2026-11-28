@@ -34,8 +34,10 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: FR-LC-03 and FR-LC-04 present chapter components in administrator configured order
     public List<ChapterComponent> getChapterReadingComponents(String chapterId) {
-        // TODO: UC-10 implement fetching and sorting chapter components by orderIndex
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return dalFacade.getOrderedChapterComponents(chapterId.trim());
     }
 
     // UC-10: FR-LC-05 view glossary associated with selected chapter
