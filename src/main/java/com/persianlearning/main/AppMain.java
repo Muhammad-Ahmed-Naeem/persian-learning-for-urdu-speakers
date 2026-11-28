@@ -68,7 +68,8 @@ public class AppMain {
             // DAL Facade (retained between BLL and DAL)
             IDALFacade dalFacade = new DALFacade(
                     chapterDAO, componentDAO, glossaryDAO,
-                    questionDAO, mcqOptionDAO, matchingPairDAO, alternativeAnswerDAO, exerciseConfigDAO
+                    questionDAO, mcqOptionDAO, matchingPairDAO, alternativeAnswerDAO, exerciseConfigDAO,
+                    factory.createLearnerChapterDAO(), null, null
             );
 
             // 2. Business Objects (encapsulated in BLL)
@@ -160,7 +161,7 @@ public class AppMain {
 
             exerciseAttemptView.setOnBackToChapter(() -> {
                 exerciseAttemptView.setVisible(false);
-                learnerChapterView.setVisible(true);
+                learnerChapterView.showPortal();
             });
 
             exerciseAttemptView.setOnSubmissionSuccess(() -> {
@@ -169,7 +170,7 @@ public class AppMain {
 
             exerciseResultView.setOnReturnToChapter(() -> {
                 exerciseResultView.setVisible(false);
-                learnerChapterView.setVisible(true);
+                learnerChapterView.showPortal();
             });
 
             // Wire Views into Admin Dashboard

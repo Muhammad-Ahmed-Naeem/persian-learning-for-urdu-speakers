@@ -78,6 +78,25 @@ class ConfiguredQuestionLoadingTest {
         assertSame(source.failure, assertThrows(DataAccessException.class, () -> learner.hasQuestions(CHAPTER_ID)));
     }
 
+    @Test
+    void learnerUsesItsDaoWhenTheApplicationDoesNotSupplyAnAttemptDao() {
+        DataAccessException failure = new DataAccessException("Test learner query failed", null);
+        LearnerChapterMySQLDAO learnerDao = new LearnerChapterMySQLDAO() {
+            @Override
+            public boolean hasConfiguredQuestions(String chapterId) {
+                if (CHAPTER_ID.equals(chapterId)) {
+                    return true;
+                }
+                throw failure;
+            }
+        };
+        DALFacade facade = new DALFacade(null, null, null, null, null, null, null, null, learnerDao, null, null);
+        LearnerChapterBO learner = new LearnerChapterBO(facade);
+
+        assertTrue(learner.hasQuestions(CHAPTER_ID));
+        assertSame(failure, assertThrows(DataAccessException.class, () -> learner.hasQuestions("unavailable")));
+    }
+
     private static DALFacade facadeUsing(ConfiguredQuestionSource source) {
         return new DALFacade(null, null, null, null, null, null, null, null,
                 new LearnerChapterMySQLDAO(), source, null);

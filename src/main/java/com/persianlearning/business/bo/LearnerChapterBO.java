@@ -23,8 +23,7 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: FR-LC-01 get list of all available chapters for learner browsing
     public List<Chapter> getAvailableChapters() {
-        // TODO: UC-10 implement retrieving chapters from dalFacade.getAllChapters
-        return Collections.emptyList();
+        return dalFacade.getAvailableChapters();
     }
 
     // UC-10: FR-LC-02 get chapter metadata by identifier
@@ -35,14 +34,18 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: FR-LC-03 and FR-LC-04 present chapter components in administrator configured order
     public List<ChapterComponent> getChapterReadingComponents(String chapterId) {
-        // TODO: UC-10 implement fetching and sorting chapter components by orderIndex
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return dalFacade.getOrderedChapterComponents(chapterId.trim());
     }
 
     // UC-10: FR-LC-05 view glossary associated with selected chapter
     public List<GlossaryEntry> getChapterGlossary(String chapterId) {
-        // TODO: UC-10 implement fetching chapter glossary entries from dalFacade
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return dalFacade.getChapterGlossary(chapterId.trim());
     }
 
     // UC-10: FR-LC-06 and BR-06 precondition check if chapter has at least one configured question
