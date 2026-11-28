@@ -17,6 +17,11 @@ import com.persianlearning.dto.AlternativeTranslation;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dal.dao.ILearnerChapterDAO;
+import com.persianlearning.dal.dao.IExerciseAttemptDAO;
+import com.persianlearning.dal.dao.IExerciseResultDAO;
+import com.persianlearning.dto.AlternativePersianTyping;
+import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.MatchingPair;
 import com.persianlearning.dto.McqOption;
@@ -35,6 +40,10 @@ public class DALFacade implements IDALFacade {
     private IAlternativeAnswerDAO alternativeAnswerDAO;
     private IExerciseConfigDAO exerciseConfigDAO;
 
+    private ILearnerChapterDAO learnerChapterDAO;
+    private IExerciseAttemptDAO exerciseAttemptDAO;
+    private IExerciseResultDAO exerciseResultDAO;
+
     public DALFacade(IChapterDAO c, IChapterComponentDAO cc, IGlossaryEntryDAO g) {
         this.chapterDAO = c;
         this.componentDAO = cc;
@@ -52,6 +61,16 @@ public class DALFacade implements IDALFacade {
         this.matchingPairDAO = mp;
         this.alternativeAnswerDAO = aa;
         this.exerciseConfigDAO = ec;
+    }
+
+    public DALFacade(IChapterDAO c, IChapterComponentDAO cc, IGlossaryEntryDAO g,
+                     IQuestionDAO q, IMcqOptionDAO mo, IMatchingPairDAO mp,
+                     IAlternativeAnswerDAO aa, IExerciseConfigDAO ec,
+                     ILearnerChapterDAO lc, IExerciseAttemptDAO ea, IExerciseResultDAO er) {
+        this(c, cc, g, q, mo, mp, aa, ec);
+        this.learnerChapterDAO = lc;
+        this.exerciseAttemptDAO = ea;
+        this.exerciseResultDAO = er;
     }
 
     @Override
@@ -171,6 +190,7 @@ public class DALFacade implements IDALFacade {
         if (alternativeAnswerDAO != null) {
             alternativeAnswerDAO.deleteCompletionsByQuestionId(questionId);
             alternativeAnswerDAO.deleteTranslationsByQuestionId(questionId);
+            alternativeAnswerDAO.deletePersianTypingsByQuestionId(questionId);
         }
         return questionDAO != null && questionDAO.deleteQuestion(questionId);
     }
@@ -444,6 +464,43 @@ public class DALFacade implements IDALFacade {
         }
     }
 
+    // UC-09: Persian typing alternatives
+    @Override
+    public List<com.persianlearning.dto.AlternativePersianTyping> getPersianTypingsByQuestionId(String questionId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.getPersianTypingsByQuestionId(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean addPersianTyping(com.persianlearning.dto.AlternativePersianTyping typing) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.addPersianTyping(typing);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deletePersianTyping(String altId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.deletePersianTyping(altId);
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deletePersianTypingsByQuestionId(String questionId) {
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.deletePersianTypingsByQuestionId(questionId);
+        } else {
+            return false;
+        }
+    }
+
     // Exercise Config DAO methods
     @Override
     public List<ExerciseType> getConfiguredTypes(String chapterId) {
@@ -470,5 +527,115 @@ public class DALFacade implements IDALFacade {
         } else {
             return false;
         }
+    }
+
+    // UC-10: Learner Chapter Reading Access
+    @Override
+    public List<Chapter> getAvailableChapters() {
+        if (learnerChapterDAO != null) {
+            return learnerChapterDAO.getAvailableChapters();
+        }
+        return getAllChapters();
+    }
+
+    @Override
+    public List<ChapterComponent> getOrderedChapterComponents(String chapterId) {
+        if (learnerChapterDAO != null) {
+            return learnerChapterDAO.getOrderedChapterComponents(chapterId);
+        }
+        return getComponentsByChapterId(chapterId);
+    }
+
+    @Override
+    public List<GlossaryEntry> getChapterGlossary(String chapterId) {
+        if (learnerChapterDAO != null) {
+            return learnerChapterDAO.getChapterGlossary(chapterId);
+        }
+        return getEntriesByChapterId(chapterId);
+    }
+
+    @Override
+    public boolean hasConfiguredQuestions(String chapterId) {
+        if (learnerChapterDAO != null) {
+            return learnerChapterDAO.hasConfiguredQuestions(chapterId);
+        }
+        List<Question> qs = getQuestionsByChapterId(chapterId);
+        if (qs != null && !qs.isEmpty()) {
+            return true;
+        }
+        return false;
+    }
+
+    // UC-11: Exercise Attempt Question Loading
+    @Override
+    public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
+        if (exerciseAttemptDAO != null) {
+            return exerciseAttemptDAO.loadConfiguredQuestionsForAttempt(chapterId);
+        }
+        return getQuestionsByChapterId(chapterId);
+    }
+
+    @Override
+    public List<McqOption> loadMcqOptions(String questionId) {
+        if (exerciseAttemptDAO != null) {
+            return exerciseAttemptDAO.loadMcqOptions(questionId);
+        }
+        return getOptionsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<MatchingPair> loadMatchingPairs(String questionId) {
+        if (exerciseAttemptDAO != null) {
+            return exerciseAttemptDAO.loadMatchingPairs(questionId);
+        }
+        return getPairsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<com.persianlearning.dto.AlternativeCompletion> loadCompletionAlternatives(String questionId) {
+        if (exerciseAttemptDAO != null) {
+            return exerciseAttemptDAO.loadCompletionAlternatives(questionId);
+        }
+        return getCompletionsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<com.persianlearning.dto.AlternativeTranslation> loadTranslationAlternatives(String questionId) {
+        if (exerciseAttemptDAO != null) {
+            return exerciseAttemptDAO.loadTranslationAlternatives(questionId);
+        }
+        return getTranslationsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<AlternativePersianTyping> loadPersianTypingAlternatives(String questionId) {
+        if (exerciseAttemptDAO != null) {
+            return exerciseAttemptDAO.loadPersianTypingAlternatives(questionId);
+        }
+        return getPersianTypingsByQuestionId(questionId);
+    }
+
+    // UC-12: Exercise Result and Corrective Feedback Access
+    @Override
+    public void saveResultSummary(ExerciseResultDTO result) {
+        if (exerciseResultDAO != null) {
+            exerciseResultDAO.saveResultSummary(result);
+        }
+    }
+
+    @Override
+    public ExerciseResultDTO getLatestResultByChapter(String chapterId) {
+        if (exerciseResultDAO != null) {
+            return exerciseResultDAO.getLatestResultByChapter(chapterId);
+        }
+        return null;
+    }
+
+    @Override
+    public String getModelAnswerExplanation(String questionId) {
+        if (exerciseResultDAO != null) {
+            return exerciseResultDAO.getModelAnswerExplanation(questionId);
+        }
+        return "";
     }
 }

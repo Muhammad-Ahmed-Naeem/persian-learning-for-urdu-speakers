@@ -2,9 +2,11 @@ package com.persianlearning.stubs;
 
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
+import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.MatchingPair;
@@ -29,6 +31,7 @@ public class InMemoryDALFacade implements IDALFacade {
     private final Map<String, MatchingPair> matchingPairs = new LinkedHashMap<>();
     private final Map<String, AlternativeCompletion> alternativeCompletions = new LinkedHashMap<>();
     private final Map<String, AlternativeTranslation> alternativeTranslations = new LinkedHashMap<>();
+    private final Map<String, AlternativePersianTyping> alternativePersianTypings = new LinkedHashMap<>();
     private final Map<String, List<ExerciseType>> exerciseConfigs = new LinkedHashMap<>();
 
     private boolean failNextWrite = false;
@@ -46,6 +49,7 @@ public class InMemoryDALFacade implements IDALFacade {
         matchingPairs.clear();
         alternativeCompletions.clear();
         alternativeTranslations.clear();
+        alternativePersianTypings.clear();
         exerciseConfigs.clear();
         failNextWrite = false;
     }
@@ -236,6 +240,7 @@ public class InMemoryDALFacade implements IDALFacade {
         deletePairsByQuestionId(questionId);
         deleteCompletionsByQuestionId(questionId);
         deleteTranslationsByQuestionId(questionId);
+        deletePersianTypingsByQuestionId(questionId);
         return deleteQuestion(questionId);
     }
 
@@ -514,6 +519,48 @@ public class InMemoryDALFacade implements IDALFacade {
         return true;
     }
 
+    // UC-09 Persian typing alternatives stub methods
+    @Override
+    public List<AlternativePersianTyping> getPersianTypingsByQuestionId(String questionId) {
+        List<AlternativePersianTyping> result = new ArrayList<>();
+        for (AlternativePersianTyping p : alternativePersianTypings.values()) {
+            if (questionId.equals(p.getQuestionId())) {
+                result.add(p);
+            }
+        }
+        Collections.sort(result, Comparator.comparingInt(AlternativePersianTyping::getOrderIndex));
+        return result;
+    }
+
+    @Override
+    public boolean addPersianTyping(AlternativePersianTyping typing) {
+        if (failNextWrite) {
+            failNextWrite = false;
+            return false;
+        }
+        alternativePersianTypings.put(typing.getAltId(), typing);
+        return true;
+    }
+
+    @Override
+    public boolean deletePersianTyping(String altId) {
+        return alternativePersianTypings.remove(altId) != null;
+    }
+
+    @Override
+    public boolean deletePersianTypingsByQuestionId(String questionId) {
+        List<String> toRemove = new ArrayList<>();
+        for (AlternativePersianTyping p : alternativePersianTypings.values()) {
+            if (questionId.equals(p.getQuestionId())) {
+                toRemove.add(p.getAltId());
+            }
+        }
+        for (String id : toRemove) {
+            alternativePersianTypings.remove(id);
+        }
+        return true;
+    }
+
     // Exercise Config DAO stubs
     @Override
     public List<ExerciseType> getConfiguredTypes(String chapterId) {
@@ -541,5 +588,79 @@ public class InMemoryDALFacade implements IDALFacade {
     @Override
     public boolean deleteConfigByChapterId(String chapterId) {
         return exerciseConfigs.remove(chapterId) != null;
+    }
+
+    // UC-10: Learner Chapter Reading Access Stubs
+    @Override
+    public List<Chapter> getAvailableChapters() {
+        return getAllChapters();
+    }
+
+    @Override
+    public List<ChapterComponent> getOrderedChapterComponents(String chapterId) {
+        return getComponentsByChapterId(chapterId);
+    }
+
+    @Override
+    public List<GlossaryEntry> getChapterGlossary(String chapterId) {
+        return getEntriesByChapterId(chapterId);
+    }
+
+    @Override
+    public boolean hasConfiguredQuestions(String chapterId) {
+        List<Question> qs = getQuestionsByChapterId(chapterId);
+        if (qs != null && !qs.isEmpty()) {
+            return true;
+        }
+        return false;
+    }
+
+    // UC-11: Exercise Attempt Question Loading Stubs
+    @Override
+    public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
+        return getQuestionsByChapterId(chapterId);
+    }
+
+    @Override
+    public List<McqOption> loadMcqOptions(String questionId) {
+        return getOptionsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<MatchingPair> loadMatchingPairs(String questionId) {
+        return getPairsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<AlternativeCompletion> loadCompletionAlternatives(String questionId) {
+        return getCompletionsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<AlternativeTranslation> loadTranslationAlternatives(String questionId) {
+        return getTranslationsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<AlternativePersianTyping> loadPersianTypingAlternatives(String questionId) {
+        return getPersianTypingsByQuestionId(questionId);
+    }
+
+    // UC-12: Exercise Result and Corrective Feedback Stubs
+    private ExerciseResultDTO latestStubResult;
+
+    @Override
+    public void saveResultSummary(ExerciseResultDTO result) {
+        this.latestStubResult = result;
+    }
+
+    @Override
+    public ExerciseResultDTO getLatestResultByChapter(String chapterId) {
+        return latestStubResult;
+    }
+
+    @Override
+    public String getModelAnswerExplanation(String questionId) {
+        return "";
     }
 }

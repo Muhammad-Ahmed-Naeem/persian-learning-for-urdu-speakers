@@ -323,6 +323,26 @@ public class MatchingMemory implements IDALFacade {
     }
 
     @Override
+    public List<com.persianlearning.dto.AlternativePersianTyping> getPersianTypingsByQuestionId(String questionId) {
+        return Collections.emptyList();
+    }
+
+    @Override
+    public boolean addPersianTyping(com.persianlearning.dto.AlternativePersianTyping typing) {
+        return false;
+    }
+
+    @Override
+    public boolean deletePersianTyping(String altId) {
+        return false;
+    }
+
+    @Override
+    public boolean deletePersianTypingsByQuestionId(String questionId) {
+        return true;
+    }
+
+    @Override
     public List<ExerciseType> getConfiguredTypes(String chapterId) {
         return Collections.emptyList();
     }
@@ -346,5 +366,72 @@ public class MatchingMemory implements IDALFacade {
     public boolean deleteQuestionCascade(String questionId) {
         deletePairsByQuestionId(questionId);
         return deleteQuestion(questionId);
+    }
+
+    // UC-10 stubs
+    @Override
+    public List<Chapter> getAvailableChapters() {
+        return getAllChapters();
+    }
+
+    @Override
+    public List<ChapterComponent> getOrderedChapterComponents(String chapterId) {
+        return Collections.emptyList();
+    }
+
+    @Override
+    public List<GlossaryEntry> getChapterGlossary(String chapterId) {
+        return Collections.emptyList();
+    }
+
+    @Override
+    public boolean hasConfiguredQuestions(String chapterId) {
+        return false;
+    }
+
+    // UC-11 stubs
+    @Override
+    public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
+        return Collections.emptyList();
+    }
+
+    @Override
+    public List<McqOption> loadMcqOptions(String questionId) {
+        return Collections.emptyList();
+    }
+
+    @Override
+    public List<MatchingPair> loadMatchingPairs(String questionId) {
+        return getPairsByQuestionId(questionId);
+    }
+
+    @Override
+    public List<AlternativeCompletion> loadCompletionAlternatives(String questionId) {
+        return Collections.emptyList();
+    }
+
+    @Override
+    public List<AlternativeTranslation> loadTranslationAlternatives(String questionId) {
+        return Collections.emptyList();
+    }
+
+    @Override
+    public List<com.persianlearning.dto.AlternativePersianTyping> loadPersianTypingAlternatives(String questionId) {
+        return Collections.emptyList();
+    }
+
+    // UC-12 stubs
+    @Override
+    public void saveResultSummary(com.persianlearning.dto.ExerciseResultDTO result) {
+    }
+
+    @Override
+    public com.persianlearning.dto.ExerciseResultDTO getLatestResultByChapter(String chapterId) {
+        return null;
+    }
+
+    @Override
+    public String getModelAnswerExplanation(String questionId) {
+        return "";
     }
 }

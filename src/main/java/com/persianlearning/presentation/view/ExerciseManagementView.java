@@ -43,17 +43,20 @@ public class ExerciseManagementView implements Observer {
     private JCheckBox matchingCheckBox;
     private JCheckBox sentenceCompletionCheckBox;
     private JCheckBox translationCheckBox;
+    private JCheckBox persianTypingCheckBox;
 
     private JButton btnMcq;
     private JButton btnMatching;
     private JButton btnSentence;
     private JButton btnTranslation;
+    private JButton btnPersianTyping;
 
     // Sub-views for each use case
     private McqView mcqView;
     private VocabularyMatchingView matchingView;
     private SentenceCompletionView sentenceCompletionView;
     private TranslationView translationView;
+    private PersianTypingView persianTypingView;
 
     private String currentChapterId;
     private String currentChapterTitle;
@@ -85,6 +88,10 @@ public class ExerciseManagementView implements Observer {
 
     public void setTranslationView(TranslationView translationView) {
         this.translationView = translationView;
+    }
+
+    public void setPersianTypingView(PersianTypingView persianTypingView) {
+        this.persianTypingView = persianTypingView;
     }
 
     private void initUI() {
@@ -159,7 +166,7 @@ public class ExerciseManagementView implements Observer {
         configBox.setOpaque(false);
         configBox.setBorder(BorderFactory.createTitledBorder("Active Exercise Types for this Chapter"));
 
-        JPanel checkGrid = new JPanel(new GridLayout(2, 2, 10, 10));
+        JPanel checkGrid = new JPanel(new GridLayout(3, 2, 10, 8));
         checkGrid.setOpaque(false);
 
         mcqCheckBox = new JCheckBox("Multiple-Choice Questions (MCQ)");
@@ -167,16 +174,20 @@ public class ExerciseManagementView implements Observer {
         sentenceCompletionCheckBox = new JCheckBox("Sentence-Completion Questions");
         sentenceCompletionCheckBox.setName("exercises.enableSentenceCompletion");
         translationCheckBox = new JCheckBox("Translation Questions");
+        persianTypingCheckBox = new JCheckBox("Persian-Typing Questions");
+        persianTypingCheckBox.setName("exercises.enablePersianTyping");
 
         mcqCheckBox.setOpaque(false);
         matchingCheckBox.setOpaque(false);
         sentenceCompletionCheckBox.setOpaque(false);
         translationCheckBox.setOpaque(false);
+        persianTypingCheckBox.setOpaque(false);
 
         checkGrid.add(mcqCheckBox);
         checkGrid.add(matchingCheckBox);
         checkGrid.add(sentenceCompletionCheckBox);
         checkGrid.add(translationCheckBox);
+        checkGrid.add(persianTypingCheckBox);
 
         JButton saveConfigBtn = AppTheme.secondaryButton("Save Exercise Configuration");
         saveConfigBtn.setName("exercises.saveConfiguration");
@@ -190,8 +201,8 @@ public class ExerciseManagementView implements Observer {
         configBox.add(configBottom, BorderLayout.SOUTH);
         centerPanel.add(configBox, BorderLayout.NORTH);
 
-        // Section 2: Manage Questions Buttons (UC-05 to UC-08)
-        JPanel exerciseButtonsPanel = new JPanel(new GridLayout(4, 1, 0, 10));
+        // Section 2: Manage Questions Buttons (UC-05 to UC-09)
+        JPanel exerciseButtonsPanel = new JPanel(new GridLayout(5, 1, 0, 10));
         exerciseButtonsPanel.setOpaque(false);
         exerciseButtonsPanel.setBorder(BorderFactory.createTitledBorder("Manage Questions by Exercise Type"));
 
@@ -199,21 +210,25 @@ public class ExerciseManagementView implements Observer {
         btnMatching = AppTheme.primaryButton("2.  UC-06: Vocabulary-Matching Questions");
         btnSentence = AppTheme.primaryButton("3.  UC-07: Sentence-Completion Questions");
         btnTranslation = AppTheme.primaryButton("4.  UC-08: Translation Questions");
+        btnPersianTyping = AppTheme.primaryButton("5.  UC-09: Persian-Typing Questions");
         btnMcq.setName("exercises.openMcq");
         btnMatching.setName("exercises.openMatching");
         btnSentence.setName("exercises.openSentenceCompletion");
         btnTranslation.setName("exercises.openTranslation");
+        btnPersianTyping.setName("exercises.openPersianTyping");
         applySavedConfiguration(Collections.emptyList());
 
         btnMcq.addActionListener(e -> openMcqView());
         btnMatching.addActionListener(e -> openMatchingView());
         btnSentence.addActionListener(e -> openSentenceCompletionView());
         btnTranslation.addActionListener(e -> openTranslationView());
+        btnPersianTyping.addActionListener(e -> openPersianTypingView());
 
         exerciseButtonsPanel.add(btnMcq);
         exerciseButtonsPanel.add(btnMatching);
         exerciseButtonsPanel.add(btnSentence);
         exerciseButtonsPanel.add(btnTranslation);
+        exerciseButtonsPanel.add(btnPersianTyping);
 
         centerPanel.add(exerciseButtonsPanel, BorderLayout.CENTER);
         centerPanel.add(AppTheme.captionLabel("Enable an exercise type above and save the configuration to open it."),
@@ -284,11 +299,13 @@ public class ExerciseManagementView implements Observer {
         matchingCheckBox.setSelected(activeTypes.contains(ExerciseType.VOCABULARY_MATCHING));
         sentenceCompletionCheckBox.setSelected(activeTypes.contains(ExerciseType.SENTENCE_COMPLETION));
         translationCheckBox.setSelected(activeTypes.contains(ExerciseType.TRANSLATION));
+        persianTypingCheckBox.setSelected(activeTypes.contains(ExerciseType.PERSIAN_TYPING));
 
         btnMcq.setEnabled(typeGate(mcqCheckBox.isSelected()).allowsOpen());
         btnMatching.setEnabled(typeGate(matchingCheckBox.isSelected()).allowsOpen());
         btnSentence.setEnabled(typeGate(sentenceCompletionCheckBox.isSelected()).allowsOpen());
         btnTranslation.setEnabled(typeGate(translationCheckBox.isSelected()).allowsOpen());
+        btnPersianTyping.setEnabled(typeGate(persianTypingCheckBox.isSelected()).allowsOpen());
     }
 
     private void saveConfiguration() {
@@ -300,6 +317,7 @@ public class ExerciseManagementView implements Observer {
         if (matchingCheckBox.isSelected()) types.add(ExerciseType.VOCABULARY_MATCHING);
         if (sentenceCompletionCheckBox.isSelected()) types.add(ExerciseType.SENTENCE_COMPLETION);
         if (translationCheckBox.isSelected()) types.add(ExerciseType.TRANSLATION);
+        if (persianTypingCheckBox.isSelected()) types.add(ExerciseType.PERSIAN_TYPING);
 
         ValidationResult result = businessFacade.saveConfiguredExerciseTypes(currentChapterId, types);
         if (result != null && result.isValid()) {
@@ -346,6 +364,13 @@ public class ExerciseManagementView implements Observer {
         if (translationView != null && currentChapterId != null) {
             if (frame != null) frame.setVisible(false);
             translationView.openForChapter(currentChapterId, currentChapterTitle);
+        }
+    }
+
+    private void openPersianTypingView() {
+        if (persianTypingView != null && currentChapterId != null) {
+            if (frame != null) frame.setVisible(false);
+            persianTypingView.openForChapter(currentChapterId, currentChapterTitle);
         }
     }
 

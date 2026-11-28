@@ -116,7 +116,8 @@ INSERT INTO exercise_type (type_name, display_name, description) VALUES
 ('MULTIPLE_CHOICE',     'Multiple Choice',       'Multiple-choice questions with single correct choice'),
 ('VOCABULARY_MATCHING', 'Vocabulary Matching',   'Match Persian words with corresponding Urdu meanings'),
 ('SENTENCE_COMPLETION', 'Sentence Completion',   'Fill in the blank with correct model or accepted answer'),
-('TRANSLATION',         'Translation',           'Translate sentence between Persian and Urdu with accepted alternatives')
+('TRANSLATION',         'Translation',           'Translate sentence between Persian and Urdu with accepted alternatives'),
+('PERSIAN_TYPING',      'Persian Typing',        'Type Persian sentence accurately with accepted alternative spellings')
 ON DUPLICATE KEY UPDATE display_name = VALUES(display_name);
 
 
@@ -209,4 +210,18 @@ CREATE TABLE IF NOT EXISTS alternative_translation (
     CONSTRAINT uq_alt_trans_order UNIQUE (question_id, order_index),
     CONSTRAINT fk_alt_trans_q FOREIGN KEY (question_id) REFERENCES question (question_id) ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_alt_trans_question (question_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Iteration 3: UC-09 Persian-Typing Alternatives
+CREATE TABLE IF NOT EXISTS alternative_persian_typing (
+    alt_id              VARCHAR(36)  NOT NULL,
+    question_id         VARCHAR(36)  NOT NULL,
+    alternative_text    TEXT         NOT NULL,
+    order_index         INT          NOT NULL,
+    created_at          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (alt_id),
+    CONSTRAINT uq_alt_typing_order UNIQUE (question_id, order_index),
+    CONSTRAINT fk_alt_typing_q FOREIGN KEY (question_id) REFERENCES question (question_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX idx_alt_typing_question (question_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

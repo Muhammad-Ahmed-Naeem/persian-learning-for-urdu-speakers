@@ -4,7 +4,8 @@ public enum ExerciseType {
     MULTIPLE_CHOICE("Multiple Choice"),
     VOCABULARY_MATCHING("Vocabulary Matching"),
     SENTENCE_COMPLETION("Sentence Completion"),
-    TRANSLATION("Translation");
+    TRANSLATION("Translation"),
+    PERSIAN_TYPING("Persian Typing");
 
     private final String displayName;
 

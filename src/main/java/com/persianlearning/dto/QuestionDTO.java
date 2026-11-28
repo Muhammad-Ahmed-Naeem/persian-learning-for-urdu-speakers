@@ -19,6 +19,7 @@ public class QuestionDTO {
     private List<MatchingPairDTO> pairs;
     private List<AlternativeAnswerDTO> alternativeCompletions;
     private List<AlternativeAnswerDTO> alternativeTranslations;
+    private List<AlternativeAnswerDTO> alternativePersianTypings;
 
     public QuestionDTO() {
     }
@@ -133,6 +134,14 @@ public class QuestionDTO {
 
     public void setAlternativeTranslations(List<AlternativeAnswerDTO> alternativeTranslations) {
         this.alternativeTranslations = alternativeTranslations;
+    }
+
+    public List<AlternativeAnswerDTO> getAlternativePersianTypings() {
+        return alternativePersianTypings;
+    }
+
+    public void setAlternativePersianTypings(List<AlternativeAnswerDTO> alternativePersianTypings) {
+        this.alternativePersianTypings = alternativePersianTypings;
     }
 
     @Override
