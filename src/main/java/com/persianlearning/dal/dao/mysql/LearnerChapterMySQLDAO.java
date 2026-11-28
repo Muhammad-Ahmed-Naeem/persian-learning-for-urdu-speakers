@@ -57,4 +57,9 @@ public class LearnerChapterMySQLDAO implements ILearnerChapterDAO {
             throw new DataAccessException("Could not load the learner chapter glossary.", failure);
         }
     }
+
+    @Override
+    public boolean hasConfiguredQuestions(String chapterId) {
+        return !ExerciseAttemptMySQLDAO.readConfiguredQuestions(chapterId).isEmpty();
+    }
 }

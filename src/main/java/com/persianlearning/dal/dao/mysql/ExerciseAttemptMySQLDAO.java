@@ -22,6 +22,10 @@ public class ExerciseAttemptMySQLDAO implements IExerciseAttemptDAO {
 
     @Override
     public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
+        return readConfiguredQuestions(chapterId);
+    }
+
+    static List<Question> readConfiguredQuestions(String chapterId) {
         if (chapterId == null || chapterId.trim().isEmpty()) {
             return Collections.emptyList();
         }

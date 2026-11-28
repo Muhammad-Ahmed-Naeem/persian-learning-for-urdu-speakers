@@ -556,6 +556,14 @@ public class DALFacade implements IDALFacade {
         return getEntriesByChapterId(chapterId);
     }
 
+    @Override
+    public boolean hasConfiguredQuestions(String chapterId) {
+        if (exerciseAttemptDAO == null && learnerChapterDAO != null) {
+            return learnerChapterDAO.hasConfiguredQuestions(chapterId);
+        }
+        return IDALFacade.super.hasConfiguredQuestions(chapterId);
+    }
+
     // UC-11: Exercise Attempt Question Loading
     @Override
     public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {

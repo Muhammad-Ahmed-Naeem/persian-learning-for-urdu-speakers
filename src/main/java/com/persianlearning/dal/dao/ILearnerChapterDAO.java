@@ -12,4 +12,5 @@ public interface ILearnerChapterDAO {
     Chapter getChapterById(String chapterId);
     List<ChapterComponent> getOrderedChapterComponents(String chapterId);
     List<GlossaryEntry> getChapterGlossary(String chapterId);
+    boolean hasConfiguredQuestions(String chapterId);
 }
