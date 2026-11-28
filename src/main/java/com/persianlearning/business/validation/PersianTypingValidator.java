@@ -11,11 +11,10 @@ import com.persianlearning.business.exception.DuplicateAcceptedAnswerException;
 import com.persianlearning.business.exception.InvalidPersianTypingException;
 import com.persianlearning.dto.AlternativePersianTyping;
 
-// UC-09: Validator for Persian Typing Questions
-// Responsible for validating prompt model answer and alternative accepted answers
+
 public class PersianTypingValidator {
 
-    // validate and return ValidationResult with field error details
+    
     public static ValidationResult validate(String prompt, String modelAnswer, List<AlternativePersianTyping> alternatives) {
         try {
             validateOrThrow(prompt, modelAnswer, alternatives);
@@ -33,7 +32,7 @@ public class PersianTypingValidator {
         }
     }
 
-    // check business rules and throw domain custom exceptions
+    
     public static void validateOrThrow(String prompt, String modelAnswer, List<AlternativePersianTyping> alternatives) {
         // BR-02: prompt must not be blank
         if (isBlank(prompt)) {
@@ -53,7 +52,7 @@ public class PersianTypingValidator {
                     "Model Persian answer contains only ignorable characters. Please enter a valid Persian answer.");
         }
 
-        // BR-03: alternative answers must not be blank or duplicate
+        // alternative ans must not be blank or duplicate
         if (alternatives == null || alternatives.isEmpty()) {
             return;
         }
@@ -73,13 +72,13 @@ public class PersianTypingValidator {
                         "Alternative answer \"" + rawText + "\" contains only ignorable characters.");
             }
 
-            // Check if alternative duplicates the model answer
+            // Checking if alternative duplicates the model answer
             if (normalizedAlt.equals(normalizedModel)) {
                 throw new DuplicateAcceptedAnswerException("alternativeAnswers",
                         "Alternative answer \"" + rawText + "\" is equivalent to the model answer after normalization.");
             }
 
-            // Check if alternative duplicates another alternative
+            // Checking if alternative duplicates another alternative
             if (seenNormalized.contains(normalizedAlt)) {
                 throw new DuplicateAcceptedAnswerException("alternativeAnswers",
                         "Duplicate alternative answer found: \"" + rawText + "\". All accepted answers must be distinct.");
