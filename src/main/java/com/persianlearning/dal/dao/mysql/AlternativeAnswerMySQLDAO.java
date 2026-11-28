@@ -10,6 +10,7 @@ import java.util.List;
 
 import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
 import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
 
 // DAO for tables alternative_completion (UC-07) and alternative_translation (UC-08)
@@ -124,26 +125,87 @@ public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
 
     // UC-09: Persian typing alternatives
     @Override
-    public List<com.persianlearning.dto.AlternativePersianTyping> getPersianTypingsByQuestionId(String questionId) {
-        // TODO: UC-09 implement query from alternative_persian_typing table by questionId
-        return Collections.emptyList();
+    public List<AlternativePersianTyping> getPersianTypingsByQuestionId(String questionId) {
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<AlternativePersianTyping> list = new ArrayList<>();
+        String sql = "SELECT alt_id, question_id, alternative_text, order_index "
+                   + "FROM alternative_persian_typing "
+                   + "WHERE question_id = ? "
+                   + "ORDER BY order_index ASC";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, questionId.trim());
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new AlternativePersianTyping(
+                            rs.getString("alt_id"),
+                            rs.getString("question_id"),
+                            rs.getString("alternative_text"),
+                            rs.getInt("order_index")
+                    ));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
     }
 
     @Override
-    public boolean addPersianTyping(com.persianlearning.dto.AlternativePersianTyping typing) {
-        // TODO: UC-09 implement insert into alternative_persian_typing table
-        return false;
+    public boolean addPersianTyping(AlternativePersianTyping typing) {
+        if (typing == null || typing.getAltId() == null || typing.getQuestionId() == null) {
+            return false;
+        }
+        String sql = "INSERT INTO alternative_persian_typing (alt_id, question_id, alternative_text, order_index) VALUES (?, ?, ?, ?)";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, typing.getAltId().trim());
+            stmt.setString(2, typing.getQuestionId().trim());
+            String altText = "";
+            if (typing.getAlternativeText() != null) {
+                altText = typing.getAlternativeText();
+            }
+            stmt.setString(3, altText);
+            stmt.setInt(4, typing.getOrderIndex());
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     @Override
     public boolean deletePersianTyping(String altId) {
-        // TODO: UC-09 implement delete from alternative_persian_typing by altId
-        return false;
+        if (altId == null || altId.trim().isEmpty()) {
+            return false;
+        }
+        String sql = "DELETE FROM alternative_persian_typing WHERE alt_id = ?";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, altId.trim());
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     @Override
     public boolean deletePersianTypingsByQuestionId(String questionId) {
-        // TODO: UC-09 implement delete all alternatives for questionId
-        return false;
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return false;
+        }
+        String sql = "DELETE FROM alternative_persian_typing WHERE question_id = ?";
+        try (Connection conn = MySQLConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, questionId.trim());
+            stmt.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 }
