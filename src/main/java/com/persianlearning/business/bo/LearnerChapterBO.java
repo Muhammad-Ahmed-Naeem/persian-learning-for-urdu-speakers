@@ -47,8 +47,7 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: FR-LC-06 and BR-06 precondition check if chapter has at least one configured question
     public boolean hasQuestions(String chapterId) {
-        // TODO: UC-10 implement check for existing questions before allowing exercise attempt
-        return false;
+        return dalFacade.hasConfiguredQuestions(chapterId);
     }
 
     // UC-10: get active exercise types configured for chapter

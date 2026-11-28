@@ -17,4 +17,8 @@ public interface IDALFacade extends IChapterDAO, IChapterComponentDAO, IGlossary
         ILearnerChapterDAO, IExerciseAttemptDAO, IExerciseResultDAO {
     boolean deleteChapterCascade(String id);
     boolean deleteQuestionCascade(String questionId);
+
+    default boolean hasConfiguredQuestions(String chapterId) {
+        return !loadConfiguredQuestionsForAttempt(chapterId).isEmpty();
+    }
 }

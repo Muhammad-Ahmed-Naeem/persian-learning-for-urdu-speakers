@@ -13,6 +13,7 @@ import com.persianlearning.dal.dao.IExerciseAttemptDAO;
 import com.persianlearning.dal.dao.IMatchingPairDAO;
 import com.persianlearning.dal.dao.IMcqOptionDAO;
 import com.persianlearning.dal.dao.IQuestionDAO;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeCompletion;
 import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
@@ -50,34 +51,24 @@ public class ExerciseAttemptMySQLDAO implements IExerciseAttemptDAO {
             return Collections.emptyList();
         }
 
-        // chapter ke configured questions load karte hain sorted by display order
-        String sql = "SELECT q.question_id, q.chapter_id, q.exercise_type, q.prompt, q.display_order, " +
-                "q.incomplete_sentence, q.model_answer, q.source_text FROM question q " +
-                "WHERE q.chapter_id = ? " +
-                "ORDER BY q.display_order ASC";
-
-        List<Question> list = new ArrayList<>();
-        try (Connection conn = MySQLConnectionFactory.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, chapterId.trim());
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    Question q = new Question();
-                    q.setQuestionId(rs.getString("question_id"));
-                    q.setChapterId(rs.getString("chapter_id"));
-                    q.setExerciseType(ExerciseType.fromString(rs.getString("exercise_type")));
-                    q.setPrompt(rs.getString("prompt"));
-                    q.setDisplayOrder(rs.getInt("display_order"));
-                    q.setIncompleteSentence(rs.getString("incomplete_sentence"));
-                    q.setModelAnswer(rs.getString("model_answer"));
-                    q.setSourceText(rs.getString("source_text"));
-                    list.add(q);
+        String sql = "SELECT q.question_id, q.chapter_id, q.exercise_type, q.prompt, q.display_order, "
+                + "q.incomplete_sentence, q.model_answer, q.source_text "
+                + "FROM question q JOIN chapter_exercise_config cfg "
+                + "ON q.chapter_id = cfg.chapter_id AND q.exercise_type = cfg.exercise_type "
+                + "WHERE q.chapter_id = ? ORDER BY q.display_order ASC";
+        List<Question> questions = new ArrayList<>();
+        try (Connection connection = MySQLConnectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, chapterId.trim());
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    questions.add(QuestionMySQLDAO.mapRow(rows));
                 }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not load configured exercise questions.", failure);
         }
-        return list;
+        return questions;
     }
 
     @Override

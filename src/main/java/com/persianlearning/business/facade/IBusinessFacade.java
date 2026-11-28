@@ -146,9 +146,14 @@ public interface IBusinessFacade {
     List<String> getUnansweredQuestions();
     boolean hasUnansweredQuestions();
     void cancelExerciseSubmission();
+    /**
+     * Evaluates the confirmed attempt and publishes a complete result for UC-12.
+     * The attempt view opens the results screen after receiving that result.
+     */
     com.persianlearning.dto.ExerciseResultDTO confirmAndSubmitExercise();
 
     // UC-12: View Results and Corrective Feedback
+    /** Reads the current completed result, or null when no result is available. */
     com.persianlearning.dto.ExerciseResultDTO getLatestExerciseResult();
     void clearExerciseResult();
 }

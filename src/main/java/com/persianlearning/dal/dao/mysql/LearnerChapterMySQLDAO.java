@@ -34,10 +34,4 @@ public class LearnerChapterMySQLDAO implements ILearnerChapterDAO {
         // TODO: UC-10 implement SQL query to fetch glossary entries for chapter
         return Collections.emptyList();
     }
-
-    @Override
-    public boolean hasConfiguredQuestions(String chapterId) {
-        // TODO: UC-10 implement SQL query checking if chapter has at least one configured question
-        return false;
-    }
 }
