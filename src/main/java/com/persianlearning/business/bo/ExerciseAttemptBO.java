@@ -29,9 +29,8 @@ public class ExerciseAttemptBO extends Observable {
 
     // UC-11: FR-EA-01, FR-EA-02, BR-06 start new attempt for chapter questions
     public ActiveAttemptDTO startAttempt(String chapterId) {
-        // TODO: UC-11 verify chapter exists and has configured questions (BR-06)
-        // Filter questions by chapter configured exercise types
-        // Sort questions in administrator configured display order
+        // TODO: UC-11 load questions through dalFacade.loadConfiguredQuestionsForAttempt(chapterId).
+        // Check type-specific content and require at least one valid question (BR-06).
         // Initialize ActiveAttemptDTO and notifyObservers
         return null;
     }

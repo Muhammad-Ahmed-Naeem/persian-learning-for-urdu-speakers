@@ -1,6 +1,8 @@
 package com.persianlearning.dal.facade;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
@@ -554,25 +556,30 @@ public class DALFacade implements IDALFacade {
         return getEntriesByChapterId(chapterId);
     }
 
-    @Override
-    public boolean hasConfiguredQuestions(String chapterId) {
-        if (learnerChapterDAO != null) {
-            return learnerChapterDAO.hasConfiguredQuestions(chapterId);
-        }
-        List<Question> qs = getQuestionsByChapterId(chapterId);
-        if (qs != null && !qs.isEmpty()) {
-            return true;
-        }
-        return false;
-    }
-
     // UC-11: Exercise Attempt Question Loading
     @Override
     public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
-        if (exerciseAttemptDAO != null) {
-            return exerciseAttemptDAO.loadConfiguredQuestionsForAttempt(chapterId);
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
         }
-        return getQuestionsByChapterId(chapterId);
+        String id = chapterId.trim();
+        if (exerciseAttemptDAO != null) {
+            return exerciseAttemptDAO.loadConfiguredQuestionsForAttempt(id);
+        }
+
+        // Facades built with the older constructor still honor saved configuration.
+        List<ExerciseType> configuredTypes = getConfiguredTypes(id);
+        if (configuredTypes.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Question> configuredQuestions = new ArrayList<>();
+        for (Question question : getQuestionsByChapterId(id)) {
+            if (id.equals(question.getChapterId()) && configuredTypes.contains(question.getExerciseType())) {
+                configuredQuestions.add(question);
+            }
+        }
+        configuredQuestions.sort(Comparator.comparingInt(Question::getDisplayOrder));
+        return configuredQuestions;
     }
 
     @Override
