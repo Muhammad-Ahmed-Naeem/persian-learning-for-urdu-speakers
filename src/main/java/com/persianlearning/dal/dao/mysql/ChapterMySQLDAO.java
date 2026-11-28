@@ -115,20 +115,22 @@ public class ChapterMySQLDAO implements IChapterDAO {
     @Override
     public List<Chapter> getAllChapters() {
         List<Chapter> chapters = new ArrayList<>();
-        String sql = "SELECT chapter_id, title FROM chapter ORDER BY title ASC";
-
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-
-            while (rs.next()) {
-                chapters.add(new Chapter(rs.getString("chapter_id"), rs.getString("title")));
-            }
-
+        try (Connection conn = getConnection()) {
+            readChapterTitles(conn, chapters);
         } catch (SQLException e) {
             e.printStackTrace();
         }
         return chapters;
+    }
+
+    static void readChapterTitles(Connection connection, List<Chapter> chapters) throws SQLException {
+        String sql = "SELECT chapter_id, title FROM chapter ORDER BY title ASC";
+        try (PreparedStatement stmt = connection.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                chapters.add(new Chapter(rs.getString("chapter_id"), rs.getString("title")));
+            }
+        }
     }
 
     @Override

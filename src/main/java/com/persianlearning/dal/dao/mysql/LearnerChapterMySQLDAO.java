@@ -1,9 +1,13 @@
 package com.persianlearning.dal.dao.mysql;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 import com.persianlearning.dal.dao.ILearnerChapterDAO;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.GlossaryEntry;
@@ -13,8 +17,13 @@ public class LearnerChapterMySQLDAO implements ILearnerChapterDAO {
 
     @Override
     public List<Chapter> getAvailableChapters() {
-        // TODO: UC-10 implement SQL query to fetch chapters for learner browsing
-        return Collections.emptyList();
+        List<Chapter> chapters = new ArrayList<>();
+        try (Connection connection = MySQLConnectionFactory.getConnection()) {
+            ChapterMySQLDAO.readChapterTitles(connection, chapters);
+            return chapters;
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not load the learner chapter list.", failure);
+        }
     }
 
     @Override

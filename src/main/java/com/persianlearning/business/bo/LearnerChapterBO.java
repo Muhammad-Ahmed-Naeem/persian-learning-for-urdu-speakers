@@ -23,8 +23,7 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: FR-LC-01 get list of all available chapters for learner browsing
     public List<Chapter> getAvailableChapters() {
-        // TODO: UC-10 implement retrieving chapters from dalFacade.getAllChapters
-        return Collections.emptyList();
+        return dalFacade.getAvailableChapters();
     }
 
     // UC-10: FR-LC-02 get chapter metadata by identifier

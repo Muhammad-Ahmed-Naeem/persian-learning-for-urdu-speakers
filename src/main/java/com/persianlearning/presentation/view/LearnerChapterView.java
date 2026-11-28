@@ -12,6 +12,8 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 
 import com.persianlearning.business.facade.IBusinessFacade;
@@ -28,9 +30,14 @@ import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
 
 // UC-10 View: Browse, Select, and Read a Chapter UI Skeleton
 public class LearnerChapterView implements Observer {
+
+    private static final String SELECT_CHAPTER = "براہ کرم مطالعہ کے لیے سبق منتخب کریں";
+    private static final String LOAD_ERROR = "اسباق لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔";
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -54,6 +61,8 @@ public class LearnerChapterView implements Observer {
     private String selectedChapterTitle;
     private Runnable onBack;
     private Runnable onProceedToExercise;
+    private boolean portalOpen;
+    private SwingWorker<List<Chapter>, Void> chapterLoader;
 
     private final ScreenContext screenState = new ScreenContext();
 
@@ -203,7 +212,7 @@ public class LearnerChapterView implements Observer {
         JPanel bottomBar = new JPanel(new BorderLayout());
         bottomBar.setOpaque(false);
 
-        statusLabel = AppTheme.captionLabel("براہ کرم مطالعہ کے لیے سبق منتخب کریں");
+        statusLabel = AppTheme.captionLabel(SELECT_CHAPTER);
         bottomBar.add(statusLabel, BorderLayout.WEST);
 
         btnProceedToExercise = AppTheme.primaryButton("مشق حل کریں (Proceed to Exercises) ←");
@@ -234,22 +243,80 @@ public class LearnerChapterView implements Observer {
     }
 
     public void showPortal() {
+        setVisible(true);
         loadChapters();
-        if (frame != null) {
-            frame.setVisible(true);
-        }
     }
 
     public void setVisible(boolean visible) {
+        portalOpen = visible;
+        if (!visible) {
+            cancelChapterLoad();
+        }
         if (frame != null) {
             frame.setVisible(visible);
         }
     }
 
-    // UC-10: prototype to load chapter list and handle empty chapter state
     public void loadChapters() {
-        // TODO: UC-10 populate chaptersModel with chapters from businessFacade
-        // Handle FR-LC-07: display informative message if no chapters exist
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::loadChapters);
+            return;
+        }
+        cancelChapterLoad();
+        IBusinessFacade facade = businessFacade;
+        if (facade == null) {
+            statusLabel.setText(LOAD_ERROR);
+            return;
+        }
+
+        statusLabel.setText("اسباق لوڈ ہو رہے ہیں…");
+        chapterLoader = new SwingWorker<List<Chapter>, Void>() {
+            @Override
+            protected List<Chapter> doInBackground() {
+                return facade.getLearnerChapters();
+            }
+
+            @Override
+            protected void done() {
+                if (chapterLoader != this) {
+                    return;
+                }
+                chapterLoader = null;
+                try {
+                    displayChapters(get());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    statusLabel.setText(LOAD_ERROR);
+                } catch (ExecutionException failure) {
+                    statusLabel.setText(LOAD_ERROR);
+                }
+            }
+        };
+        chapterLoader.execute();
+    }
+
+    private void displayChapters(List<Chapter> chapters) {
+        Chapter previousSelection = chaptersList.getSelectedValue();
+        chaptersModel.clear();
+        for (Chapter chapter : chapters) {
+            chaptersModel.addElement(chapter);
+            if (previousSelection != null && previousSelection.getChapterId().equals(chapter.getChapterId())) {
+                chaptersList.setSelectedIndex(chaptersModel.size() - 1);
+            }
+        }
+        if (chaptersModel.isEmpty()) {
+            statusLabel.setText("ابھی کوئی سبق دستیاب نہیں ہے۔");
+        } else {
+            statusLabel.setText(SELECT_CHAPTER);
+        }
+    }
+
+    private void cancelChapterLoad() {
+        SwingWorker<List<Chapter>, Void> previous = chapterLoader;
+        chapterLoader = null;
+        if (previous != null) {
+            previous.cancel(true);
+        }
     }
 
     // UC-10: prototype for selecting a chapter and loading its components
@@ -278,9 +345,7 @@ public class LearnerChapterView implements Observer {
     }
 
     private void goBack() {
-        if (frame != null) {
-            frame.setVisible(false);
-        }
+        setVisible(false);
         if (onBack != null) {
             onBack.run();
         }
@@ -298,6 +363,10 @@ public class LearnerChapterView implements Observer {
 
     @Override
     public void update(Observable subject) {
-        javax.swing.SwingUtilities.invokeLater(() -> loadChapters());
+        SwingUtilities.invokeLater(() -> {
+            if (portalOpen) {
+                loadChapters();
+            }
+        });
     }
 }
