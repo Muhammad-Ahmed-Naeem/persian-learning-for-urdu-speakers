@@ -36,6 +36,14 @@ public interface IBusinessFacade {
     void addMatchingObserver(Observer observer);
     void addSentenceObserver(Observer observer);
     void addTranslationObserver(Observer observer);
+    void addPersianTypingObserver(Observer observer);
+    void removePersianTypingObserver(Observer observer);
+    void addLearnerChapterObserver(Observer observer);
+    void removeLearnerChapterObserver(Observer observer);
+    void addExerciseAttemptObserver(Observer observer);
+    void removeExerciseAttemptObserver(Observer observer);
+    void addExerciseResultObserver(Observer observer);
+    void removeExerciseResultObserver(Observer observer);
 
     // UC-02: Chapter Structure
     List<ComponentType> getSupportedComponents();
@@ -110,4 +118,37 @@ public interface IBusinessFacade {
     ValidationResult deleteTranslationQuestion(String questionId, boolean confirmed);
     default boolean moveTranslationQuestionUp(String chapterId, String questionId) { return false; }
     default boolean moveTranslationQuestionDown(String chapterId, String questionId) { return false; }
+
+    // UC-09: Persian-Typing Questions
+    List<com.persianlearning.dto.QuestionDTO> getPersianTypingQuestions(String chapterId);
+    com.persianlearning.dto.PersianTypingQuestion getPersianTypingQuestion(String questionId);
+    List<com.persianlearning.dto.AlternativeAnswerDTO> getPersianTypingAlternatives(String questionId);
+    ValidationResult createPersianTypingQuestion(String chapterId, String prompt, String modelAnswer, List<com.persianlearning.dto.AlternativePersianTyping> alternatives);
+    ValidationResult updatePersianTypingQuestion(String questionId, String prompt, String modelAnswer, List<com.persianlearning.dto.AlternativePersianTyping> alternatives);
+    String getPersianTypingDeleteWarning(String questionId);
+    ValidationResult deletePersianTypingQuestion(String questionId, boolean confirmed);
+    default boolean movePersianTypingQuestionUp(String chapterId, String questionId) { return false; }
+    default boolean movePersianTypingQuestionDown(String chapterId, String questionId) { return false; }
+
+    // UC-10: Browse, Select, and Read a Chapter
+    List<com.persianlearning.dto.Chapter> getLearnerChapters();
+    com.persianlearning.dto.Chapter getLearnerChapter(String chapterId);
+    List<com.persianlearning.dto.ChapterComponent> getLearnerChapterComponents(String chapterId);
+    List<com.persianlearning.dto.GlossaryEntry> getLearnerChapterGlossary(String chapterId);
+    boolean canAttemptExercise(String chapterId);
+
+    // UC-11: Attempt a Chapter Exercise
+    com.persianlearning.dto.ActiveAttemptDTO startExerciseAttempt(String chapterId);
+    com.persianlearning.dto.ActiveAttemptDTO getActiveExerciseAttempt();
+    List<com.persianlearning.dto.Question> getActiveExerciseQuestions();
+    void recordLearnerResponse(String questionId, com.persianlearning.dto.LearnerResponseDTO response);
+    com.persianlearning.dto.LearnerResponseDTO getLearnerResponse(String questionId);
+    List<String> getUnansweredQuestions();
+    boolean hasUnansweredQuestions();
+    void cancelExerciseSubmission();
+    com.persianlearning.dto.ExerciseResultDTO confirmAndSubmitExercise();
+
+    // UC-12: View Results and Corrective Feedback
+    com.persianlearning.dto.ExerciseResultDTO getLatestExerciseResult();
+    void clearExerciseResult();
 }

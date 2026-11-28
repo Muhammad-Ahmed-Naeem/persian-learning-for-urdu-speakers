@@ -7,30 +7,40 @@ import java.util.List;
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
+import com.persianlearning.business.bo.ExerciseAttemptBO;
+import com.persianlearning.business.bo.ExerciseResultBO;
 import com.persianlearning.business.bo.ExerciseConfigBO;
 import com.persianlearning.business.bo.GlossaryBO;
+import com.persianlearning.business.bo.LearnerChapterBO;
 import com.persianlearning.business.bo.MatchingBO;
 import com.persianlearning.business.bo.McqBO;
+import com.persianlearning.business.bo.PersianTypingBO;
 import com.persianlearning.business.bo.SentenceCompletionBO;
 import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dto.ActiveAttemptDTO;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.AlternativeCompletion;
+import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ComponentType;
+import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.GlossaryEntryDTO;
+import com.persianlearning.dto.LearnerResponseDTO;
 import com.persianlearning.dto.MatchingPair;
 import com.persianlearning.dto.MatchingPairDTO;
 import com.persianlearning.dto.McqOption;
 import com.persianlearning.dto.McqOptionDTO;
 import com.persianlearning.dto.MultipleChoiceQuestion;
+import com.persianlearning.dto.PersianTypingQuestion;
+import com.persianlearning.dto.Question;
 import com.persianlearning.dto.QuestionDTO;
 import com.persianlearning.dto.SentenceCompletionQuestion;
 import com.persianlearning.dto.TranslationQuestion;
@@ -49,12 +59,16 @@ public class BusinessFacade implements IBusinessFacade {
     private final MatchingBO matchingBO;
     private final SentenceCompletionBO sentenceCompletionBO;
     private final TranslationBO translationBO;
+    private final PersianTypingBO persianTypingBO;
+    private final LearnerChapterBO learnerChapterBO;
+    private final ExerciseAttemptBO exerciseAttemptBO;
+    private final ExerciseResultBO exerciseResultBO;
 
     public BusinessFacade(ChapterBO chapterBO,
                           ChapterStructureBO structureBO,
                           ChapterContentBO contentBO,
                           GlossaryBO glossaryBO) {
-        this(chapterBO, structureBO, contentBO, glossaryBO, null, null, null, null, null);
+        this(chapterBO, structureBO, contentBO, glossaryBO, null, null, null, null, null, null, null, null, null);
     }
 
     public BusinessFacade(ChapterBO chapterBO,
@@ -66,6 +80,37 @@ public class BusinessFacade implements IBusinessFacade {
                           MatchingBO matchingBO,
                           SentenceCompletionBO sentenceCompletionBO,
                           TranslationBO translationBO) {
+        this(chapterBO, structureBO, contentBO, glossaryBO, exerciseConfigBO, mcqBO, matchingBO, sentenceCompletionBO, translationBO, null, null, null, null);
+    }
+
+    public BusinessFacade(ChapterBO chapterBO,
+                          ChapterStructureBO structureBO,
+                          ChapterContentBO contentBO,
+                          GlossaryBO glossaryBO,
+                          ExerciseConfigBO exerciseConfigBO,
+                          McqBO mcqBO,
+                          MatchingBO matchingBO,
+                          SentenceCompletionBO sentenceCompletionBO,
+                          TranslationBO translationBO,
+                          PersianTypingBO persianTypingBO,
+                          LearnerChapterBO learnerChapterBO,
+                          ExerciseAttemptBO exerciseAttemptBO) {
+        this(chapterBO, structureBO, contentBO, glossaryBO, exerciseConfigBO, mcqBO, matchingBO, sentenceCompletionBO, translationBO, persianTypingBO, learnerChapterBO, exerciseAttemptBO, null);
+    }
+
+    public BusinessFacade(ChapterBO chapterBO,
+                          ChapterStructureBO structureBO,
+                          ChapterContentBO contentBO,
+                          GlossaryBO glossaryBO,
+                          ExerciseConfigBO exerciseConfigBO,
+                          McqBO mcqBO,
+                          MatchingBO matchingBO,
+                          SentenceCompletionBO sentenceCompletionBO,
+                          TranslationBO translationBO,
+                          PersianTypingBO persianTypingBO,
+                          LearnerChapterBO learnerChapterBO,
+                          ExerciseAttemptBO exerciseAttemptBO,
+                          ExerciseResultBO exerciseResultBO) {
         this.chapterBO = chapterBO;
         this.structureBO = structureBO;
         this.contentBO = contentBO;
@@ -75,6 +120,10 @@ public class BusinessFacade implements IBusinessFacade {
         this.matchingBO = matchingBO;
         this.sentenceCompletionBO = sentenceCompletionBO;
         this.translationBO = translationBO;
+        this.persianTypingBO = persianTypingBO;
+        this.learnerChapterBO = learnerChapterBO;
+        this.exerciseAttemptBO = exerciseAttemptBO;
+        this.exerciseResultBO = exerciseResultBO;
     }
 
     // UC-01: Chapter Management
@@ -171,6 +220,62 @@ public class BusinessFacade implements IBusinessFacade {
     public void addTranslationObserver(Observer observer) {
         if (translationBO != null) {
             translationBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void addPersianTypingObserver(Observer observer) {
+        if (persianTypingBO != null) {
+            persianTypingBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void removePersianTypingObserver(Observer observer) {
+        if (persianTypingBO != null) {
+            persianTypingBO.removeObserver(observer);
+        }
+    }
+
+    @Override
+    public void addLearnerChapterObserver(Observer observer) {
+        if (learnerChapterBO != null) {
+            learnerChapterBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void removeLearnerChapterObserver(Observer observer) {
+        if (learnerChapterBO != null) {
+            learnerChapterBO.removeObserver(observer);
+        }
+    }
+
+    @Override
+    public void addExerciseAttemptObserver(Observer observer) {
+        if (exerciseAttemptBO != null) {
+            exerciseAttemptBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void removeExerciseAttemptObserver(Observer observer) {
+        if (exerciseAttemptBO != null) {
+            exerciseAttemptBO.removeObserver(observer);
+        }
+    }
+
+    @Override
+    public void addExerciseResultObserver(Observer observer) {
+        if (exerciseResultBO != null && observer != null) {
+            exerciseResultBO.addObserver(observer);
+        }
+    }
+
+    @Override
+    public void removeExerciseResultObserver(Observer observer) {
+        if (exerciseResultBO != null && observer != null) {
+            exerciseResultBO.removeObserver(observer);
         }
     }
 
@@ -627,5 +732,234 @@ public class BusinessFacade implements IBusinessFacade {
             return translationBO.moveQuestionDown(chapterId, questionId);
         }
         return false;
+    }
+
+    // UC-09: Persian-Typing Questions
+    @Override
+    public List<QuestionDTO> getPersianTypingQuestions(String chapterId) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.getQuestions(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public PersianTypingQuestion getPersianTypingQuestion(String questionId) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.getQuestion(questionId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public List<AlternativeAnswerDTO> getPersianTypingAlternatives(String questionId) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.getAlternatives(questionId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public ValidationResult createPersianTypingQuestion(String chapterId, String prompt, String modelAnswer, List<AlternativePersianTyping> alternatives) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.createQuestion(chapterId, prompt, modelAnswer, alternatives);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public ValidationResult updatePersianTypingQuestion(String questionId, String prompt, String modelAnswer, List<AlternativePersianTyping> alternatives) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.updateQuestion(questionId, prompt, modelAnswer, alternatives);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public String getPersianTypingDeleteWarning(String questionId) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.getDeleteWarning(questionId);
+        } else {
+            return "";
+        }
+    }
+
+    @Override
+    public ValidationResult deletePersianTypingQuestion(String questionId, boolean confirmed) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.deleteQuestion(questionId, confirmed);
+        } else {
+            return ValidationResult.ok();
+        }
+    }
+
+    @Override
+    public boolean movePersianTypingQuestionUp(String chapterId, String questionId) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.moveQuestionUp(chapterId, questionId);
+        }
+        return false;
+    }
+
+    @Override
+    public boolean movePersianTypingQuestionDown(String chapterId, String questionId) {
+        if (persianTypingBO != null) {
+            return persianTypingBO.moveQuestionDown(chapterId, questionId);
+        }
+        return false;
+    }
+
+    // UC-10: Browse, Select, and Read a Chapter
+    @Override
+    public List<Chapter> getLearnerChapters() {
+        if (learnerChapterBO != null) {
+            return learnerChapterBO.getAvailableChapters();
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public Chapter getLearnerChapter(String chapterId) {
+        if (learnerChapterBO != null) {
+            return learnerChapterBO.getChapter(chapterId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public List<ChapterComponent> getLearnerChapterComponents(String chapterId) {
+        if (learnerChapterBO != null) {
+            return learnerChapterBO.getChapterReadingComponents(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public List<GlossaryEntry> getLearnerChapterGlossary(String chapterId) {
+        if (learnerChapterBO != null) {
+            return learnerChapterBO.getChapterGlossary(chapterId);
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean canAttemptExercise(String chapterId) {
+        if (learnerChapterBO != null) {
+            return learnerChapterBO.hasQuestions(chapterId);
+        } else {
+            return false;
+        }
+    }
+
+    // UC-11: Attempt a Chapter Exercise
+    @Override
+    public ActiveAttemptDTO startExerciseAttempt(String chapterId) {
+        if (exerciseAttemptBO != null) {
+            return exerciseAttemptBO.startAttempt(chapterId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public ActiveAttemptDTO getActiveExerciseAttempt() {
+        if (exerciseAttemptBO != null) {
+            return exerciseAttemptBO.getActiveAttempt();
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public List<Question> getActiveExerciseQuestions() {
+        if (exerciseAttemptBO != null) {
+            return exerciseAttemptBO.getActiveQuestions();
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public void recordLearnerResponse(String questionId, LearnerResponseDTO response) {
+        if (exerciseAttemptBO != null) {
+            exerciseAttemptBO.recordResponse(questionId, response);
+        }
+    }
+
+    @Override
+    public LearnerResponseDTO getLearnerResponse(String questionId) {
+        if (exerciseAttemptBO != null) {
+            return exerciseAttemptBO.getResponse(questionId);
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public List<String> getUnansweredQuestions() {
+        if (exerciseAttemptBO != null) {
+            return exerciseAttemptBO.getUnansweredQuestionIds();
+        } else {
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public boolean hasUnansweredQuestions() {
+        if (exerciseAttemptBO != null) {
+            return exerciseAttemptBO.hasUnansweredQuestions();
+        } else {
+            return false;
+        }
+    }
+
+    @Override
+    public void cancelExerciseSubmission() {
+        if (exerciseAttemptBO != null) {
+            exerciseAttemptBO.cancelSubmission();
+        }
+    }
+
+    @Override
+    public ExerciseResultDTO confirmAndSubmitExercise() {
+        if (exerciseAttemptBO != null) {
+            ExerciseResultDTO result = exerciseAttemptBO.confirmAndSubmit();
+            if (exerciseResultBO != null && result != null) {
+                exerciseResultBO.setResult(result);
+            }
+            return result;
+        } else {
+            return null;
+        }
+    }
+
+    // UC-12: View Results and Corrective Feedback
+    @Override
+    public ExerciseResultDTO getLatestExerciseResult() {
+        if (exerciseResultBO != null) {
+            return exerciseResultBO.getLatestResult();
+        } else if (exerciseAttemptBO != null) {
+            return exerciseAttemptBO.getLatestResult();
+        } else {
+            return null;
+        }
+    }
+
+    @Override
+    public void clearExerciseResult() {
+        if (exerciseResultBO != null) {
+            exerciseResultBO.clearResult();
+        } else if (exerciseAttemptBO != null) {
+            exerciseAttemptBO.clearResult();
+        }
     }
 }

@@ -32,6 +32,7 @@ public class AdminView implements Observer {
     private ChapterContentView contentView;
     private GlossaryView glossaryView;
     private ExerciseManagementView exerciseManagementView;
+    private LearnerChapterView learnerChapterView;
     private IBusinessFacade businessFacade;
     private ChapterBO chapterBO;
 
@@ -62,7 +63,7 @@ public class AdminView implements Observer {
         headerPanel.add(headerText, BorderLayout.CENTER);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
-        JPanel buttonPanel = new JPanel(new GridLayout(5, 1, 0, 12));
+        JPanel buttonPanel = new JPanel(new GridLayout(5, 1, 0, 10));
         buttonPanel.setOpaque(false);
         buttonPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
 
@@ -91,13 +92,27 @@ public class AdminView implements Observer {
         buttonPanel.add(exerciseButton);
         mainPanel.add(buttonPanel, BorderLayout.CENTER);
 
+        // Bottom Bar: Switch Role
+        JPanel bottomBar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 8));
+        bottomBar.setOpaque(false);
+        JButton btnSwitchRole = AppTheme.secondaryButton("◄ Switch Role / Portal Selection (تغییر نقش)");
+        btnSwitchRole.addActionListener(e -> switchRole());
+        bottomBar.add(btnSwitchRole);
+        mainPanel.add(bottomBar, BorderLayout.SOUTH);
+
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Administrator Dashboard - Persian Learning App");
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.setSize(540, 480);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
             frame.getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
+            frame.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override
+                public void windowClosing(java.awt.event.WindowEvent e) {
+                    switchRole();
+                }
+            });
         }
 
         structureButton.setEnabled(false);
@@ -139,6 +154,10 @@ public class AdminView implements Observer {
 
     public void setExerciseManagementView(ExerciseManagementView exerciseManagementView) {
         this.exerciseManagementView = exerciseManagementView;
+    }
+
+    public void setLearnerChapterView(LearnerChapterView learnerChapterView) {
+        this.learnerChapterView = learnerChapterView;
     }
 
     private void updateContentButtonState() {
@@ -187,6 +206,29 @@ public class AdminView implements Observer {
         }
         if (frame != null) frame.setVisible(false);
         exerciseManagementView.setVisible(true);
+    }
+
+    public void openLearnerChapterView() {
+        if (learnerChapterView == null) {
+            return;
+        }
+        if (frame != null) frame.setVisible(false);
+        learnerChapterView.showPortal();
+    }
+
+    private Runnable onBackToPortalSelection;
+
+    public void setOnBackToPortalSelection(Runnable onBackToPortalSelection) {
+        this.onBackToPortalSelection = onBackToPortalSelection;
+    }
+
+    private void switchRole() {
+        if (frame != null) {
+            frame.setVisible(false);
+        }
+        if (onBackToPortalSelection != null) {
+            onBackToPortalSelection.run();
+        }
     }
 
     JPanel getDashboardPanel() {

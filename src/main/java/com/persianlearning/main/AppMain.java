@@ -5,10 +5,15 @@ import javax.swing.SwingUtilities;
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterContentBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
+import com.persianlearning.business.bo.EvaluationBO;
+import com.persianlearning.business.bo.ExerciseAttemptBO;
+import com.persianlearning.business.bo.ExerciseResultBO;
 import com.persianlearning.business.bo.ExerciseConfigBO;
 import com.persianlearning.business.bo.GlossaryBO;
+import com.persianlearning.business.bo.LearnerChapterBO;
 import com.persianlearning.business.bo.MatchingBO;
 import com.persianlearning.business.bo.McqBO;
+import com.persianlearning.business.bo.PersianTypingBO;
 import com.persianlearning.business.bo.SentenceCompletionBO;
 import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.facade.BusinessFacade;
@@ -30,9 +35,14 @@ import com.persianlearning.presentation.view.AppTheme;
 import com.persianlearning.presentation.view.ChapterContentView;
 import com.persianlearning.presentation.view.ChapterStructureView;
 import com.persianlearning.presentation.view.ChapterView;
+import com.persianlearning.presentation.view.ExerciseAttemptView;
 import com.persianlearning.presentation.view.ExerciseManagementView;
+import com.persianlearning.presentation.view.ExerciseResultView;
 import com.persianlearning.presentation.view.GlossaryView;
+import com.persianlearning.presentation.view.LearnerChapterView;
 import com.persianlearning.presentation.view.McqView;
+import com.persianlearning.presentation.view.PersianTypingView;
+import com.persianlearning.presentation.view.RoleSelectionView;
 import com.persianlearning.presentation.view.SentenceCompletionView;
 import com.persianlearning.presentation.view.TranslationView;
 import com.persianlearning.presentation.view.VocabularyMatchingView;
@@ -73,10 +83,18 @@ public class AppMain {
             TranslationBO translationBO = new TranslationBO(dalFacade);
             ExerciseConfigBO exerciseConfigBO = new ExerciseConfigBO(dalFacade);
 
+            // Iteration 3 BO additions
+            PersianTypingBO persianTypingBO = new PersianTypingBO(dalFacade);
+            LearnerChapterBO learnerChapterBO = new LearnerChapterBO(dalFacade);
+            EvaluationBO evaluationBO = new EvaluationBO(dalFacade);
+            ExerciseAttemptBO exerciseAttemptBO = new ExerciseAttemptBO(dalFacade, evaluationBO);
+            ExerciseResultBO exerciseResultBO = new ExerciseResultBO(dalFacade);
+
             // 3. Business Facade (Sole entry point from Presentation to Business Logic Layer)
             IBusinessFacade businessFacade = new BusinessFacade(
                     chapterBO, structureBO, contentBO, glossaryBO,
-                    exerciseConfigBO, mcqBO, matchingBO, sentenceCompletionBO, translationBO
+                    exerciseConfigBO, mcqBO, matchingBO, sentenceCompletionBO, translationBO,
+                    persianTypingBO, learnerChapterBO, exerciseAttemptBO, exerciseResultBO
             );
 
             // 4. Presentation Layer (Views talk ONLY to IBusinessFacade)
@@ -92,6 +110,12 @@ public class AppMain {
             SentenceCompletionView sentenceCompletionView = new SentenceCompletionView();
             TranslationView translationView = new TranslationView();
 
+            // Iteration 3 Presentation Views
+            PersianTypingView persianTypingView = new PersianTypingView();
+            LearnerChapterView learnerChapterView = new LearnerChapterView();
+            ExerciseAttemptView exerciseAttemptView = new ExerciseAttemptView();
+            ExerciseResultView exerciseResultView = new ExerciseResultView();
+
             // Wire BusinessFacade to Views
             adminView.setBusinessFacade(businessFacade);
             chapterView.setBusinessFacade(businessFacade);
@@ -104,12 +128,18 @@ public class AppMain {
             matchingView.setBusinessFacade(businessFacade);
             sentenceCompletionView.setBusinessFacade(businessFacade);
             translationView.setBusinessFacade(businessFacade);
+            persianTypingView.setBusinessFacade(businessFacade);
+
+            learnerChapterView.setBusinessFacade(businessFacade);
+            exerciseAttemptView.setBusinessFacade(businessFacade);
+            exerciseResultView.setBusinessFacade(businessFacade);
 
             // Wire sub-views into ExerciseManagementView
             exerciseManagementView.setMcqView(mcqView);
             exerciseManagementView.setVocabularyMatchingView(matchingView);
             exerciseManagementView.setSentenceCompletionView(sentenceCompletionView);
             exerciseManagementView.setTranslationView(translationView);
+            exerciseManagementView.setPersianTypingView(persianTypingView);
 
             // Return to exercise management view when closing an exercise sub-view
             Runnable returnToExerciseManagement = () -> exerciseManagementView.setVisible(true);
@@ -117,6 +147,30 @@ public class AppMain {
             matchingView.setOnBack(returnToExerciseManagement);
             sentenceCompletionView.setOnBack(returnToExerciseManagement);
             translationView.setOnBack(returnToExerciseManagement);
+            persianTypingView.setOnBack(returnToExerciseManagement);
+
+            // Learner flow navigation callbacks
+            learnerChapterView.setOnProceedToExercise(() -> {
+                learnerChapterView.setVisible(false);
+                exerciseAttemptView.startAttemptForChapter(
+                        learnerChapterView.getSelectedChapterId(),
+                        learnerChapterView.getSelectedChapterTitle()
+                );
+            });
+
+            exerciseAttemptView.setOnBackToChapter(() -> {
+                exerciseAttemptView.setVisible(false);
+                learnerChapterView.setVisible(true);
+            });
+
+            exerciseAttemptView.setOnSubmissionSuccess(() -> {
+                exerciseResultView.showLatestResult();
+            });
+
+            exerciseResultView.setOnReturnToChapter(() -> {
+                exerciseResultView.setVisible(false);
+                learnerChapterView.setVisible(true);
+            });
 
             // Wire Views into Admin Dashboard
             adminView.setChapterView(chapterView);
@@ -132,6 +186,7 @@ public class AppMain {
             businessFacade.addChapterObserver(contentView);
             businessFacade.addChapterObserver(glossaryView);
             businessFacade.addChapterObserver(exerciseManagementView);
+            businessFacade.addChapterObserver(learnerChapterView);
             businessFacade.addStructureObserver(structureView);
             businessFacade.addContentObserver(contentView);
             businessFacade.addGlossaryObserver(glossaryView);
@@ -140,11 +195,24 @@ public class AppMain {
             businessFacade.addMatchingObserver(matchingView);
             businessFacade.addSentenceObserver(sentenceCompletionView);
             businessFacade.addTranslationObserver(translationView);
+            businessFacade.addPersianTypingObserver(persianTypingView);
+            businessFacade.addLearnerChapterObserver(learnerChapterView);
+            businessFacade.addExerciseAttemptObserver(exerciseAttemptView);
+            businessFacade.addExerciseResultObserver(exerciseResultView);
 
             businessFacade.publishChapters();
 
+            RoleSelectionView roleSelectionView = new RoleSelectionView();
+            roleSelectionView.setOnOpenAdmin(() -> adminView.showMainMenu());
+            roleSelectionView.setOnOpenLearner(() -> learnerChapterView.showPortal());
+            adminView.setOnBackToPortalSelection(() -> roleSelectionView.showView());
+            learnerChapterView.setOnBack(() -> {
+                learnerChapterView.setVisible(false);
+                roleSelectionView.showView();
+            });
+
             adminView.wireBackNavigation();
-            adminView.showMainMenu();
+            roleSelectionView.showView();
         });
     }
 }

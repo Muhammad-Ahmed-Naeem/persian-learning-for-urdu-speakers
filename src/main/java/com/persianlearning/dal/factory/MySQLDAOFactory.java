@@ -61,4 +61,20 @@ public class MySQLDAOFactory extends AbstractDAOFactory {
     public IExerciseConfigDAO createExerciseConfigDAO() {
         return new ExerciseConfigMySQLDAO();
     }
+
+    // Iteration 3 DAOs
+    @Override
+    public com.persianlearning.dal.dao.ILearnerChapterDAO createLearnerChapterDAO() {
+        return new com.persianlearning.dal.dao.mysql.LearnerChapterMySQLDAO();
+    }
+
+    @Override
+    public com.persianlearning.dal.dao.IExerciseAttemptDAO createExerciseAttemptDAO() {
+        return new com.persianlearning.dal.dao.mysql.ExerciseAttemptMySQLDAO();
+    }
+
+    @Override
+    public com.persianlearning.dal.dao.IExerciseResultDAO createExerciseResultDAO() {
+        return new com.persianlearning.dal.dao.mysql.ExerciseResultMySQLDAO();
+    }
 }

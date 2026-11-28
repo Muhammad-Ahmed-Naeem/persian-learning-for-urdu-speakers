@@ -121,4 +121,29 @@ public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
             return false;
         }
     }
+
+    // UC-09: Persian typing alternatives
+    @Override
+    public List<com.persianlearning.dto.AlternativePersianTyping> getPersianTypingsByQuestionId(String questionId) {
+        // TODO: UC-09 implement query from alternative_persian_typing table by questionId
+        return Collections.emptyList();
+    }
+
+    @Override
+    public boolean addPersianTyping(com.persianlearning.dto.AlternativePersianTyping typing) {
+        // TODO: UC-09 implement insert into alternative_persian_typing table
+        return false;
+    }
+
+    @Override
+    public boolean deletePersianTyping(String altId) {
+        // TODO: UC-09 implement delete from alternative_persian_typing by altId
+        return false;
+    }
+
+    @Override
+    public boolean deletePersianTypingsByQuestionId(String questionId) {
+        // TODO: UC-09 implement delete all alternatives for questionId
+        return false;
+    }
 }
