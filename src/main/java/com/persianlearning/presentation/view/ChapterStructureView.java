@@ -1,5 +1,12 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.model.Chapter;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ComponentType;
+import com.persianlearning.presentation.controller.ChapterStructureController;
+
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
@@ -15,18 +22,6 @@ import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-
-import com.persianlearning.business.bo.ChapterBO;
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.state.StructureContext;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.ChapterComponent;
-import com.persianlearning.dto.ComponentType;
-import com.persianlearning.patterns.observer.Observable;
-import com.persianlearning.patterns.observer.Observer;
-import com.persianlearning.presentation.view.ChapterStructureController;
-
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -47,7 +42,7 @@ import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 
-public class ChapterStructureView implements Observer {
+public class ChapterStructureView {
     private IBusinessFacade businessFacade;
     private ChapterStructureController controller;
     private JFrame frame;
@@ -67,10 +62,6 @@ public class ChapterStructureView implements Observer {
     private JButton saveButton;
     private JButton reloadButton;
     private JButton cancelButton;
-    private JComboBox<Chapter> chapterChooser;
-    private final List<Chapter> knownChapters = new ArrayList<Chapter>();
-    private boolean suppressChapterChoice;
-    private final StructureContext structureState = new StructureContext();
 
     private final List<ComponentType> supportedTypes = new ArrayList<>();
     private final List<ComponentType> baselineTypes = new ArrayList<>();
@@ -109,14 +100,70 @@ public class ChapterStructureView implements Observer {
         this.onBack = onBack;
     }
 
-    /** Opens this view. The chapter list already arrived through the observer. */
+    /** Chapters background mein load karo, then show the selection dialog. */
     public void openChapterSelection() {
         runOnEdt(() -> {
             ensureEditor();
-            showWindow();
-            if (knownChapters.isEmpty()) {
-                setStatus("No chapters yet. Create one in Manage Chapters.");
+            if (businessFacade == null && controller == null) {
+                throw new IllegalStateException("Connect the business facade before selecting a chapter.");
             }
+            if (selectingChapter) {
+                return;
+            }
+            if (busy) {
+                setStatus("Please wait for the current operation to finish.");
+                return;
+            }
+            selectingChapter = true;
+            String previousStatus = statusArea.getText();
+            setStatus("Loading available chapters...");
+            updateControls();
+            IBusinessFacade activeFacade = businessFacade;
+            ChapterStructureController activeController = controller;
+            new SwingWorker<List<Chapter>, Void>() {
+                @Override
+                protected List<Chapter> doInBackground() {
+                    List<Chapter> choices = new ArrayList<>();
+                    List<Chapter> available = (activeFacade != null)
+                            ? activeFacade.getAvailableChapters()
+                            : activeController.getAvailableChapters();
+                    for (Chapter chapter : available) {
+                        if (chapter == null || chapter.getChapterId() == null
+                                || chapter.getChapterId().trim().isEmpty()) {
+                            throw new IllegalStateException("The chapter lookup returned an invalid chapter.");
+                        }
+                        choices.add(new Chapter(chapter.getChapterId(), chapter.getTitle()));
+                    }
+                    return choices;
+                }
+
+                @Override
+                protected void done() {
+                    Chapter selected = null;
+                    try {
+                        List<Chapter> choices = get();
+                        if (choices.isEmpty()) {
+                            showSelectionMessage("No chapters found. Create a chapter in Manage Chapters (UC-01).");
+                        } else {
+                            setStatus(previousStatus);
+                            selected = chooseChapter(choices);
+                            setStatus(previousStatus);
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        showSelectionMessage("Chapter selection was interrupted. Open UC-02 to try again.");
+                    } catch (ExecutionException | CancellationException e) {
+                        showSelectionMessage("Could not load chapters. Open UC-02 to try again.");
+                    } finally {
+                        selectingChapter = false;
+                        updateControls();
+                    }
+                    // Selection flag reset hai; the editor can start loading now.
+                    if (selected != null) {
+                        openForChapter(selected.getChapterId(), selected.getTitle());
+                    }
+                }
+            }.execute();
         });
     }
 
@@ -325,7 +372,7 @@ public class ChapterStructureView implements Observer {
             BorderFactory.createEmptyBorder(12, 20, 12, 20)
         ));
 
-        JPanel headingText = new JPanel(new GridLayout(4, 1, 0, 4));
+        JPanel headingText = new JPanel(new GridLayout(3, 1, 0, 4));
         headingText.setOpaque(false);
 
         JLabel titleLbl = new JLabel("Configure Chapter Structure");
@@ -343,22 +390,6 @@ public class ChapterStructureView implements Observer {
 
         headingText.add(titleLbl);
         headingText.add(chapterLabel);
-        chapterChooser = new JComboBox<Chapter>();
-        chapterChooser.setName("structure.chapterChooser");
-        chapterChooser.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(
-                    JList<?> source, Object value, int index, boolean selected, boolean focused) {
-                JLabel label = (JLabel) super.getListCellRendererComponent(
-                        source, value, index, selected, focused);
-                if (value instanceof Chapter) {
-                    label.setText(((Chapter) value).getTitle());
-                }
-                return label;
-            }
-        });
-        chapterChooser.addActionListener(event -> chooseNotifiedChapter());
-        headingText.add(chapterChooser);
         headingText.add(hintLbl);
 
         cancelButton = AppTheme.backButton();
@@ -733,34 +764,16 @@ public class ChapterStructureView implements Observer {
 
     private void updateControls() {
         boolean editable = loaded && !busy && !selectingChapter && chapterId != null && (businessFacade != null || controller != null);
-        boolean reload = !busy && !selectingChapter && chapterId != null && (businessFacade != null || controller != null);
-        boolean cancel = !busy && !selectingChapter;
-        if (editable) {
-            structureState.editable();
-        } else {
-            structureState.locked();
-        }
-        if (reload) {
-            structureState.allowReload();
-        } else {
-            structureState.blockReload();
-        }
-        if (cancel) {
-            structureState.allowCancel();
-        } else {
-            structureState.blockCancel();
-        }
         int index = selectedList.getSelectedIndex();
-        boolean glossary = index >= 0 && selectedModel.get(index) == ComponentType.GLOSSARY;
-        availableList.setEnabled(structureState.listsEnabled());
-        selectedList.setEnabled(structureState.listsEnabled());
-        addButton.setEnabled(structureState.canAdd(availableList.getSelectedIndex() >= 0));
-        removeButton.setEnabled(structureState.canRemove(index >= 0, glossary));
-        upButton.setEnabled(structureState.canMoveUp(index));
-        downButton.setEnabled(structureState.canMoveDown(index, selectedModel.size()));
-        saveButton.setEnabled(structureState.canSave(!hasSavedStructure || isDirty()));
-        reloadButton.setEnabled(structureState.canReload());
-        cancelButton.setEnabled(structureState.canCancel());
+        availableList.setEnabled(editable);
+        selectedList.setEnabled(editable);
+        addButton.setEnabled(editable && availableList.getSelectedIndex() >= 0);
+        removeButton.setEnabled(editable && index >= 0 && selectedModel.get(index) != ComponentType.GLOSSARY);
+        upButton.setEnabled(editable && index > 0);
+        downButton.setEnabled(editable && index >= 0 && index < selectedModel.size() - 1);
+        saveButton.setEnabled(editable && (!hasSavedStructure || isDirty()));
+        reloadButton.setEnabled(!busy && !selectingChapter && chapterId != null && (businessFacade != null || controller != null));
+        cancelButton.setEnabled(!busy && !selectingChapter);
         selectedLabel.setText("Selected components (" + selectedModel.size() + ")");
 
         String draftStatus;
@@ -850,56 +863,5 @@ public class ChapterStructureView implements Observer {
             }
             throw new IllegalStateException("Unable to update the structure view.", cause);
         }
-    }
-
-    private void chooseNotifiedChapter() {
-        if (suppressChapterChoice || chapterChooser == null) {
-            return;
-        }
-        Chapter selected = (Chapter) chapterChooser.getSelectedItem();
-        if (selected == null) {
-            return;
-        }
-        openForChapter(selected.getChapterId(), selected.getTitle());
-    }
-
-    private void applyChapterNotice(ChapterBO source) {
-        ensureEditor();
-        knownChapters.clear();
-        knownChapters.addAll(source.currentChapters());
-        String keep = chapterId;
-        suppressChapterChoice = true;
-        chapterChooser.removeAllItems();
-        Chapter match = null;
-        for (int i = 0; i < knownChapters.size(); i++) {
-            Chapter chapter = knownChapters.get(i);
-            chapterChooser.addItem(chapter);
-            if (keep != null && keep.equals(chapter.getChapterId())) {
-                match = chapter;
-            }
-        }
-        if (match != null) {
-            chapterChooser.setSelectedItem(match);
-            chapterLabel.setText(match.getTitle());
-        } else if (keep != null) {
-            chapterId = null;
-            loaded = false;
-            selectedModel.clear();
-            baselineTypes.clear();
-            chapterLabel.setText("Select a chapter");
-            setStatus("The selected chapter was removed.");
-        }
-        suppressChapterChoice = false;
-    }
-
-    @Override
-    public void update(Observable subject) {
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            if (subject instanceof ChapterBO) {
-                applyChapterNotice((ChapterBO) subject);
-                return;
-            }
-            loadChapter();
-        });
     }
 }

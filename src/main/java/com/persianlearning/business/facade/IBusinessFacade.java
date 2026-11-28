@@ -1,16 +1,16 @@
 package com.persianlearning.business.facade;
 
-import java.util.List;
-
 import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
-import com.persianlearning.dto.ComponentType;
-import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.GlossaryEntryDTO;
+import com.persianlearning.model.Chapter;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ComponentType;
+import com.persianlearning.model.GlossaryEntry;
 import com.persianlearning.patterns.observer.Observer;
+
+import java.util.List;
 
 /**
  * Unified business facade acting as the single entry point from the
@@ -18,7 +18,7 @@ import com.persianlearning.patterns.observer.Observer;
  */
 public interface IBusinessFacade {
 
-    // UC-01: Chapter Management
+    // === UC-01: Chapter Management ===
     ValidationResult createChapter(String title);
     List<ChapterDTO> getAllChapters();
     ChapterDTO getChapter(String id);
@@ -26,32 +26,23 @@ public interface IBusinessFacade {
     String getDeleteWarning(String id);
     ValidationResult deleteChapter(String id, boolean confirmed);
     void addChapterObserver(Observer observer);
-    void publishChapters();
     void removeChapterObserver(Observer observer);
-    void addStructureObserver(Observer observer);
-    void addContentObserver(Observer observer);
-    void addGlossaryObserver(Observer observer);
-    void addExerciseObserver(Observer observer);
-    void addMcqObserver(Observer observer);
-    void addMatchingObserver(Observer observer);
-    void addSentenceObserver(Observer observer);
-    void addTranslationObserver(Observer observer);
 
-    // UC-02: Chapter Structure
+    // === UC-02: Chapter Structure ===
     List<ComponentType> getSupportedComponents();
     List<Chapter> getAvailableChapters();
     List<ChapterComponent> getStructure(String id);
     List<ChapterComponentDTO> getStructureDTO(String id);
     ValidationResult configureStructure(String id, List<ComponentType> types);
 
-    // UC-03: Instructional Content
+    // === UC-03: Instructional Content ===
     List<ChapterComponent> getConfiguredComponents(String id);
     List<ChapterComponentDTO> getConfiguredComponentDTOs(String id);
     ValidationResult saveContent(String componentId, String content);
     ValidationResult removeContent(String componentId);
     boolean isChapterComplete(String id);
 
-    // UC-04: Glossary Management
+    // === UC-04: Glossary Management ===
     List<Chapter> getGlossaryChapters();
     ValidationResult addGlossaryEntry(String chapterId, String persian, String urdu);
     List<GlossaryEntry> getGlossaryEntries(String chapterId);
@@ -61,53 +52,4 @@ public interface IBusinessFacade {
     ValidationResult updateGlossaryEntry(String entryId, String persian, String urdu);
     String getGlossaryDeleteWarning(String entryId);
     ValidationResult deleteGlossaryEntry(String entryId, boolean confirmed);
-
-    // Chapter Exercise Configuration
-    List<com.persianlearning.dto.ExerciseType> getSupportedExerciseTypes();
-    List<com.persianlearning.dto.ExerciseType> getConfiguredExerciseTypes(String chapterId);
-    ValidationResult saveConfiguredExerciseTypes(String chapterId, List<com.persianlearning.dto.ExerciseType> types);
-
-    // UC-05: Multiple Choice Questions
-    List<com.persianlearning.dto.QuestionDTO> getMcqQuestions(String chapterId);
-    com.persianlearning.dto.MultipleChoiceQuestion getMcqQuestion(String questionId);
-    List<com.persianlearning.dto.McqOptionDTO> getMcqOptions(String questionId);
-    ValidationResult createMcq(String chapterId, String prompt, List<com.persianlearning.dto.McqOption> options);
-    ValidationResult updateMcq(String questionId, String prompt, List<com.persianlearning.dto.McqOption> options);
-    String getMcqDeleteWarning(String questionId);
-    ValidationResult deleteMcq(String questionId, boolean confirmed);
-    ValidationResult reorderMcq(String chapterId, String questionId, boolean moveUp);
-
-    // UC-06: Vocabulary Matching Questions
-    List<com.persianlearning.dto.QuestionDTO> getMatchingQuestions(String chapterId);
-    com.persianlearning.dto.VocabularyMatchingQuestion getMatchingQuestion(String questionId);
-    List<com.persianlearning.dto.MatchingPairDTO> getMatchingPairs(String questionId);
-    ValidationResult createMatchingQuestion(String chapterId, String prompt, List<com.persianlearning.dto.MatchingPair> pairs);
-    ValidationResult updateMatchingQuestion(String questionId, String prompt, List<com.persianlearning.dto.MatchingPair> pairs);
-    String getMatchingDeleteWarning(String questionId);
-    ValidationResult deleteMatchingQuestion(String questionId, boolean confirmed);
-
-    ValidationResult reorderMatchingQuestion(String chapterId, String questionId, boolean moveUp);
-    com.persianlearning.dto.MatchingPair pairFromGlossary(String chapterId, String entryId);
-    
-    
-    // UC-07: Sentence Completion Questions
-    List<com.persianlearning.dto.QuestionDTO> getSentenceCompletionQuestions(String chapterId);
-    com.persianlearning.dto.SentenceCompletionQuestion getSentenceCompletionQuestion(String questionId);
-    List<com.persianlearning.dto.AlternativeAnswerDTO> getSentenceCompletionAlternatives(String questionId);
-    ValidationResult createSentenceCompletion(String chapterId, String prompt, String sentence, String modelCompletion, List<com.persianlearning.dto.AlternativeCompletion> alternatives);
-    ValidationResult updateSentenceCompletion(String questionId, String prompt, String sentence, String modelCompletion, List<com.persianlearning.dto.AlternativeCompletion> alternatives);
-    String getSentenceCompletionDeleteWarning(String questionId);
-    ValidationResult deleteSentenceCompletion(String questionId, boolean confirmed);
-    ValidationResult moveSentenceCompletionQuestion(String chapterId, String questionId, int direction);
-
-    // UC-08: Translation Questions
-    List<com.persianlearning.dto.QuestionDTO> getTranslationQuestions(String chapterId);
-    com.persianlearning.dto.TranslationQuestion getTranslationQuestion(String questionId);
-    List<com.persianlearning.dto.AlternativeAnswerDTO> getTranslationAlternatives(String questionId);
-    ValidationResult createTranslationQuestion(String chapterId, String prompt, String sourceText, String modelTranslation, List<com.persianlearning.dto.AlternativeTranslation> alternatives);
-    ValidationResult updateTranslationQuestion(String questionId, String prompt, String sourceText, String modelTranslation, List<com.persianlearning.dto.AlternativeTranslation> alternatives);
-    String getTranslationDeleteWarning(String questionId);
-    ValidationResult deleteTranslationQuestion(String questionId, boolean confirmed);
-    default boolean moveTranslationQuestionUp(String chapterId, String questionId) { return false; }
-    default boolean moveTranslationQuestionDown(String chapterId, String questionId) { return false; }
 }

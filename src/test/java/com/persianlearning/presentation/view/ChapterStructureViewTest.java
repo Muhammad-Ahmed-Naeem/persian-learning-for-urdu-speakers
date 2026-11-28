@@ -2,9 +2,10 @@ package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.bo.ChapterStructureBO;
 import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.ChapterComponent;
-import com.persianlearning.dto.ComponentType;
+import com.persianlearning.model.Chapter;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ComponentType;
+import com.persianlearning.presentation.controller.ChapterStructureController;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

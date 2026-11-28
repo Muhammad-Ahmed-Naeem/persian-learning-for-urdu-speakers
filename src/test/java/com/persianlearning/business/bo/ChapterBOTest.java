@@ -1,10 +1,10 @@
 package com.persianlearning.business.bo;
 
 import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.ChapterComponent;
-import com.persianlearning.dto.ComponentType;
-import com.persianlearning.dto.GlossaryEntry;
+import com.persianlearning.model.Chapter;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ComponentType;
+import com.persianlearning.model.GlossaryEntry;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

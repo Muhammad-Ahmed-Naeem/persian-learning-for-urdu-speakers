@@ -1,22 +1,21 @@
 package com.persianlearning.business.bo;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-
 import com.persianlearning.business.validation.ChapterValidator;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.facade.IDALFacade;
-import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterDTO;
+import com.persianlearning.model.Chapter;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 public class ChapterBO extends Observable {
 
     private IDALFacade dalFacade;
     private ChapterValidator validator;
-    private final List<Chapter> chapterSnapshot = new ArrayList<Chapter>();
 
     public ChapterBO(IDALFacade dalFacade) {
         this.dalFacade = dalFacade;
@@ -41,47 +40,23 @@ public class ChapterBO extends Observable {
             return ValidationResult.error("general", "Could not save chapter to database");
         }
 
-        chapterSnapshot.add(new Chapter(chapter.getChapterId(), chapter.getTitle()));
         notifyObservers();
         return ValidationResult.ok();
     }
 
-    public void publishChapters() {
-        chapterSnapshot.clear();
-        List<Chapter> loaded = dalFacade.getAllChapters();
-        if (loaded != null) {
-            for (int i = 0; i < loaded.size(); i++) {
-                Chapter chapter = loaded.get(i);
-                if (chapter != null) {
-                    chapterSnapshot.add(new Chapter(chapter.getChapterId(), chapter.getTitle()));
-                }
-            }
-        }
-        notifyObservers();
-    }
-
-    public List<Chapter> currentChapters() {
-        List<Chapter> copy = new ArrayList<Chapter>();
-        for (int i = 0; i < chapterSnapshot.size(); i++) {
-            Chapter chapter = chapterSnapshot.get(i);
-            copy.add(new Chapter(chapter.getChapterId(), chapter.getTitle()));
-        }
-        return copy;
-    }
-
     public List<Chapter> getAllChapters() {
-        return currentChapters();
+        return dalFacade.getAllChapters();
     }
 
     public List<ChapterDTO> getAllChapterDTOs() {
-        return currentChapterDTOs();
-    }
-
-    public List<ChapterDTO> currentChapterDTOs() {
-        List<ChapterDTO> dtos = new ArrayList<ChapterDTO>();
-        for (int i = 0; i < chapterSnapshot.size(); i++) {
-            Chapter chapter = chapterSnapshot.get(i);
-            dtos.add(new ChapterDTO(chapter.getChapterId(), chapter.getTitle()));
+        List<Chapter> chapters = getAllChapters();
+        List<ChapterDTO> dtos = new ArrayList<>();
+        if (chapters != null) {
+            for (Chapter c : chapters) {
+                if (c != null) {
+                    dtos.add(new ChapterDTO(c.getChapterId(), c.getTitle()));
+                }
+            }
         }
         return dtos;
     }
@@ -126,11 +101,6 @@ public class ChapterBO extends Observable {
             return ValidationResult.error("general", "Could not update chapter");
         }
 
-        for (int i = 0; i < chapterSnapshot.size(); i++) {
-            if (id.trim().equals(chapterSnapshot.get(i).getChapterId())) {
-                chapterSnapshot.get(i).setTitle(title.trim());
-            }
-        }
         notifyObservers();
         return ValidationResult.ok();
     }
@@ -158,11 +128,6 @@ public class ChapterBO extends Observable {
             return ValidationResult.error("general", "Could not delete chapter");
         }
 
-        for (int i = chapterSnapshot.size() - 1; i >= 0; i--) {
-            if (id.trim().equals(chapterSnapshot.get(i).getChapterId())) {
-                chapterSnapshot.remove(i);
-            }
-        }
         notifyObservers();
         return ValidationResult.ok();
     }

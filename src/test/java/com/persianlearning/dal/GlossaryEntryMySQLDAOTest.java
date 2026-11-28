@@ -1,9 +1,7 @@
 package com.persianlearning.dal;
 
-import com.persianlearning.dal.dao.mysql.ChapterMySQLDAO;
 import com.persianlearning.dal.dao.mysql.GlossaryEntryMySQLDAO;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.GlossaryEntry;
+import com.persianlearning.model.GlossaryEntry;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
@@ -20,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.*;
 public class GlossaryEntryMySQLDAOTest {
 
     private static GlossaryEntryMySQLDAO dao;
-    private static ChapterMySQLDAO chapters;
     private static final List<String> usedChapterIds = new ArrayList<>();
 
     private String chapterId;
@@ -29,12 +26,10 @@ public class GlossaryEntryMySQLDAOTest {
     @BeforeAll
     public static void setUpAll() {
         dao = new GlossaryEntryMySQLDAO();
-        chapters = new ChapterMySQLDAO();
-        String probeChapter = UUID.randomUUID().toString();
+        String probeChapter = "test-" + UUID.randomUUID();
         usedChapterIds.add(probeChapter);
-        boolean usable = chapters.addChapter(new Chapter(probeChapter, "Glossary probe"))
-                && dao.addEntry(new GlossaryEntry(
-                UUID.randomUUID().toString(), probeChapter, "probe", "probe"));
+        boolean usable = dao.addEntry(new GlossaryEntry(
+                UUID.randomUUID().toString(), probeChapter, "probe-" + UUID.randomUUID(), "probe"));
         // skip these if mysql isnt running, otherwise tests will fail
         Assumptions.assumeTrue(usable, "MySQL glossary_entry table not available - tests skipped");
     }
@@ -45,7 +40,6 @@ public class GlossaryEntryMySQLDAOTest {
         if (dao != null) {
             for (String id : usedChapterIds) {
                 dao.deleteEntriesByChapterId(id);
-                chapters.deleteChapter(id);
             }
         }
         usedChapterIds.clear();
@@ -65,9 +59,8 @@ public class GlossaryEntryMySQLDAOTest {
     }
 
     private String newChapterId() {
-        String id = UUID.randomUUID().toString();
+        String id = "test-" + UUID.randomUUID();
         usedChapterIds.add(id);
-        assertTrue(chapters.addChapter(new Chapter(id, "Glossary " + id.substring(0, 8))));
         return id;
     }
 

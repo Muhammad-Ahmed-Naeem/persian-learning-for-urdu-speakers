@@ -1,14 +1,14 @@
 package com.persianlearning.dal.dao.mysql;
 
+import com.persianlearning.dal.dao.IGlossaryEntryDAO; 
+import com.persianlearning.model.GlossaryEntry;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet; 
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-
-import com.persianlearning.dal.dao.IGlossaryEntryDAO;
-import com.persianlearning.dto.GlossaryEntry;
 
 public class GlossaryEntryMySQLDAO implements IGlossaryEntryDAO {
 

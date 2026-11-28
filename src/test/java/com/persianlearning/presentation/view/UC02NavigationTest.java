@@ -2,8 +2,10 @@ package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.ChapterComponent;
+import com.persianlearning.model.Chapter;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.presentation.controller.ChapterController;
+import com.persianlearning.presentation.controller.ChapterStructureController;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,27 +32,21 @@ public class UC02NavigationTest {
     private QuietChapterView chapters;
     private RecordingStructureView structure;
     private RecordingFacade facade;
-    private ChapterBO chapterBO;
 
     @BeforeEach public void setUp() throws Exception {
         facade = new RecordingFacade();
         facade.addChapter(new Chapter("chapter-1", "Same title"));
         facade.addChapter(new Chapter("chapter-2", "Same title"));
-        chapterBO = new ChapterBO(facade);
         onEdt(() -> {
             dashboard = new AdminView();
             chapters = new QuietChapterView();
             structure = new RecordingStructureView();
-            new ChapterController(chapterBO, chapters);
+            new ChapterController(new ChapterBO(facade), chapters).showChapterList();
             new ChapterStructureController(new ChapterStructureBO(facade), structure);
             dashboard.setChapterView(chapters);
             dashboard.setStructureView(structure);
             return null;
         });
-        chapterBO.addObserver(chapters);
-        chapterBO.addObserver(structure);
-        chapterBO.publishChapters();
-        onEdt(() -> null);
         facade.reads.set(0);
         facade.readOnEdt = false;
     }
@@ -64,10 +60,9 @@ public class UC02NavigationTest {
     @Test public void dashboardOpensTheDialogWithoutOpeningChapterManagement() throws Exception {
         open();
         assertFalse(chapters.visibleRequested);
-        assertEquals(1, structure.opens);
-        assertEquals(2, choices(structure).size());
+        assertEquals(1, structure.dialogCalls);
+        assertEquals(2, structure.choices.size());
         assertNull(structure.openedId);
-        assertEquals(0, facade.reads.get());
     }
 
     @Test public void chapterCrudControlsRemainOutsideTheSelectionDialog() throws Exception {
@@ -75,22 +70,22 @@ public class UC02NavigationTest {
         onEdt(() -> {
             for (String action : new String[]{"create", "rename", "delete", "refresh"}) {
                 assertNotNull(named(chapters.getChapterPanel(), "chapter." + action, JButton.class));
-                assertThrows(AssertionError.class, () -> named(structure.getEditorPanel(), "chapter." + action, JButton.class));
+                assertThrows(AssertionError.class, () -> named(structure.dialogPanel, "chapter." + action, JButton.class));
             }
             assertThrows(AssertionError.class, () -> named(chapters.getChapterPanel(), "chapter.structure", JButton.class));
-            assertThrows(AssertionError.class, () -> named(structure.getEditorPanel(), "chapter.title", JTextField.class));
+            assertThrows(AssertionError.class, () -> named(structure.dialogPanel, "chapter.title", JTextField.class));
             return null;
         });
     }
 
     @Test public void duplicateTitlesOpenTheChosenChapterByItsId() throws Exception {
+        structure.accept = true;
+        structure.selectedIndex = 1;
         open();
-        selectChoice(structure, 1);
         assertEquals("chapter-2", structure.openedId);
         assertEquals("Same title", structure.openedTitle);
         assertEquals("chapter-2", facade.lastComponentChapterId);
-        assertEquals(1, structure.opens);
-        assertEquals(0, facade.reads.get());
+        assertEquals(1, structure.dialogCalls);
     }
 
     @Test public void unsavedUc01RenameDoesNotBecomeTheUc02Title() throws Exception {
@@ -99,8 +94,8 @@ public class UC02NavigationTest {
             named(chapters.getChapterPanel(), "chapter.title", JTextField.class).setText("Unsaved rename");
             return null;
         });
+        structure.accept = true;
         open();
-        selectChoice(structure, 0);
         assertEquals("chapter-1", structure.openedId);
         assertEquals("Same title", structure.openedTitle);
     }
@@ -110,14 +105,11 @@ public class UC02NavigationTest {
         facade.deleteChapter("chapter-1");
         facade.updateChapter(new Chapter("chapter-2", "Renamed"));
         facade.addChapter(new Chapter("chapter-3", "New chapter"));
-        chapterBO.publishChapters();
-        onEdt(() -> null);
         open();
-        List<Chapter> refreshed = choices(structure);
-        assertEquals("chapter-2", refreshed.get(0).getChapterId());
-        assertEquals("Renamed", refreshed.get(0).getTitle());
-        assertEquals("chapter-3", refreshed.get(1).getChapterId());
-        assertEquals(1, facade.reads.get());
+        assertEquals("chapter-2", structure.choices.get(0).getChapterId());
+        assertEquals("Renamed", structure.choices.get(0).getTitle());
+        assertEquals("chapter-3", structure.choices.get(1).getChapterId());
+        assertEquals(2, facade.reads.get());
         assertNull(structure.openedId);
     }
 
@@ -125,8 +117,7 @@ public class UC02NavigationTest {
         open();
         assertEquals(0, facade.componentReads.get());
         assertNull(structure.openedId);
-        assertEquals(1, structure.opens);
-        assertEquals(0, facade.reads.get());
+        assertEquals(1, structure.dialogCalls);
     }
 
     @Test public void uc01SelectionIsUnchangedByTheUc02Dialog() throws Exception {
@@ -145,9 +136,8 @@ public class UC02NavigationTest {
             return null;
         });
         awaitEditor(structure);
-        assertEquals(1, structure.opens);
-        assertEquals(2, choices(structure).size());
-        assertEquals(0, facade.reads.get());
+        assertEquals(1, structure.dialogCalls);
+        assertEquals(2, structure.choices.size());
     }
 
     @Test public void disconnectingStructureViewDisablesTheDashboardAction() throws Exception {
@@ -155,41 +145,44 @@ public class UC02NavigationTest {
         assertFalse(onEdt(() -> named(dashboard.getDashboardPanel(), "admin.structure", JButton.class).isEnabled()));
         click(dashboard.getDashboardPanel(), "admin.structure");
         assertEquals(0, facade.reads.get());
-        assertEquals(0, structure.opens);
+        assertEquals(0, structure.dialogCalls);
     }
 
     @Test public void emptyLookupGuidesTheAdministratorToUc01() throws Exception {
         facade.reset();
-        chapterBO.publishChapters();
-        onEdt(() -> null);
         open();
-        assertTrue(status().contains("Manage Chapters"));
+        assertTrue(status().contains("Create a chapter in Manage Chapters (UC-01)"));
+        assertEquals(0, structure.dialogCalls);
         assertNull(structure.openedId);
-        assertEquals(0, facade.componentReads.get());
     }
 
     @Test public void aFailedLookupCanBeRetriedFromTheDashboard() throws Exception {
         facade.fail = true;
-        IllegalStateException failure = assertThrows(IllegalStateException.class, chapterBO::publishChapters);
-        assertTrue(failure.getMessage().contains("Simulated lookup failure"));
-        facade.fail = false;
-        facade.reads.set(0);
-        chapterBO.publishChapters();
-        onEdt(() -> null);
         open();
-        assertEquals(2, choices(structure).size());
-        assertEquals(1, facade.reads.get());
-        assertEquals(1, structure.opens);
+        assertTrue(status().contains("Could not load chapters"));
+        assertEquals(0, structure.dialogCalls);
+        facade.fail = false;
+        open();
+        assertEquals(1, structure.dialogCalls);
+        assertEquals(2, structure.choices.size());
     }
 
     @Test public void loadingRunsOffEdtAndRepeatedDashboardClicksDoNotDuplicateIt() throws Exception {
-        assertFalse(facade.readOnEdt);
-        click(dashboard.getDashboardPanel(), "admin.structure");
-        click(dashboard.getDashboardPanel(), "admin.structure");
-        awaitEditor(structure);
-        assertEquals(0, facade.reads.get());
-        assertEquals(2, structure.opens);
-        assertTrue(onEdt(() -> named(structure.getEditorPanel(), "structure.cancel", JButton.class).isEnabled()));
+        facade.started = new CountDownLatch(1);
+        facade.release = new CountDownLatch(1);
+        try {
+            click(dashboard.getDashboardPanel(), "admin.structure");
+            assertTrue(facade.started.await(3, TimeUnit.SECONDS));
+            assertFalse(facade.readOnEdt);
+            assertFalse(onEdt(() -> named(structure.getEditorPanel(), "structure.cancel", JButton.class).isEnabled()));
+            click(dashboard.getDashboardPanel(), "admin.structure");
+            assertEquals(1, facade.reads.get());
+            assertEquals(0, structure.dialogCalls);
+        } finally {
+            facade.release.countDown();
+            awaitEditor(structure);
+        }
+        assertEquals(1, structure.dialogCalls);
     }
 
     @Test public void replacingStructureViewChangesTheDashboardTarget() throws Exception {
@@ -201,8 +194,8 @@ public class UC02NavigationTest {
         });
         click(dashboard.getDashboardPanel(), "admin.structure");
         awaitEditor(replacement);
-        assertEquals(1, replacement.opens);
-        assertEquals(0, structure.opens);
+        assertEquals(1, replacement.dialogCalls);
+        assertEquals(0, structure.dialogCalls);
     }
 
     @Test public void clearingUc01SelectionPreventsAccidentalRenameOrDelete() throws Exception {
@@ -213,11 +206,10 @@ public class UC02NavigationTest {
             named(chapters.getChapterPanel(), "chapter.title", JTextField.class).setText("Wrong rename");
             return null;
         });
-        assertFalse(onEdt(() -> named(chapters.getChapterPanel(), "chapter.rename", JButton.class).isEnabled()));
-        assertFalse(onEdt(() -> named(chapters.getChapterPanel(), "chapter.delete", JButton.class).isEnabled()));
         click(chapters.getChapterPanel(), "chapter.rename");
-        click(chapters.getChapterPanel(), "chapter.delete");
+        assertTrue(chapters.message.contains("select a chapter"));
         assertEquals("Same title", facade.getChapterById("chapter-1").getTitle());
+        click(chapters.getChapterPanel(), "chapter.delete");
         assertEquals(0, chapters.deleteWarnings);
     }
 
@@ -230,45 +222,31 @@ public class UC02NavigationTest {
             return null;
         });
         assertEquals(0, facade.reads.get());
-        assertEquals(0, structure.opens);
+        assertEquals(0, structure.dialogCalls);
     }
 
     private void open() throws Exception { click(dashboard.getDashboardPanel(), "admin.structure"); awaitEditor(structure); }
     private String status() throws Exception { return onEdt(() -> named(structure.getEditorPanel(), "structure.status", JTextArea.class).getText()); }
 
-    private List<Chapter> choices(ChapterStructureView view) throws Exception {
-        return onEdt(() -> {
-            JComboBox<Chapter> combo = named(view.getEditorPanel(), "structure.chapterChooser", JComboBox.class);
-            List<Chapter> items = new ArrayList<Chapter>();
-            for (int index = 0; index < combo.getItemCount(); index++) {
-                items.add(combo.getItemAt(index));
-            }
-            return items;
-        });
-    }
-
-    private void selectChoice(ChapterStructureView view, int index) throws Exception {
-        onEdt(() -> {
-            JComboBox<Chapter> combo = named(view.getEditorPanel(), "structure.chapterChooser", JComboBox.class);
-            if (combo.getSelectedIndex() == index) {
-                Chapter chapter = combo.getItemAt(index);
-                view.openForChapter(chapter.getChapterId(), chapter.getTitle());
-            } else {
-                combo.setSelectedIndex(index);
-            }
-            return null;
-        });
-        awaitEditor(view);
-    }
-
     private static class RecordingStructureView extends ChapterStructureView {
-        private int opens;
+        private boolean accept;
+        private int selectedIndex;
+        private int dialogCalls;
+        private JPanel dialogPanel;
+        private List<Chapter> choices;
         private String openedId;
         private String openedTitle;
 
-        @Override public void openChapterSelection() {
-            opens++;
-            super.openChapterSelection();
+        @Override @SuppressWarnings("unchecked")
+        protected boolean confirmChapterSelection(JPanel panel) {
+            assertTrue(SwingUtilities.isEventDispatchThread());
+            dialogCalls++;
+            dialogPanel = panel;
+            JComboBox<Chapter> combo = (JComboBox<Chapter>) named(panel, "structure.chapterChoice", JComboBox.class);
+            choices = new ArrayList<>();
+            for (int index = 0; index < combo.getItemCount(); index++) { choices.add(combo.getItemAt(index)); }
+            combo.setSelectedIndex(selectedIndex);
+            return accept;
         }
 
         @Override public void openForChapter(String id, String title) {

@@ -1,7 +1,7 @@
 package com.persianlearning.dal;
 
 import com.persianlearning.dal.dao.mysql.ChapterMySQLDAO;
-import com.persianlearning.dto.Chapter;
+import com.persianlearning.model.Chapter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

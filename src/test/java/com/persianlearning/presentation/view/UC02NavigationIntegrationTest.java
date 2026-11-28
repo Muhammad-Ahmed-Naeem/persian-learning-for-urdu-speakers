@@ -7,9 +7,11 @@ import com.persianlearning.dal.dao.mysql.ChapterMySQLDAO;
 import com.persianlearning.dal.dao.mysql.GlossaryEntryMySQLDAO;
 import com.persianlearning.dal.dao.mysql.MySQLConnectionFactory;
 import com.persianlearning.dal.facade.DALFacade;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.ChapterComponent;
-import com.persianlearning.dto.ComponentType;
+import com.persianlearning.model.Chapter;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ComponentType;
+import com.persianlearning.presentation.controller.ChapterController;
+import com.persianlearning.presentation.controller.ChapterStructureController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -47,7 +49,6 @@ public class UC02NavigationIntegrationTest {
     private DiscardingStructureView structure;
     private JPanel structurePanel;
     private ChapterController chapterController;
-    private ChapterBO chapterBO;
     private ChapterMySQLDAO chapterDAO;
     private ChapterComponentMySQLDAO componentDAO;
 
@@ -64,22 +65,18 @@ public class UC02NavigationIntegrationTest {
                 new ChapterComponent(UUID.randomUUID().toString(), chapterId, ComponentType.EXAMPLES, 0, "سلام — اردو مثال"),
                 new ChapterComponent(UUID.randomUUID().toString(), chapterId, ComponentType.GLOSSARY, 1, ""))));
         DALFacade facade = new DALFacade(chapterDAO, componentDAO, new GlossaryEntryMySQLDAO());
-        chapterBO = new ChapterBO(facade);
         onEdt(() -> {
             dashboard = new AdminView();
             chapters = new QuietChapterView();
             structure = new DiscardingStructureView();
-            chapterController = new ChapterController(chapterBO, chapters);
+            chapterController = new ChapterController(new ChapterBO(facade), chapters);
             new ChapterStructureController(new ChapterStructureBO(facade), structure);
             structurePanel = structure.getEditorPanel();
             dashboard.setChapterView(chapters);
             dashboard.setStructureView(structure);
+            chapterController.showChapterList();
             return null;
         });
-        chapterBO.addObserver(chapters);
-        chapterBO.addObserver(structure);
-        chapterBO.publishChapters();
-        onEdt(() -> null);
     }
 
     @AfterEach
@@ -231,8 +228,6 @@ public class UC02NavigationIntegrationTest {
         String otherComponentId = UUID.randomUUID().toString();
         assertTrue(componentDAO.saveStructure(otherId, Arrays.asList(
                 new ChapterComponent(otherComponentId, otherId, ComponentType.GLOSSARY, 0, ""))));
-        chapterBO.publishChapters();
-        onEdt(() -> null);
         List<ChapterComponent> original = componentDAO.getComponentsByChapterId(chapterId);
         openFromDashboard(chapterId);
         selectStructureType("available", ComponentType.PERSIAN_DIALOGUE);
@@ -252,20 +247,10 @@ public class UC02NavigationIntegrationTest {
 
     private void openFromDashboard(String id) throws Exception {
         onEdt(() -> {
+            structure.requestedChapterId = id;
+            structure.acceptSelection = true;
             named(dashboard.getDashboardPanel(), "admin.structure", JButton.class).doClick(0);
-            JComboBox<Chapter> choices = named(structure.getEditorPanel(), "structure.chapterChooser", JComboBox.class);
-            for (int index = 0; index < choices.getItemCount(); index++) {
-                Chapter chapter = choices.getItemAt(index);
-                if (id.equals(chapter.getChapterId())) {
-                    if (choices.getSelectedIndex() == index) {
-                        structure.openForChapter(chapter.getChapterId(), chapter.getTitle());
-                    } else {
-                        choices.setSelectedIndex(index);
-                    }
-                    return null;
-                }
-            }
-            throw new AssertionError("Fixture chapter is not present in the chapter chooser");
+            return null;
         });
         awaitEditor(structure);
     }

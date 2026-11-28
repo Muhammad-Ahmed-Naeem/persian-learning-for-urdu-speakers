@@ -1,5 +1,10 @@
 package com.persianlearning.dal.dao.mysql;
 
+import com.persianlearning.dal.dao.IChapterComponentDAO;
+import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ComponentType;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -12,11 +17,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import com.persianlearning.dal.dao.IChapterComponentDAO;
-import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.dto.ChapterComponent;
-import com.persianlearning.dto.ComponentType;
 
 public class ChapterComponentMySQLDAO implements IChapterComponentDAO {
 

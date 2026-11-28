@@ -1,18 +1,16 @@
 package com.persianlearning.business.bo;
 
+import com.persianlearning.business.validation.GlossaryValidator;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.facade.IDALFacade;
+import com.persianlearning.model.Chapter;
+import com.persianlearning.model.GlossaryEntry;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.persianlearning.business.validation.GlossaryValidator;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dal.facade.IDALFacade;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.GlossaryEntry;
-import com.persianlearning.patterns.observer.Observable;
-import com.persianlearning.patterns.observer.Observer;
-
-public class GlossaryBO extends Observable {
+public class GlossaryBO {
 	//using a string so i dont have to baar baar re write this 
     private static final String DUPLICATE_MESSAGE ="This Persian word already exists in the glossary. Please enter a different word.";
 
@@ -63,7 +61,6 @@ public class GlossaryBO extends Observable {
         if (!saved) {
             return ValidationResult.error("general", "Could not save glossary entry");
         }
-        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -116,7 +113,6 @@ public class GlossaryBO extends Observable {
         if (!saved) {
             return ValidationResult.error("general", "Could not update glossary entry");
         }
-        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -143,7 +139,6 @@ public class GlossaryBO extends Observable {
         if (!deleted) {
             return ValidationResult.error("general", "Could not delete glossary entry");
         }
-        notifyObservers();
         return ValidationResult.ok();
     }
 
@@ -158,10 +153,5 @@ public class GlossaryBO extends Observable {
 
     private boolean isBlank(String text) {
         return text == null || text.trim().isEmpty();
-    }
-
-    @Override
-    protected void dispatch(Observer observer) {
-        observer.update(this);
     }
 }

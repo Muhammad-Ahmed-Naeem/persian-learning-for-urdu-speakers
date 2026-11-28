@@ -1,11 +1,15 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ComponentType;
+import com.persianlearning.presentation.controller.ChapterContentController;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -15,18 +19,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
-
-import com.persianlearning.business.bo.ChapterBO;
-import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.state.ScreenContext;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.ChapterComponent;
-import com.persianlearning.dto.ComponentType;
-import com.persianlearning.patterns.observer.Observable;
-import com.persianlearning.patterns.observer.Observer;
-import com.persianlearning.presentation.view.ChapterContentController;
-
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -35,7 +27,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class ChapterContentView implements Observer {
+public class ChapterContentView {
 
     private IBusinessFacade businessFacade;
     private ChapterContentController controller;
@@ -49,9 +41,6 @@ public class ChapterContentView implements Observer {
     private JButton saveButton;
     private JButton removeButton;
     private JButton closeButton;
-    private JComboBox<Chapter> chapterChooser;
-    private boolean suppressChapterChoice;
-    private final ScreenContext contentState = new ScreenContext();
 
     private List<ChapterComponent> currentComponents;
     private String selectedComponentId;
@@ -84,41 +73,7 @@ public class ChapterContentView implements Observer {
         chapterLabel.setForeground(AppTheme.ACCENT);
         topBar.add(closeButton,   BorderLayout.WEST);
         topBar.add(chapterLabel,  BorderLayout.CENTER);
-
-        chapterChooser = new JComboBox<Chapter>();
-        chapterChooser.setName("content.chapterChooser");
-        chapterChooser.setRenderer(new javax.swing.DefaultListCellRenderer() {
-            @Override
-            public java.awt.Component getListCellRendererComponent(
-                    javax.swing.JList<?> source, Object value, int index, boolean selected, boolean focused) {
-                javax.swing.JLabel label = (javax.swing.JLabel) super.getListCellRendererComponent(
-                        source, value, index, selected, focused);
-                if (value instanceof Chapter) {
-                    label.setText(((Chapter) value).getTitle());
-                }
-                return label;
-            }
-        });
-        chapterChooser.addActionListener(event -> {
-            if (suppressChapterChoice) {
-                return;
-            }
-            Chapter selected = (Chapter) chapterChooser.getSelectedItem();
-            if (selected != null) {
-                openForChapter(selected.getChapterId(), selected.getTitle());
-            }
-        });
-        JPanel chooserRow = new JPanel(new BorderLayout(8, 0));
-        chooserRow.setBackground(AppTheme.BG_PAGE);
-        chooserRow.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
-        chooserRow.add(AppTheme.captionLabel("Chapter"), BorderLayout.WEST);
-        chooserRow.add(chapterChooser, BorderLayout.CENTER);
-
-        JPanel north = new JPanel(new BorderLayout());
-        north.setOpaque(false);
-        north.add(topBar, BorderLayout.NORTH);
-        north.add(chooserRow, BorderLayout.SOUTH);
-        mainPanel.add(north, BorderLayout.NORTH);
+        mainPanel.add(topBar, BorderLayout.NORTH);
 
         
         listModel = new DefaultListModel<>();
@@ -134,22 +89,20 @@ public class ChapterContentView implements Observer {
                     ChapterComponent selected = currentComponents.get(index);
                     selectedComponentId = selected.getComponentId();
                     if (selected.getType() == ComponentType.GLOSSARY) {
-                        contentArea.setText("");
-                        contentState.glossary();
+                        contentArea.setText(""); contentArea.setEnabled(false);
+                        saveButton.setEnabled(false); removeButton.setEnabled(false);
                         statusLabel.setText("Glossary content is managed in UC-04.");
                     } else {
+                        contentArea.setEnabled(true);
                         contentArea.setText(selected.getContent() == null ? "" : selected.getContent());
-                        contentState.select(index, currentComponents.size());
-                        boolean hasContent = selected.getContent() != null && !selected.getContent().trim().isEmpty();
-                        contentState.child(hasContent ? 0 : -1, hasContent ? 1 : 0);
+                        saveButton.setEnabled(true);
+                        removeButton.setEnabled(selected.getContent() != null && !selected.getContent().trim().isEmpty());
                         statusLabel.setText("Select a component and edit its content.");
                     }
-                    applyContentState();
                 } else {
                     selectedComponentId = null;
-                    contentArea.setText("");
-                    contentState.clear();
-                    applyContentState();
+                    contentArea.setText(""); contentArea.setEnabled(false);
+                    saveButton.setEnabled(false); removeButton.setEnabled(false);
                 }
             }
         });
@@ -198,10 +151,8 @@ public class ChapterContentView implements Observer {
 
         saveButton   = AppTheme.primaryButton("Save Content");
         removeButton = AppTheme.secondaryButton("Remove Content");
-        saveButton.setName("content.save");
-        removeButton.setName("content.remove");
-        contentState.clear();
-        applyContentState();
+        saveButton.setName("content.save");     saveButton.setEnabled(false);
+        removeButton.setName("content.remove"); removeButton.setEnabled(false);
 
         saveButton.addActionListener(e -> {
             if (businessFacade != null && selectedComponentId != null) {
@@ -273,13 +224,6 @@ public class ChapterContentView implements Observer {
         this.onBack = onBack;
     }
 
-    public void showView() {
-        if (frame != null) {
-            frame.setVisible(true);
-            frame.toFront();
-        }
-    }
-
     public void openForChapter(String id, String title) {
         if (id == null || id.trim().isEmpty()) {
             throw new IllegalArgumentException("Chapter ID is required.");
@@ -297,9 +241,10 @@ public class ChapterContentView implements Observer {
         chapterLabel.setText(displayTitle);
 
         contentArea.setText("");
+        contentArea.setEnabled(false);
         selectedComponentId = null;
-        contentState.clear();
-        applyContentState();
+        saveButton.setEnabled(false);
+        removeButton.setEnabled(false);
         statusLabel.setText("Loading components...");
 
         if (frame != null) {
@@ -344,8 +289,9 @@ public class ChapterContentView implements Observer {
         listModel.clear();
         selectedComponentId = null;
         contentArea.setText("");
-        contentState.clear();
-        applyContentState();
+        contentArea.setEnabled(false);
+        saveButton.setEnabled(false);
+        removeButton.setEnabled(false);
      // list k message ko update karna hai
         for (ChapterComponent c : currentComponents) {
             String suffix = " (empty)";
@@ -364,12 +310,6 @@ public class ChapterContentView implements Observer {
         } else {
             statusLabel.setText("Select a component to edit its content.");
         }
-    }
-
-    private void applyContentState() {
-        contentArea.setEnabled(contentState.fieldsEnabled());
-        saveButton.setEnabled(contentState.canEdit());
-        removeButton.setEnabled(contentState.canRemoveChild());
     }
 
     public void displayMessage(String message) {
@@ -434,46 +374,5 @@ public class ChapterContentView implements Observer {
         if (type == ComponentType.GLOSSARY) 
         	return "Glossary";
         return type.name();
-    }
-
-    @Override
-    public void update(Observable subject) {
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            if (subject instanceof ChapterBO) {
-                applyChapterNotice((ChapterBO) subject);
-                return;
-            }
-            if (chapterId != null && businessFacade != null) {
-                openForChapter(chapterId, chapterTitle == null ? "" : chapterTitle);
-            }
-        });
-    }
-
-    private void applyChapterNotice(ChapterBO source) {
-        List<Chapter> chapters = source.currentChapters();
-        String keep = chapterId;
-        suppressChapterChoice = true;
-        chapterChooser.removeAllItems();
-        Chapter match = null;
-        for (int i = 0; i < chapters.size(); i++) {
-            Chapter chapter = chapters.get(i);
-            chapterChooser.addItem(chapter);
-            if (keep != null && keep.equals(chapter.getChapterId())) {
-                match = chapter;
-            }
-        }
-        if (match != null) {
-            chapterChooser.setSelectedItem(match);
-            chapterTitle = match.getTitle();
-            chapterLabel.setText(match.getTitle());
-        } else if (keep != null) {
-            chapterId = null;
-            chapterTitle = null;
-            chapterLabel.setText("No chapter selected");
-            contentState.clear();
-            applyContentState();
-            statusLabel.setText("The selected chapter was removed.");
-        }
-        suppressChapterChoice = false;
     }
 }

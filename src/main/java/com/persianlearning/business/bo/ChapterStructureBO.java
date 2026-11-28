@@ -1,5 +1,13 @@
 package com.persianlearning.business.bo;
 
+import com.persianlearning.business.validation.StructureValidator;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.dal.facade.IDALFacade;
+import com.persianlearning.model.Chapter;
+import com.persianlearning.model.ChapterComponent;
+import com.persianlearning.model.ComponentType;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -9,17 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import com.persianlearning.business.validation.StructureValidator;
-import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dal.exception.DataAccessException;
-import com.persianlearning.dal.facade.IDALFacade;
-import com.persianlearning.dto.Chapter;
-import com.persianlearning.dto.ChapterComponent;
-import com.persianlearning.dto.ComponentType;
-import com.persianlearning.patterns.observer.Observable;
-import com.persianlearning.patterns.observer.Observer;
-
-public class ChapterStructureBO extends Observable {
+public class ChapterStructureBO {
     private final IDALFacade dalFacade;
     private final StructureValidator validator;
 
@@ -107,12 +105,6 @@ public class ChapterStructureBO extends Observable {
                     "general", "Could not configure the chapter structure. Please try again.");
         }
 
-        notifyObservers();
         return ValidationResult.ok();
-    }
-
-    @Override
-    protected void dispatch(Observer observer) {
-        observer.update(this);
     }
 }
