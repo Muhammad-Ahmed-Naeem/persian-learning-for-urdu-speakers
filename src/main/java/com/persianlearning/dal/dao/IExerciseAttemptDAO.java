@@ -11,6 +11,10 @@ import com.persianlearning.dto.Question;
 
 // UC-11 DAO interface: Exercise Attempt Question Loading
 public interface IExerciseAttemptDAO {
+    /**
+     * Reads a chapter's questions for its enabled exercise types, in saved display order.
+     * The business layer checks the type-specific content needed to start an attempt.
+     */
     List<Question> loadConfiguredQuestionsForAttempt(String chapterId);
     List<McqOption> loadMcqOptions(String questionId);
     List<MatchingPair> loadMatchingPairs(String questionId);
