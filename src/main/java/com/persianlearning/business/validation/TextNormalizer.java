@@ -33,7 +33,7 @@ public class TextNormalizer {
         result = result.replace('\u0629', '\u0647');
 
         // 6. remove ignorable punctuation marks including persian comma and question marks
-        result = result.replaceAll("[\u060C\u061B\u061F.,!?;:\"'\\-()[\\]{}«»]", " ");
+        result = result.replaceAll("[\\p{Punct}\u060C\u061B\u061F«»]", " ");
 
         // 4 and 5. replace repeated whitespace with single space and trim
         result = result.replaceAll("\\s+", " ");
