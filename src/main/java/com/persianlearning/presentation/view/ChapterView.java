@@ -10,6 +10,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 import javax.swing.ListSelectionModel;
 
 import com.persianlearning.business.bo.ChapterBO;
@@ -24,6 +26,7 @@ import com.persianlearning.presentation.view.ChapterController;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +42,7 @@ public class ChapterView implements Observer {
     private DefaultListModel<String> listModel;
     private JList<String> chapterList;
     private JTextField titleField;
+    private JLabel chapterHeading;
     private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
@@ -65,7 +69,7 @@ public class ChapterView implements Observer {
             if (frame != null) frame.setVisible(false);
             if (onBack != null) onBack.run();
         });
-        JLabel title = AppTheme.headingLabel("Manage Chapters");
+        JLabel title = AppTheme.headingLabel("Chapter workspace");
         title.setForeground(AppTheme.ACCENT);
         topBar.add(backBtn, BorderLayout.WEST);
         topBar.add(title,   BorderLayout.CENTER);
@@ -135,7 +139,9 @@ public class ChapterView implements Observer {
         JPanel inputPanel = new JPanel(new BorderLayout(8, 8));
         inputPanel.setOpaque(false);
         inputPanel.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
-        inputPanel.add(AppTheme.captionLabel("CHAPTER TITLE"), BorderLayout.NORTH);
+        JLabel fieldLabel = AppTheme.captionLabel("Chapter title");
+        fieldLabel.setLabelFor(titleField);
+        inputPanel.add(fieldLabel, BorderLayout.NORTH);
         inputPanel.add(titleField, BorderLayout.CENTER);
 
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -158,10 +164,13 @@ public class ChapterView implements Observer {
                 if (index >= 0 && currentChapters != null && index < currentChapters.size()) {
                     ChapterDTO selected = currentChapters.get(index);
                     selectedChapterId = selected.getChapterId();
+                    chapterHeading.setText(selected.getTitle());
                     titleField.setText(selected.getTitle());
                     chapterState.select(index, currentChapters.size());
                 } else {
                     selectedChapterId = null;
+                    titleField.setText("");
+                    chapterHeading.setText("Chapter overview");
                     chapterState.clear();
                 }
                 applyChapterState();
@@ -177,17 +186,34 @@ public class ChapterView implements Observer {
         centerPanel.add(AppTheme.captionLabel("ALL CHAPTERS"), BorderLayout.NORTH);
         centerPanel.add(listScroll, BorderLayout.CENTER);
 
-        JPanel northStack = new JPanel(new BorderLayout(0, 0));
-        northStack.setOpaque(false);
-        northStack.add(topBar, BorderLayout.NORTH);
-        northStack.add(inputPanel, BorderLayout.CENTER);
-        mainPanel.add(northStack, BorderLayout.NORTH);
-        mainPanel.add(centerPanel, BorderLayout.CENTER);
+        chapterList.getAccessibleContext().setAccessibleName("Chapters");
+        centerPanel.setPreferredSize(new Dimension(250, 320));
+        centerPanel.setMinimumSize(new Dimension(130, 160));
+
+        chapterHeading = AppTheme.headingLabel("Chapter overview");
+        chapterHeading.setFont(AppTheme.FONT_RTL.deriveFont(java.awt.Font.BOLD, 24f));
+        chapterHeading.setBorder(BorderFactory.createEmptyBorder(12, 16, 8, 16));
+        JPanel overview = new JPanel(new BorderLayout());
+        overview.setBackground(AppTheme.BG_PANEL);
+        overview.add(inputPanel, BorderLayout.NORTH);
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("Overview", overview);
+        JPanel detail = new JPanel(new BorderLayout());
+        detail.setOpaque(false);
+        detail.add(chapterHeading, BorderLayout.NORTH);
+        detail.add(tabs, BorderLayout.CENTER);
+        JSplitPane workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
+        workspace.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 16));
+        workspace.setResizeWeight(0.25);
+        workspace.setContinuousLayout(true);
+        mainPanel.add(topBar, BorderLayout.NORTH);
+        mainPanel.add(workspace, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Manage Chapters - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            frame.setSize(640, 520);
+            frame.setMinimumSize(new Dimension(760, 440));
+            frame.setSize(1000, 620);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }
@@ -231,6 +257,11 @@ public class ChapterView implements Observer {
 
     // Display list using ChapterDTO (Presentation Layer decouples from Chapter domain model)
     public void displayChapterList(List<ChapterDTO> chapters) {
+        String previousId = selectedChapterId;
+        String draft = titleField.getText();
+        int previousIndex = chapterList.getSelectedIndex();
+        boolean editingTitle = previousIndex >= 0
+                && !draft.equals(currentChapters.get(previousIndex).getTitle());
         this.currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
         listModel.clear();
         selectedChapterId = null;
@@ -238,6 +269,10 @@ public class ChapterView implements Observer {
         applyChapterState();
         for (ChapterDTO c : currentChapters) {
             listModel.addElement(c.getTitle());
+            if (previousId != null && previousId.equals(c.getChapterId())) {
+                chapterList.setSelectedIndex(listModel.size() - 1);
+                if (editingTitle) titleField.setText(draft);
+            }
         }
     }
 

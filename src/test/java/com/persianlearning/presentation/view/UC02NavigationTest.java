@@ -3,6 +3,7 @@ package com.persianlearning.presentation.view;
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterStructureBO;
 import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.AfterEach;
@@ -203,6 +204,26 @@ public class UC02NavigationTest {
         awaitEditor(replacement);
         assertEquals(1, replacement.opens);
         assertEquals(0, structure.opens);
+    }
+
+    @Test public void overviewKeepsTheSelectedIdAndDraftAcrossRefreshAndClearsDeletedSelection() throws Exception {
+        onEdt(() -> {
+            JPanel panel = chapters.getChapterPanel();
+            JList<?> list = named(panel, "chapter.list", JList.class);
+            JTextField title = named(panel, "chapter.title", JTextField.class);
+            list.setSelectedIndex(1);
+            title.setText("Draft title");
+            ChapterDTO first = new ChapterDTO("chapter-1", "Same title");
+            ChapterDTO second = new ChapterDTO("chapter-2", "Same title");
+            chapters.displayChapterList(java.util.Arrays.asList(second, first));
+            assertEquals(0, list.getSelectedIndex());
+            assertEquals("Draft title", title.getText());
+            chapters.displayChapterList(java.util.Collections.singletonList(first));
+            assertEquals(-1, list.getSelectedIndex());
+            assertEquals("", title.getText());
+            assertFalse(named(panel, "chapter.delete", JButton.class).isEnabled());
+            return null;
+        });
     }
 
     @Test public void clearingUc01SelectionPreventsAccidentalRenameOrDelete() throws Exception {
