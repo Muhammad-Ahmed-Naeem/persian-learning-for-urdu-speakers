@@ -69,7 +69,7 @@ public class AppMain {
             IDALFacade dalFacade = new DALFacade(
                     chapterDAO, componentDAO, glossaryDAO,
                     questionDAO, mcqOptionDAO, matchingPairDAO, alternativeAnswerDAO, exerciseConfigDAO,
-                    factory.createLearnerChapterDAO(), null, null
+                    factory.createLearnerChapterDAO(), factory.createExerciseAttemptDAO(), null
             );
 
             // 2. Business Objects (encapsulated in BLL)

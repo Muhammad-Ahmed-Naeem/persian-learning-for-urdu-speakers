@@ -9,6 +9,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -28,6 +30,7 @@ public class ExerciseAttemptViewTest {
     public void setUp() {
         dalFacade = new InMemoryDALFacade();
         dalFacade.addChapter(new Chapter(CH_ID, CH_TITLE));
+        dalFacade.saveConfiguredTypes(CH_ID, Arrays.asList(ExerciseType.TRANSLATION, ExerciseType.PERSIAN_TYPING));
 
         ChapterBO chapterBO = new ChapterBO(dalFacade);
         ChapterStructureBO structureBO = new ChapterStructureBO(dalFacade);
