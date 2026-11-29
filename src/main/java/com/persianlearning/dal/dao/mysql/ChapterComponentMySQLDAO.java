@@ -189,7 +189,7 @@ public class ChapterComponentMySQLDAO implements IChapterComponentDAO {
         }
     }
 
-    private List<ChapterComponent> loadComponents(Connection connection, String chapterId,
+    static List<ChapterComponent> loadComponents(Connection connection, String chapterId,
                                                  boolean forUpdate) throws SQLException {
         String sql = "SELECT component_id, chapter_id, component_type, order_index, content "
                 + "FROM chapter_component WHERE chapter_id = ? ORDER BY order_index ASC"
@@ -206,7 +206,7 @@ public class ChapterComponentMySQLDAO implements IChapterComponentDAO {
         }
     }
 
-    private ChapterComponent readComponent(ResultSet rows) throws SQLException {
+    private static ChapterComponent readComponent(ResultSet rows) throws SQLException {
         String typeName = rows.getString("component_type");
         ComponentType type;
         try {

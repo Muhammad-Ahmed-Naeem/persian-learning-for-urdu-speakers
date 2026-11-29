@@ -502,7 +502,7 @@ public class QuestionMySQLDAO implements IQuestionDAO {
         }
     }
 
-    private Question mapRow(ResultSet rs) throws SQLException {
+    static Question mapRow(ResultSet rs) throws SQLException {
         String id = rs.getString("question_id");
         String chapterId = rs.getString("chapter_id");
         ExerciseType type = ExerciseType.valueOf(rs.getString("exercise_type"));

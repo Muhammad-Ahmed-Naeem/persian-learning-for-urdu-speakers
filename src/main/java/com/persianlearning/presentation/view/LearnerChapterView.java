@@ -1,9 +1,9 @@
 package com.persianlearning.presentation.view;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JEditorPane;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -11,26 +11,52 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
+import javax.swing.JTextPane;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 
 import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterComponent;
+import com.persianlearning.dto.ComponentType;
+import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
 
 import java.awt.BorderLayout;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
 
-// UC-10 View: Browse, Select, and Read a Chapter UI Skeleton
+// UC-10 View: Browse, select, and read a chapter
 public class LearnerChapterView implements Observer {
+
+    private static final String SELECT_CHAPTER = "براہ کرم مطالعہ کے لیے سبق منتخب کریں";
+    private static final String NO_CHAPTERS = "ابھی کوئی سبق دستیاب نہیں ہے۔";
+    private static final String LOAD_ERROR = "اسباق لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔";
+    private static final String READING_LOAD = "سبق کا مواد لوڈ ہو رہا ہے…";
+    private static final String READING_ERROR = "سبق کا مواد لوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔";
+    private static final String NO_READING = "اس سبق کا مطالعہ مواد ابھی دستیاب نہیں ہے۔";
+    private static final String NO_SECTION_TEXT = "اس حصے کا مواد ابھی دستیاب نہیں ہے۔";
+    private static final String GLOSSARY_LOADING = "فرہنگ لوڈ ہو رہی ہے…";
+    private static final String GLOSSARY_EMPTY = "اس سبق کی فرہنگ میں ابھی کوئی لفظ دستیاب نہیں ہے۔";
+    private static final String GLOSSARY_ERROR = "فرہنگ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
+    private static final String EXERCISE_LOADING = "مشق کی دستیابی جانچی جا رہی ہے…";
+    private static final String EXERCISE_UNAVAILABLE = "اس سبق کی مشق ابھی دستیاب نہیں ہے۔";
+    private static final String EXERCISE_ERROR = "مشق کی دستیابی معلوم نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -38,24 +64,30 @@ public class LearnerChapterView implements Observer {
 
     private DefaultListModel<Chapter> chaptersModel;
     private JList<Chapter> chaptersList;
+    private JLabel chapterListStatusLabel;
 
     private JLabel selectedChapterLabel;
-    private JPanel readingContentPanel;
-    private JScrollPane readingScrollPane;
+    private JTextPane readingPane;
 
     private DefaultTableModel glossaryModel;
     private JTable glossaryTable;
+    private JLabel glossaryStatusLabel;
 
     private JButton btnProceedToExercise;
     private JButton btnBack;
-    private JLabel statusLabel;
+    private JLabel readingStatusLabel;
+    private JLabel exerciseStatusLabel;
 
     private String selectedChapterId;
     private String selectedChapterTitle;
     private Runnable onBack;
     private Runnable onProceedToExercise;
-
-    private final ScreenContext screenState = new ScreenContext();
+    private boolean portalOpen;
+    private boolean refreshingChapterList;
+    private SwingWorker<List<Chapter>, Void> chapterLoader;
+    private SwingWorker<List<ChapterComponent>, Void> readingLoader;
+    private SwingWorker<List<GlossaryEntry>, Void> glossaryLoader;
+    private SwingWorker<Boolean, Void> exerciseAvailabilityLoader;
 
     public LearnerChapterView() {
         initUI();
@@ -91,7 +123,10 @@ public class LearnerChapterView implements Observer {
 
         JLabel titleLabel = AppTheme.headingLabel("مطالعہ اسباق (شعبہ زبان آموز)");
         titleLabel.setForeground(AppTheme.ACCENT);
-        selectedChapterLabel = AppTheme.captionLabel("سبق پڑھنے کے لیے بائیں جانب فہرست میں سے انتخاب کریں");
+        selectedChapterLabel = AppTheme.captionLabel(SELECT_CHAPTER);
+        selectedChapterLabel.setFont(AppTheme.FONT_RTL);
+        selectedChapterLabel.setHorizontalAlignment(JLabel.RIGHT);
+        selectedChapterLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 
         JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 2));
         titleBlock.setOpaque(false);
@@ -149,13 +184,18 @@ public class LearnerChapterView implements Observer {
         });
 
         chaptersList.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && !refreshingChapterList) {
                 onChapterSelected();
             }
         });
 
         JScrollPane chaptersScroll = new JScrollPane(chaptersList);
         leftPanel.add(chaptersScroll, BorderLayout.CENTER);
+        chapterListStatusLabel = AppTheme.captionLabel(SELECT_CHAPTER);
+        chapterListStatusLabel.setFont(AppTheme.FONT_RTL.deriveFont(13f));
+        chapterListStatusLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        chapterListStatusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        leftPanel.add(chapterListStatusLabel, BorderLayout.SOUTH);
         splitPane.setLeftComponent(leftPanel);
 
         // Right: Reading and Content
@@ -166,11 +206,24 @@ public class LearnerChapterView implements Observer {
                 BorderFactory.createEmptyBorder(10, 12, 10, 12)
         ));
 
-        readingContentPanel = new JPanel();
-        readingContentPanel.setLayout(new BoxLayout(readingContentPanel, BoxLayout.Y_AXIS));
-        readingContentPanel.setOpaque(false);
+        readingPane = new JTextPane() {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return true;
+            }
+        };
+        readingPane.setEditable(false);
+        readingPane.setOpaque(false);
+        readingPane.setFont(AppTheme.FONT_RTL.deriveFont(16f));
+        readingPane.setForeground(AppTheme.TEXT_PRIMARY);
+        readingPane.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+        readingPane.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        readingPane.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        readingPane.getAccessibleContext().setAccessibleName("سبق کا مطالعہ مواد");
+        showReadingMessage(SELECT_CHAPTER);
 
-        readingScrollPane = new JScrollPane(readingContentPanel);
+        JScrollPane readingScrollPane = new JScrollPane(readingPane);
+        readingScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         readingScrollPane.setBorder(null);
         readingScrollPane.setOpaque(false);
         readingScrollPane.getViewport().setOpaque(false);
@@ -191,20 +244,32 @@ public class LearnerChapterView implements Observer {
         glossaryTable.setFont(AppTheme.FONT_RTL);
         glossaryTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         glossaryTable.setRowHeight(24);
+        glossaryTable.getAccessibleContext().setAccessibleName("سبق کی فرہنگ");
+        DefaultTableCellRenderer glossaryCell = new DefaultTableCellRenderer();
+        glossaryCell.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        glossaryCell.setHorizontalAlignment(SwingConstants.RIGHT);
+        glossaryTable.setDefaultRenderer(Object.class, glossaryCell);
+
         JScrollPane glossaryScroll = new JScrollPane(glossaryTable);
         glossaryScroll.setPreferredSize(new Dimension(400, 110));
         glossaryPanel.add(glossaryScroll, BorderLayout.CENTER);
+
+        glossaryStatusLabel = AppTheme.captionLabel(" ");
+        glossaryStatusLabel.setFont(AppTheme.FONT_RTL.deriveFont(13f));
+        glossaryStatusLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        glossaryStatusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        glossaryPanel.add(glossaryStatusLabel, BorderLayout.SOUTH);
 
         rightPanel.add(glossaryPanel, BorderLayout.SOUTH);
         splitPane.setRightComponent(rightPanel);
         mainPanel.add(splitPane, BorderLayout.CENTER);
 
         // Bottom Action Bar
-        JPanel bottomBar = new JPanel(new BorderLayout());
+        JPanel bottomBar = new JPanel(new BorderLayout(8, 4));
         bottomBar.setOpaque(false);
 
-        statusLabel = AppTheme.captionLabel("براہ کرم مطالعہ کے لیے سبق منتخب کریں");
-        bottomBar.add(statusLabel, BorderLayout.WEST);
+        readingStatusLabel = AppTheme.captionLabel(" ");
+        bottomBar.add(readingStatusLabel, BorderLayout.WEST);
 
         btnProceedToExercise = AppTheme.primaryButton("مشق حل کریں (Proceed to Exercises) ←");
         if (AppTheme.FONT_RTL != null) {
@@ -216,6 +281,11 @@ public class LearnerChapterView implements Observer {
         btnProceedToExercise.addActionListener(e -> proceedToExercises());
 
         bottomBar.add(btnProceedToExercise, BorderLayout.EAST);
+        exerciseStatusLabel = AppTheme.captionLabel(" ");
+        exerciseStatusLabel.setFont(AppTheme.FONT_RTL.deriveFont(13f));
+        exerciseStatusLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        exerciseStatusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        bottomBar.add(exerciseStatusLabel, BorderLayout.SOUTH);
         mainPanel.add(bottomBar, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
@@ -234,53 +304,351 @@ public class LearnerChapterView implements Observer {
     }
 
     public void showPortal() {
+        setVisible(true);
         loadChapters();
-        if (frame != null) {
-            frame.setVisible(true);
-        }
     }
 
     public void setVisible(boolean visible) {
+        portalOpen = visible;
+        if (!visible) {
+            cancelChapterLoad();
+            cancelReadingLoad();
+            resetExerciseAvailability();
+        }
         if (frame != null) {
             frame.setVisible(visible);
         }
     }
 
-    // UC-10: prototype to load chapter list and handle empty chapter state
     public void loadChapters() {
-        // TODO: UC-10 populate chaptersModel with chapters from businessFacade
-        // Handle FR-LC-07: display informative message if no chapters exist
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::loadChapters);
+            return;
+        }
+        cancelChapterLoad();
+        resetExerciseAvailability();
+        IBusinessFacade facade = businessFacade;
+        if (facade == null) {
+            chapterListStatusLabel.setText(LOAD_ERROR);
+            return;
+        }
+
+        chapterListStatusLabel.setText("اسباق لوڈ ہو رہے ہیں…");
+        chapterLoader = new SwingWorker<List<Chapter>, Void>() {
+            @Override
+            protected List<Chapter> doInBackground() {
+                return facade.getLearnerChapters();
+            }
+
+            @Override
+            protected void done() {
+                if (chapterLoader != this) {
+                    return;
+                }
+                chapterLoader = null;
+                try {
+                    displayChapters(get());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    chapterListStatusLabel.setText(LOAD_ERROR);
+                } catch (ExecutionException failure) {
+                    chapterListStatusLabel.setText(LOAD_ERROR);
+                }
+            }
+        };
+        chapterLoader.execute();
     }
 
-    // UC-10: prototype for selecting a chapter and loading its components
+    private void displayChapters(List<Chapter> chapters) {
+        Chapter previousSelection = chaptersList.getSelectedValue();
+        int restoredIndex = -1;
+        refreshingChapterList = true;
+        try {
+            chaptersModel.clear();
+            for (Chapter chapter : chapters) {
+                chaptersModel.addElement(chapter);
+                if (previousSelection != null && previousSelection.getChapterId().equals(chapter.getChapterId())) {
+                    restoredIndex = chaptersModel.size() - 1;
+                }
+            }
+            chaptersList.setSelectedIndex(restoredIndex);
+        } finally {
+            refreshingChapterList = false;
+        }
+        onChapterSelected();
+        if (chapters.isEmpty()) {
+            chapterListStatusLabel.setText(NO_CHAPTERS);
+        } else {
+            chapterListStatusLabel.setText(SELECT_CHAPTER);
+        }
+    }
+
+    private void cancelChapterLoad() {
+        SwingWorker<List<Chapter>, Void> previous = chapterLoader;
+        chapterLoader = null;
+        if (previous != null) {
+            previous.cancel(true);
+        }
+    }
+
     private void onChapterSelected() {
-        // TODO: UC-10 get selected chapter from list
-        // Call loadChapterContent and loadChapterGlossary
-        // Verify businessFacade.canAttemptExercise before enabling btnProceedToExercise
+        Chapter chapter = chaptersList.getSelectedValue();
+        if (chapter == null) {
+            cancelReadingLoad();
+            cancelGlossaryLoad();
+            resetExerciseAvailability();
+            glossaryModel.setRowCount(0);
+            glossaryStatusLabel.setText(" ");
+            selectedChapterId = null;
+            selectedChapterTitle = null;
+            selectedChapterLabel.setText(SELECT_CHAPTER);
+            String message = chaptersModel.isEmpty() ? NO_CHAPTERS : SELECT_CHAPTER;
+            showReadingMessage(message);
+            readingStatusLabel.setText(" ");
+            return;
+        }
+
+        selectedChapterId = chapter.getChapterId();
+        selectedChapterTitle = chapter.getTitle();
+        selectedChapterLabel.setText(selectedChapterTitle);
+        checkExerciseAvailability(selectedChapterId);
+        loadChapterContent(selectedChapterId);
+        loadChapterGlossary(selectedChapterId);
     }
 
-    // UC-10: prototype to display chapter components in configured order
     public void loadChapterContent(String chapterId) {
-        // TODO: UC-10 render instructional components in orderIndex order with RTL support
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> loadChapterContent(chapterId));
+            return;
+        }
+        if (chapterId == null || !chapterId.equals(selectedChapterId)) {
+            return;
+        }
+        cancelReadingLoad();
+        IBusinessFacade facade = businessFacade;
+        if (facade == null) {
+            showReadingStatus(READING_ERROR);
+            return;
+        }
+
+        showReadingStatus(READING_LOAD);
+        readingLoader = new SwingWorker<List<ChapterComponent>, Void>() {
+            @Override
+            protected List<ChapterComponent> doInBackground() {
+                return facade.getLearnerChapterComponents(chapterId);
+            }
+
+            @Override
+            protected void done() {
+                if (readingLoader != this || !chapterId.equals(selectedChapterId)) {
+                    return;
+                }
+                readingLoader = null;
+                try {
+                    displayReadingComponents(get());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    showReadingStatus(READING_ERROR);
+                } catch (ExecutionException | BadLocationException failure) {
+                    showReadingStatus(READING_ERROR);
+                }
+            }
+        };
+        readingLoader.execute();
     }
 
-    // UC-10: prototype to populate chapter glossary table
+    private void cancelReadingLoad() {
+        SwingWorker<List<ChapterComponent>, Void> previous = readingLoader;
+        readingLoader = null;
+        if (previous != null) {
+            previous.cancel(true);
+        }
+    }
+
+    private void displayReadingComponents(List<ChapterComponent> components) throws BadLocationException {
+        readingPane.setText("");
+        StyledDocument document = readingPane.getStyledDocument();
+        SimpleAttributeSet heading = new SimpleAttributeSet();
+        StyleConstants.setBold(heading, true);
+        StyleConstants.setForeground(heading, AppTheme.ACCENT);
+
+        for (ChapterComponent component : components) {
+            if (component.getType() == ComponentType.GLOSSARY) {
+                continue;
+            }
+            String content = component.getContent();
+            if (content == null || content.trim().isEmpty()) {
+                content = NO_SECTION_TEXT;
+            }
+            document.insertString(document.getLength(), componentHeading(component.getType()) + "\n", heading);
+            document.insertString(document.getLength(), content + "\n\n", null);
+        }
+
+        if (document.getLength() == 0) {
+            showReadingStatus(NO_READING);
+        } else {
+            alignReadingText();
+            readingStatusLabel.setText("سبق کا مواد دستیاب ہے۔");
+        }
+    }
+
+    private void showReadingStatus(String message) {
+        showReadingMessage(message);
+        readingStatusLabel.setText(message);
+    }
+
+    private void showReadingMessage(String message) {
+        readingPane.setText(message);
+        alignReadingText();
+    }
+
+    private void alignReadingText() {
+        SimpleAttributeSet attributes = new SimpleAttributeSet();
+        StyleConstants.setAlignment(attributes, StyleConstants.ALIGN_RIGHT);
+        StyledDocument document = readingPane.getStyledDocument();
+        document.setParagraphAttributes(0, document.getLength(), attributes, false);
+        readingPane.setCaretPosition(0);
+    }
+
+    private static String componentHeading(ComponentType type) {
+        switch (type) {
+            case LEARNING_OBJECTIVES:
+                return "سبق کے مقاصد";
+            case PERSIAN_DIALOGUE:
+                return "فارسی مکالمہ";
+            case PERSIAN_READING:
+                return "فارسی متن";
+            case URDU_EXPLANATION:
+                return "اردو وضاحت";
+            case GRAMMAR_NOTE:
+                return "قواعد";
+            case EXAMPLES:
+                return "مثالیں";
+            default:
+                return "سبق کا مواد";
+        }
+    }
+
     public void loadChapterGlossary(String chapterId) {
-        // TODO: UC-10 populate glossaryModel with glossary entries from businessFacade
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> loadChapterGlossary(chapterId));
+            return;
+        }
+        if (chapterId == null || !chapterId.equals(selectedChapterId)) {
+            return;
+        }
+
+        cancelGlossaryLoad();
+        glossaryModel.setRowCount(0);
+        IBusinessFacade facade = businessFacade;
+        if (facade == null) {
+            glossaryStatusLabel.setText(GLOSSARY_ERROR);
+            return;
+        }
+
+        glossaryStatusLabel.setText(GLOSSARY_LOADING);
+        glossaryLoader = new SwingWorker<List<GlossaryEntry>, Void>() {
+            @Override
+            protected List<GlossaryEntry> doInBackground() {
+                return facade.getLearnerChapterGlossary(chapterId);
+            }
+
+            @Override
+            protected void done() {
+                if (glossaryLoader != this || !chapterId.equals(selectedChapterId)) {
+                    return;
+                }
+                glossaryLoader = null;
+                try {
+                    List<GlossaryEntry> entries = get();
+                    for (GlossaryEntry entry : entries) {
+                        glossaryModel.addRow(new Object[]{entry.getPersianWord(), entry.getUrduMeaning()});
+                    }
+                    if (entries.isEmpty()) {
+                        glossaryStatusLabel.setText(GLOSSARY_EMPTY);
+                    } else {
+                        glossaryStatusLabel.setText(" ");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    glossaryStatusLabel.setText(GLOSSARY_ERROR);
+                } catch (ExecutionException failure) {
+                    glossaryStatusLabel.setText(GLOSSARY_ERROR);
+                }
+            }
+        };
+        glossaryLoader.execute();
     }
 
-    // UC-10: prototype to navigate from reading view to exercise attempt
+    private void cancelGlossaryLoad() {
+        SwingWorker<List<GlossaryEntry>, Void> previous = glossaryLoader;
+        glossaryLoader = null;
+        if (previous != null) {
+            previous.cancel(true);
+        }
+    }
+
+    private void checkExerciseAvailability(String chapterId) {
+        resetExerciseAvailability();
+        if (!portalOpen || chapterId == null) {
+            return;
+        }
+        IBusinessFacade facade = businessFacade;
+        if (facade == null) {
+            exerciseStatusLabel.setText(EXERCISE_ERROR);
+            return;
+        }
+
+        exerciseStatusLabel.setText(EXERCISE_LOADING);
+        exerciseAvailabilityLoader = new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() {
+                return facade.canAttemptExercise(chapterId);
+            }
+
+            @Override
+            protected void done() {
+                if (exerciseAvailabilityLoader != this || !portalOpen || !chapterId.equals(selectedChapterId)) {
+                    return;
+                }
+                exerciseAvailabilityLoader = null;
+                try {
+                    if (get()) {
+                        exerciseStatusLabel.setText(" ");
+                        btnProceedToExercise.setEnabled(true);
+                    } else {
+                        exerciseStatusLabel.setText(EXERCISE_UNAVAILABLE);
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    exerciseStatusLabel.setText(EXERCISE_ERROR);
+                } catch (ExecutionException failure) {
+                    exerciseStatusLabel.setText(EXERCISE_ERROR);
+                }
+            }
+        };
+        exerciseAvailabilityLoader.execute();
+    }
+
+    private void resetExerciseAvailability() {
+        SwingWorker<Boolean, Void> previous = exerciseAvailabilityLoader;
+        exerciseAvailabilityLoader = null;
+        if (previous != null) {
+            previous.cancel(true);
+        }
+        btnProceedToExercise.setEnabled(false);
+        exerciseStatusLabel.setText(" ");
+    }
+
     public void proceedToExercises() {
-        // TODO: UC-10 execute onProceedToExercise callback
-        if (selectedChapterId != null && onProceedToExercise != null) {
+        if (portalOpen && btnProceedToExercise.isEnabled() && selectedChapterId != null
+                && onProceedToExercise != null) {
             onProceedToExercise.run();
         }
     }
 
     private void goBack() {
-        if (frame != null) {
-            frame.setVisible(false);
-        }
+        setVisible(false);
         if (onBack != null) {
             onBack.run();
         }
@@ -291,13 +659,21 @@ public class LearnerChapterView implements Observer {
     public DefaultListModel<Chapter> getChaptersModel() { return chaptersModel; }
     public JTable getGlossaryTable() { return glossaryTable; }
     public DefaultTableModel getGlossaryModel() { return glossaryModel; }
+    JLabel getGlossaryStatusLabel() { return glossaryStatusLabel; }
     public JButton getProceedButton() { return btnProceedToExercise; }
-    public JLabel getStatusLabel() { return statusLabel; }
+    JLabel getExerciseStatusLabel() { return exerciseStatusLabel; }
+    public JLabel getStatusLabel() { return chapterListStatusLabel; }
+    JLabel getReadingStatusLabel() { return readingStatusLabel; }
+    JTextPane getReadingPane() { return readingPane; }
     public String getSelectedChapterId() { return selectedChapterId; }
     public String getSelectedChapterTitle() { return selectedChapterTitle; }
 
     @Override
     public void update(Observable subject) {
-        javax.swing.SwingUtilities.invokeLater(() -> loadChapters());
+        SwingUtilities.invokeLater(() -> {
+            if (portalOpen) {
+                loadChapters();
+            }
+        });
     }
 }

@@ -1,9 +1,14 @@
 package com.persianlearning.business.validation;
 
 import java.text.Normalizer;
+import java.util.regex.Pattern;
 
 // text normalizer utility according to section 6.1 of iter3 srs
 public class TextNormalizer {
+
+    private static final Pattern IGNORABLE_PUNCTUATION =
+            Pattern.compile("[\\[\\](){},.\\u060C\\u061B\\u061F!?;:\"'«»\\-]");
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
 
     // applies unicode nfc, removes diacritics, maps arabic letters to persian, cleans whitespace and punctuation
     public static String normalize(String text) {
@@ -32,14 +37,9 @@ public class TextNormalizer {
         // arabic teh marbuta (\u0629) to persian heh (\u0647)
         result = result.replace('\u0629', '\u0647');
 
-        // 6. remove ignorable punctuation marks including persian comma and question marks
-        result = result.replaceAll("[\\p{Punct}\u060C\u061B\u061F«»]", " ");
-
-        // 4 and 5. replace repeated whitespace with single space and trim
-        result = result.replaceAll("\\s+", " ");
-        result = result.trim();
-
-        return result;
+        // Punctuation separates words. Fold Unicode spaces before trimming.
+        result = IGNORABLE_PUNCTUATION.matcher(result).replaceAll(" ");
+        return WHITESPACE.matcher(result).replaceAll(" ").trim();
     }
 
     public static boolean areEquivalent(String a, String b) {
