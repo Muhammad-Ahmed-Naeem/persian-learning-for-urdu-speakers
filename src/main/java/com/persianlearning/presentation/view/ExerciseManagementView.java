@@ -54,6 +54,7 @@ public class ExerciseManagementView implements Observer {
     private final JTabbedPane sections = new JTabbedPane();
     private final EnumMap<ExerciseType, BiConsumer<String, String>> loaders = new EnumMap<>(ExerciseType.class);
     private final EnumSet<ExerciseType> opened = EnumSet.noneOf(ExerciseType.class);
+    private final EnumMap<ExerciseType, java.util.function.BooleanSupplier> draftChecks = new EnumMap<>(ExerciseType.class);
     private SentenceCompletionView sentenceEditor;
 
     private String currentChapterId;
@@ -77,35 +78,37 @@ public class ExerciseManagementView implements Observer {
     }
 
     public void setMcqView(McqView mcqView) {
-        registerEditor(ExerciseType.MULTIPLE_CHOICE, mcqView.getContentPanel(), mcqView::openForChapter);
+        registerEditor(ExerciseType.MULTIPLE_CHOICE, mcqView.getContentPanel(), mcqView::openForChapter, mcqView::hasUnsavedChanges);
         mcqView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
     public void setVocabularyMatchingView(VocabularyMatchingView matchingView) {
-        registerEditor(ExerciseType.VOCABULARY_MATCHING, matchingView.getContentPanel(), matchingView::openForChapter);
+        registerEditor(ExerciseType.VOCABULARY_MATCHING, matchingView.getContentPanel(), matchingView::openForChapter, matchingView::hasUnsavedChanges);
         matchingView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
     public void setSentenceCompletionView(SentenceCompletionView sentenceCompletionView) {
         sentenceEditor = sentenceCompletionView;
-        registerEditor(ExerciseType.SENTENCE_COMPLETION, sentenceCompletionView.getContentPanel(), sentenceCompletionView::openForChapter);
+        registerEditor(ExerciseType.SENTENCE_COMPLETION, sentenceCompletionView.getContentPanel(), sentenceCompletionView::openForChapter, sentenceCompletionView::hasUnsavedChanges);
         sentenceCompletionView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
     public void setTranslationView(TranslationView translationView) {
-        registerEditor(ExerciseType.TRANSLATION, translationView.getContentPanel(), translationView::openForChapter);
+        registerEditor(ExerciseType.TRANSLATION, translationView.getContentPanel(), translationView::openForChapter, translationView::hasUnsavedChanges);
         translationView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
     public void setPersianTypingView(PersianTypingView persianTypingView) {
-        registerEditor(ExerciseType.PERSIAN_TYPING, persianTypingView.getContentPanel(), persianTypingView::openForChapter);
+        registerEditor(ExerciseType.PERSIAN_TYPING, persianTypingView.getContentPanel(), persianTypingView::openForChapter, persianTypingView::hasUnsavedChanges);
         persianTypingView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
-    private void registerEditor(ExerciseType type, JPanel panel, BiConsumer<String, String> load) {
+    private void registerEditor(ExerciseType type, JPanel panel, BiConsumer<String, String> load,
+                                java.util.function.BooleanSupplier hasDraft) {
         int index = type.ordinal() + 1;
         sections.setComponentAt(index, ChapterView.scrollableEditor(panel));
         loaders.put(type, load);
+        draftChecks.put(type, hasDraft);
         opened.remove(type);
         sections.setEnabledAt(index, savedTypes.contains(type));
     }
@@ -378,16 +381,34 @@ public class ExerciseManagementView implements Observer {
     }
 
     protected boolean confirmDiscardChanges() {
-        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(mainPanel,
-                "Discard unsaved exercise configuration changes?", "Unsaved changes",
-                JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+        if (GraphicsEnvironment.isHeadless()) return false;
+        Object[] choices = {"Discard changes", "Cancel"};
+        return JOptionPane.showOptionDialog(mainPanel, "Discard unsaved exercise settings or question edits?",
+                "Unsaved changes", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, choices, choices[1]) == 0;
+    }
+
+    private boolean canLeaveChapter() {
+        if (sentenceEditor != null && sentenceEditor.questionChangeInProgress()) return false;
+        List<ExerciseType> draft = selectedTypes();
+        if (!draft.containsAll(savedTypes) || !savedTypes.containsAll(draft)) return confirmDiscardChanges();
+        for (ExerciseType type : opened) {
+            if (draftChecks.get(type).getAsBoolean()) return confirmDiscardChanges();
+        }
+        return true;
+    }
+
+    boolean switchWorkspaceChapter(ChapterDTO chapter) {
+        if (!canLeaveChapter()) return false;
+        int tab = sections.getSelectedIndex();
+        openForChapter(chapter.getChapterId(), chapter.getTitle());
+        if (sections.isEnabledAt(tab)) sections.setSelectedIndex(tab);
+        return true;
     }
 
     void goBack() {
-        if (sentenceEditor != null && sentenceEditor.questionChangeInProgress()) return;
         if (onWorkspaceClose != null) {
-            List<ExerciseType> draft = selectedTypes();
-            if (!(draft.containsAll(savedTypes) && savedTypes.containsAll(draft)) && !confirmDiscardChanges()) return;
+            if (!canLeaveChapter()) return;
             sections.setSelectedIndex(0);
             opened.clear();
             currentChapterId = null;

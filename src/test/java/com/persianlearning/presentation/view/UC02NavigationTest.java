@@ -97,7 +97,7 @@ public class UC02NavigationTest {
             named(panel, "chapter.list", JList.class).setSelectedIndex(1);
             named(panel, "chapter.title", JTextField.class).setText("Unsaved rename");
             tabs.setSelectedIndex(1);
-            assertFalse(named(panel, "chapter.list", JList.class).isEnabled());
+            assertTrue(named(panel, "chapter.list", JList.class).isEnabled());
             assertFalse(named(panel, "structure.chapterChooser", JComboBox.class).isVisible());
             return null;
         });
@@ -114,6 +114,49 @@ public class UC02NavigationTest {
         });
         open();
         assertTrue(onEdt(() -> named(structure.getEditorPanel(), "structure.chapterChooser", JComboBox.class).isVisible()));
+    }
+
+    @Test public void structureSwitchPreservesDraftOnCancelAndDiscardsOnlyOnConfirmation() throws Exception {
+        JPanel panel = chapters.getChapterPanel();
+        onEdt(() -> {
+            named(panel, "chapter.list", JList.class).setSelectedIndex(0);
+            named(panel, "chapter.tabs", JTabbedPane.class).setSelectedIndex(1);
+            return null;
+        });
+        awaitEditor(structure);
+        onEdt(() -> {
+            named(panel, "chapter.list", JList.class).setSelectedIndex(1);
+            return null;
+        });
+        awaitEditor(structure);
+        assertEquals(0, structure.discardPrompts);
+        assertEquals("chapter-2", facade.lastComponentChapterId);
+        onEdt(() -> {
+            JList<?> list = named(panel, "chapter.list", JList.class);
+            JList<?> draft = named(panel, "structure.selected", JList.class);
+            named(panel, "structure.available", JList.class).setSelectedValue(ComponentType.EXAMPLES, true);
+            named(panel, "structure.add", JButton.class).doClick(0);
+            int reads = facade.componentReads.get();
+            list.setSelectedIndex(0);
+            assertEquals(1, structure.discardPrompts);
+            assertEquals(1, list.getSelectedIndex());
+            assertEquals(ComponentType.EXAMPLES, draft.getSelectedValue());
+            assertEquals(reads, facade.componentReads.get());
+            structure.allowDiscard = true;
+            list.setSelectedIndex(0);
+            assertEquals(2, structure.discardPrompts);
+            return null;
+        });
+        awaitEditor(structure);
+        assertEquals("chapter-1", facade.lastComponentChapterId);
+        onEdt(() -> {
+            assertEquals(1, named(panel, "chapter.tabs", JTabbedPane.class).getSelectedIndex());
+            assertEquals(0, named(panel, "chapter.list", JList.class).getSelectedIndex());
+            JList<?> draft = named(panel, "structure.selected", JList.class);
+            assertEquals(1, draft.getModel().getSize());
+            assertEquals(ComponentType.GLOSSARY, draft.getModel().getElementAt(0));
+            return null;
+        });
     }
 
     @Test public void contentTabProtectsDraftAndSavesToSelectedChapterBeforeSwitching() throws Exception {
@@ -163,6 +206,98 @@ public class UC02NavigationTest {
             assertTrue(named(content.getContentPanel(), "content.chapterChooser", JComboBox.class).getParent().isVisible());
             assertEquals(0, named(content.getContentPanel(), "content.componentList", JList.class).getModel().getSize());
             content.setVisible(false);
+            return null;
+        });
+    }
+
+    @Test public void contentChapterSwitchGuardsSelectedComponentAndText() throws Exception {
+        for (String id : new String[]{"chapter-1", "chapter-2"}) {
+            facade.saveStructure(id, java.util.Collections.singletonList(
+                    new ChapterComponent(id + "-note", id, ComponentType.GRAMMAR_NOTE, 0, id)));
+        }
+        java.util.concurrent.BlockingQueue<String> loads = new java.util.concurrent.LinkedBlockingQueue<>();
+        AtomicInteger prompts = new AtomicInteger();
+        JPanel panel = chapters.getChapterPanel();
+        onEdt(() -> {
+            ChapterContentView editor = new ChapterContentView() {
+                @Override public void displayConfiguredComponents(List<ChapterComponent> rows) {
+                    super.displayConfiguredComponents(rows);
+                    if (!rows.isEmpty()) loads.add(rows.get(0).getChapterId());
+                }
+                @Override protected boolean confirmDiscardChanges() { return prompts.incrementAndGet() == 2; }
+            };
+            editor.setBusinessFacade(new BusinessFacade(chapterBO, null, new ChapterContentBO(facade), null));
+            dashboard.setContentView(editor);
+            named(panel, "chapter.list", JList.class).setSelectedIndex(0);
+            named(panel, "chapter.tabs", JTabbedPane.class).setSelectedIndex(2);
+            return null;
+        });
+        assertEquals("chapter-1", loads.poll(8, TimeUnit.SECONDS));
+        onEdt(() -> {
+            JList<?> list = named(panel, "chapter.list", JList.class);
+            assertTrue(list.isEnabled());
+            list.setSelectedIndex(1);
+            return null;
+        });
+        assertEquals("chapter-2", loads.poll(8, TimeUnit.SECONDS));
+        onEdt(() -> {
+            JList<?> list = named(panel, "chapter.list", JList.class);
+            JList<?> components = named(panel, "content.componentList", JList.class);
+            JTextArea text = named(panel, "content.editor", JTextArea.class);
+            components.setSelectedIndex(0);
+            text.setText("Unpublished draft");
+            list.setSelectedIndex(0);
+            assertEquals(1, prompts.get());
+            assertEquals(1, list.getSelectedIndex());
+            assertEquals(0, components.getSelectedIndex());
+            assertEquals("Unpublished draft", text.getText());
+            list.setSelectedIndex(0);
+            return null;
+        });
+        assertEquals("chapter-1", loads.poll(8, TimeUnit.SECONDS));
+        assertEquals(2, prompts.get());
+        assertEquals("chapter-2", facade.getComponentById("chapter-2-note").getContent());
+        assertEquals(2, onEdt(() -> named(panel, "chapter.tabs", JTabbedPane.class).getSelectedIndex()));
+    }
+
+    @Test public void glossaryChapterSwitchGuardsExistingEntryAndNewWordDrafts() throws Exception {
+        facade.addEntry(new com.persianlearning.dto.GlossaryEntry("entry","chapter-2","Word","Meaning"));
+        onEdt(() -> {
+            AtomicInteger prompts = new AtomicInteger();
+            GlossaryView editor = new GlossaryView() {
+                @Override protected boolean confirmDiscardChanges() { return prompts.incrementAndGet() % 2 == 0; }
+            };
+            editor.setBusinessFacade(new BusinessFacade(chapterBO, null, null, new GlossaryBO(facade)));
+            dashboard.setGlossaryView(editor);
+            JPanel panel = chapters.getChapterPanel();
+            JList<?> list = named(panel, "chapter.list", JList.class);
+            list.setSelectedIndex(0);
+            JTabbedPane tabs = named(panel, "chapter.tabs", JTabbedPane.class);
+            tabs.setSelectedIndex(3);
+            assertTrue(list.isEnabled());
+            list.setSelectedIndex(1);
+            assertEquals(0, prompts.get());
+            javax.swing.JTable entries = named(panel, "glossary.entries", javax.swing.JTable.class);
+            entries.setRowSelectionInterval(0, 0);
+            JTextField word = named(panel, "glossary.word", JTextField.class);
+            JTextField meaning = named(panel, "glossary.meaning", JTextField.class);
+            meaning.setText("Edited meaning");
+            list.setSelectedIndex(0);
+            assertEquals(1, list.getSelectedIndex());
+            assertEquals(0, entries.getSelectedRow());
+            assertEquals("Word", word.getText());
+            assertEquals("Edited meaning", meaning.getText());
+            list.setSelectedIndex(0);
+            assertEquals(0, entries.getRowCount());
+            assertEquals("", meaning.getText());
+            word.setText("New word");
+            list.setSelectedIndex(1);
+            assertEquals(0, list.getSelectedIndex());
+            assertEquals("New word", word.getText());
+            list.setSelectedIndex(1);
+            assertEquals(4, prompts.get());
+            assertEquals("Meaning", entries.getValueAt(0, 1));
+            assertEquals(3, tabs.getSelectedIndex());
             return null;
         });
     }
@@ -459,6 +594,12 @@ public class UC02NavigationTest {
     }
 
     private static class RecordingStructureView extends ChapterStructureView {
+        private int discardPrompts;
+        private boolean allowDiscard;
+        @Override protected boolean confirmDiscardChanges() {
+            discardPrompts++;
+            return allowDiscard;
+        }
         private int opens;
         private String openedId;
         private String openedTitle;

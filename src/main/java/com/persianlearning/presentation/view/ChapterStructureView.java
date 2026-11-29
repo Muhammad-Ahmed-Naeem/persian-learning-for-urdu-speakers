@@ -128,6 +128,11 @@ public class ChapterStructureView implements Observer {
         openForChapter(chapter.getChapterId(), chapter.getTitle());
     }
 
+    boolean switchWorkspaceChapter(ChapterDTO chapter) {
+        openForChapter(chapter.getChapterId(), chapter.getTitle());
+        return chapter.getChapterId().equals(chapterId);
+    }
+
     public void openForChapter(String id) {
         openForChapter(id, "Selected chapter");
     }
@@ -244,9 +249,11 @@ public class ChapterStructureView implements Observer {
     }
 
     protected boolean confirmDiscardChanges() {
-        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(editorPanel,
-                "Discard your unsaved structure changes?", "Unsaved changes",
-                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+        if (GraphicsEnvironment.isHeadless()) return false;
+        Object[] choices = {"Discard changes", "Cancel"};
+        return JOptionPane.showOptionDialog(editorPanel, "Discard your unsaved structure changes?",
+                "Unsaved changes", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, choices, choices[1]) == 0;
     }
 
     protected boolean confirmContentRemoval(ComponentType type) {

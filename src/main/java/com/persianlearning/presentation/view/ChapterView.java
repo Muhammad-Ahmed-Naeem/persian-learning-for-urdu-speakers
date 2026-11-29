@@ -52,6 +52,7 @@ public class ChapterView implements Observer {
     private final JPanel structureTab = new JPanel(new BorderLayout());
     private ChapterStructureView structureEditor;
     private boolean structureOpen;
+    private boolean syncingChapterList;
     private final JPanel contentTab = new JPanel(new BorderLayout());
     private ChapterContentView contentEditor;
     private boolean contentOpen;
@@ -61,9 +62,6 @@ public class ChapterView implements Observer {
     private final JPanel exercisesTab = new JPanel(new BorderLayout());
     private ExerciseManagementView exerciseEditor;
     private boolean exercisesOpen;
-    private JSplitPane workspace;
-    private int chapterDividerLocation;
-    private int chapterDividerSize;
     private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
@@ -177,21 +175,18 @@ public class ChapterView implements Observer {
         AppTheme.styleList(chapterList);
         chapterList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chapterList.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && !syncingChapterList) {
                 int index = chapterList.getSelectedIndex();
-                if (index >= 0 && currentChapters != null && index < currentChapters.size()) {
-                    ChapterDTO selected = currentChapters.get(index);
-                    selectedChapterId = selected.getChapterId();
-                    chapterHeading.setText(selected.getTitle());
-                    titleField.setText(selected.getTitle());
-                    chapterState.select(index, currentChapters.size());
-                } else {
-                    selectedChapterId = null;
-                    titleField.setText("");
-                    chapterHeading.setText("Chapter overview");
-                    chapterState.clear();
+                if (!canSwitchTo(index)) {
+                    syncingChapterList = true;
+                    try {
+                        chapterList.setSelectedIndex(indexOfChapter(selectedChapterId));
+                    } finally {
+                        syncingChapterList = false;
+                    }
+                    return;
                 }
-                applyChapterState();
+                showChapterSelection(index);
             }
         });
 
@@ -239,7 +234,7 @@ public class ChapterView implements Observer {
         detail.setOpaque(false);
         detail.add(chapterHeading, BorderLayout.NORTH);
         detail.add(tabs, BorderLayout.CENTER);
-        workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
+        JSplitPane workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
         workspace.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 16));
         workspace.setResizeWeight(0.25);
         workspace.setContinuousLayout(true);
@@ -259,6 +254,42 @@ public class ChapterView implements Observer {
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }
+    }
+
+    private boolean canSwitchTo(int index) {
+        if (!structureOpen && !contentOpen && !glossaryOpen && !exercisesOpen) return true;
+        if (index < 0) return false;
+        ChapterDTO next = currentChapters.get(index);
+        if (next.getChapterId().equals(selectedChapterId)) return true;
+        if (exercisesOpen) return exerciseEditor.switchWorkspaceChapter(next);
+        if (contentOpen) return contentEditor.switchWorkspaceChapter(next);
+        if (glossaryOpen) return glossaryEditor.switchWorkspaceChapter(next);
+        return structureEditor.switchWorkspaceChapter(next);
+    }
+
+    private int indexOfChapter(String id) {
+        if (id != null && currentChapters != null) {
+            for (int i = 0; i < currentChapters.size(); i++) {
+                if (id.equals(currentChapters.get(i).getChapterId())) return i;
+            }
+        }
+        return -1;
+    }
+
+    private void showChapterSelection(int index) {
+        if (index >= 0) {
+            ChapterDTO chapter = currentChapters.get(index);
+            selectedChapterId = chapter.getChapterId();
+            chapterHeading.setText(chapter.getTitle());
+            titleField.setText(chapter.getTitle());
+            chapterState.select(index, currentChapters.size());
+        } else {
+            selectedChapterId = null;
+            titleField.setText("");
+            chapterHeading.setText("Chapter overview");
+            chapterState.clear();
+        }
+        applyChapterState();
     }
 
     public void setStructureEditor(ChapterStructureView editor) {
@@ -318,7 +349,6 @@ public class ChapterView implements Observer {
             return;
         }
         ChapterDTO chapter = currentChapters.get(index);
-        chapterList.setEnabled(false);
         if (target == structureTab) {
             structureOpen = true;
             structureTab.add(scrollableEditor(structureEditor.getEditorPanel()), BorderLayout.CENTER);
@@ -333,10 +363,6 @@ public class ChapterView implements Observer {
             glossaryEditor.openInWorkspace(chapter, () -> finishTab(glossaryTab));
         } else if (target == exercisesTab) {
             exercisesOpen = true;
-            chapterDividerLocation = workspace.getDividerLocation();
-            chapterDividerSize = workspace.getDividerSize();
-            workspace.getLeftComponent().setVisible(false);
-            workspace.setDividerSize(0);
             exercisesTab.add(exerciseEditor.getContentPanel(), BorderLayout.CENTER);
             exerciseEditor.openInWorkspace(chapter, () -> finishTab(exercisesTab));
         }
@@ -364,12 +390,7 @@ public class ChapterView implements Observer {
         if (tab == structureTab) structureOpen = false;
         if (tab == contentTab) contentOpen = false;
         if (tab == glossaryTab) glossaryOpen = false;
-        if (tab == exercisesTab) {
-            exercisesOpen = false;
-            workspace.getLeftComponent().setVisible(true);
-            workspace.setDividerSize(chapterDividerSize);
-            workspace.setDividerLocation(chapterDividerLocation);
-        }
+        if (tab == exercisesTab) exercisesOpen = false;
         tab.removeAll();
         chapterList.setEnabled(true);
         if (tabs.getSelectedComponent() == tab) tabs.setSelectedIndex(0);
@@ -432,20 +453,20 @@ public class ChapterView implements Observer {
     public void displayChapterList(List<ChapterDTO> chapters) {
         String previousId = selectedChapterId;
         String draft = titleField.getText();
-        int previousIndex = chapterList.getSelectedIndex();
+        int previousIndex = indexOfChapter(previousId);
         boolean editingTitle = previousIndex >= 0
                 && !draft.equals(currentChapters.get(previousIndex).getTitle());
-        this.currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
-        listModel.clear();
-        selectedChapterId = null;
-        chapterState.clear();
-        applyChapterState();
-        for (ChapterDTO c : currentChapters) {
-            listModel.addElement(c.getTitle());
-            if (previousId != null && previousId.equals(c.getChapterId())) {
-                chapterList.setSelectedIndex(listModel.size() - 1);
-                if (editingTitle) titleField.setText(draft);
-            }
+        syncingChapterList = true;
+        try {
+            currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
+            listModel.clear();
+            for (ChapterDTO chapter : currentChapters) listModel.addElement(chapter.getTitle());
+            int index = indexOfChapter(previousId);
+            chapterList.setSelectedIndex(index);
+            showChapterSelection(index);
+            if ((editingTitle && index >= 0) || previousId == null) titleField.setText(draft);
+        } finally {
+            syncingChapterList = false;
         }
     }
 
@@ -462,16 +483,9 @@ public class ChapterView implements Observer {
 
     public void displayChapter(ChapterDTO chapter) {
         if (chapter != null) {
-            int selectedIndex = -1;
-            if (currentChapters != null) {
-                for (int index = 0; index < currentChapters.size(); index++) {
-                    if (chapter.getChapterId().equals(currentChapters.get(index).getChapterId())) {
-                        selectedIndex = index;
-                        break;
-                    }
-                }
-            }
+            int selectedIndex = indexOfChapter(chapter.getChapterId());
             chapterList.setSelectedIndex(selectedIndex);
+            if ((structureOpen || contentOpen || glossaryOpen || exercisesOpen) && !chapter.getChapterId().equals(selectedChapterId)) return;
             this.selectedChapterId = chapter.getChapterId();
             titleField.setText(chapter.getTitle());
         }

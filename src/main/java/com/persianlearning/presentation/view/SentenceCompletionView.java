@@ -558,6 +558,10 @@ public class SentenceCompletionView implements Observer {
         moveDownButton.setEnabled(questionFlow.canMoveDown());
     }
 
+    boolean hasUnsavedChanges() {
+        return editorOpen && editor.hasUnsavedChanges();
+    }
+
     boolean questionChangeInProgress() {
         return saveWorker != null || deletingQuestion || movingQuestion;
     }

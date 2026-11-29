@@ -238,20 +238,31 @@ public class GlossaryView implements Observer {
         openForChapter(chapter.getChapterId(), chapter.getTitle());
     }
 
+    private boolean hasUnsavedChanges() {
+        int row = table.getSelectedRow();
+        GlossaryEntry entry = row >= 0 && row < currentEntries.size() ? currentEntries.get(row) : null;
+        String word = entry == null ? "" : entry.getPersianWord();
+        String meaning = entry == null ? "" : entry.getUrduMeaning();
+        return !persianField.getText().equals(word) || !urduField.getText().equals(meaning);
+    }
+
+    boolean switchWorkspaceChapter(ChapterDTO next) {
+        if (hasUnsavedChanges() && !confirmDiscardChanges()) return false;
+        openForChapter(next.getChapterId(), next.getTitle());
+        return true;
+    }
+
     protected boolean confirmDiscardChanges() {
-        return !java.awt.GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(mainPanel,
-                "Discard unsaved glossary changes?", "Unsaved changes",
-                JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+        if (java.awt.GraphicsEnvironment.isHeadless()) return false;
+        Object[] choices = {"Discard changes", "Cancel"};
+        return JOptionPane.showOptionDialog(mainPanel, "Discard unsaved glossary changes?",
+                "Unsaved changes", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, choices, choices[1]) == 0;
     }
 
     void goBack() {
         if (onWorkspaceClose != null) {
-            int row = table.getSelectedRow();
-            GlossaryEntry entry = row >= 0 && row < currentEntries.size() ? currentEntries.get(row) : null;
-            String word = entry == null ? "" : entry.getPersianWord();
-            String meaning = entry == null ? "" : entry.getUrduMeaning();
-            if ((!persianField.getText().equals(word) || !urduField.getText().equals(meaning))
-                    && !confirmDiscardChanges()) return;
+            if (hasUnsavedChanges() && !confirmDiscardChanges()) return;
             clearChapterSelection();
             chapterCombo.setSelectedIndex(-1);
             chooserRow.setVisible(true);
@@ -346,6 +357,7 @@ public class GlossaryView implements Observer {
         // ---- Words / meanings table ----
         tableModel = new DefaultTableModel(new Object[]{"Persian word", "Urdu meaning"}, 0);
         table = new JTable(tableModel);
+        table.setName("glossary.entries");
         table.setDefaultEditor(Object.class, null);
         AppTheme.styleTable(table);
         table.setRowHeight(32);

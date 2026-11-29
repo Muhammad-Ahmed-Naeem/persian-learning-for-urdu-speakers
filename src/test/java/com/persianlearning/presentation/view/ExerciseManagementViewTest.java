@@ -151,6 +151,58 @@ class ExerciseManagementViewTest {
         });
     }
 
+    @Test
+    void switchingChaptersChecksDraftsAcrossOpenedTabsBeforeChangingSelection() throws Exception {
+        onEdt(() -> {
+            java.util.concurrent.atomic.AtomicInteger prompts = new java.util.concurrent.atomic.AtomicInteger();
+            ExerciseManagementView editor = new ExerciseManagementView() {
+                @Override protected boolean confirmDiscardChanges() { return prompts.incrementAndGet() % 2 == 0; }
+            };
+            editor.setBusinessFacade(facade);
+            TranslationView translation = new TranslationView();
+            editor.setTranslationView(translation);
+            editor.setSentenceCompletionView(sentenceView);
+            ChapterView chapters = new ChapterView();
+            chapters.setExerciseEditor(editor);
+            chapters.displayChapterList(Arrays.asList(
+                    new com.persianlearning.dto.ChapterDTO("chapter-1", "Same title"),
+                    new com.persianlearning.dto.ChapterDTO("chapter-2", "Same title")));
+            javax.swing.JPanel panel = chapters.getChapterPanel();
+            javax.swing.JList<?> list = named(panel, "chapter.list", javax.swing.JList.class);
+            list.setSelectedIndex(0);
+            JTabbedPane outer = named(panel, "chapter.tabs", JTabbedPane.class);
+            outer.setSelectedIndex(outer.indexOfTab("Exercises"));
+            assertTrue(list.isEnabled() && list.isVisible());
+            JTabbedPane inner = sections(editor);
+            int tab = ExerciseType.TRANSLATION.ordinal() + 1;
+            inner.setSelectedIndex(tab);
+            translation.getNewAltField().setText("Pending alternative");
+            list.setSelectedIndex(1);
+            assertEquals(0, list.getSelectedIndex());
+            assertEquals(tab, inner.getSelectedIndex());
+            assertEquals("Pending alternative", translation.getNewAltField().getText());
+            inner.setSelectedIndex(0);
+            list.setSelectedIndex(1);
+            assertEquals(2, prompts.get());
+            assertEquals(1, list.getSelectedIndex());
+            assertFalse(inner.isEnabledAt(tab));
+
+            inner.setSelectedIndex(ExerciseType.SENTENCE_COMPLETION.ordinal() + 1);
+            JCheckBox setting = named(panel, "exercises.enableSentenceCompletion", JCheckBox.class);
+            setting.setSelected(false);
+            list.setSelectedIndex(0);
+            assertEquals(1, list.getSelectedIndex());
+            assertFalse(setting.isSelected());
+            assertEquals(ExerciseType.SENTENCE_COMPLETION.ordinal() + 1, inner.getSelectedIndex());
+            list.setSelectedIndex(0);
+            assertEquals(4, prompts.get());
+            assertEquals(0, inner.getSelectedIndex());
+            inner.setSelectedIndex(tab);
+            assertEquals("", translation.getNewAltField().getText());
+            return null;
+        });
+    }
+
     private JTabbedPane sections(ExerciseManagementView view) {
         return named(view.getContentPanel(), "exercises.tabs", JTabbedPane.class);
     }

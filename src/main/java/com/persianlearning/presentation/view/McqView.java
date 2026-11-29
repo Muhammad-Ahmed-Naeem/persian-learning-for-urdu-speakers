@@ -416,6 +416,22 @@ public class McqView implements Observer {
         }
     }
 
+    private java.util.List<String> savedForm;
+
+    boolean hasUnsavedChanges() {
+        return savedForm != null && !savedForm.equals(formValues());
+    }
+
+    private java.util.List<String> formValues() {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        values.add(promptArea.getText());
+        for (OptionRow row : optionRows) {
+            values.add(row.textField.getText());
+            values.add(Boolean.toString(row.correctRadio.isSelected()));
+        }
+        return values;
+    }
+
     private void loadQuestionIntoForm(QuestionDTO dto) {
         if (dto == null) {
             return;
@@ -448,6 +464,7 @@ public class McqView implements Observer {
                 row.correctRadio.setSelected(optDto.isCorrect());
             }
         }
+        savedForm = formValues();
     }
 
     JPanel getContentPanel() { return mainPanel; }
@@ -464,6 +481,8 @@ public class McqView implements Observer {
             }
         }
 
+        while (optionRows.size() > 4) removeOptionRow();
+        while (optionRows.size() < 4) addOptionRow();
         clearForm();
         loadQuestions();
 
@@ -634,6 +653,7 @@ public class McqView implements Observer {
 
         questionState.clear();
         applyMcqState();
+        savedForm = formValues();
     }
 
     private void goBack() {

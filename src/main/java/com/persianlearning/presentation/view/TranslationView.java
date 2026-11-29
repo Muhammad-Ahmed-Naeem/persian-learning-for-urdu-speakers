@@ -449,6 +449,8 @@ public class TranslationView implements Observer {
                     });
                 }
             }
+            newAltField.setText("");
+            savedForm = formValues();
             if (statusLabel != null) {
                 statusLabel.setText("Editing Question #" + q.getDisplayOrder());
             }
@@ -631,6 +633,23 @@ public class TranslationView implements Observer {
         }
     }
 
+    private java.util.List<String> savedForm;
+
+    boolean hasUnsavedChanges() {
+        return savedForm != null && (!savedForm.equals(formValues()) || !newAltField.getText().isEmpty());
+    }
+
+    private java.util.List<String> formValues() {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        values.add(promptField.getText());
+        values.add(sourceTextField.getText());
+        values.add(modelTranslationField.getText());
+        for (int i = 0; i < alternativesModel.getRowCount(); i++) {
+            values.add((String) alternativesModel.getValueAt(i, 1));
+        }
+        return values;
+    }
+
     public void clearForm() {
         editingQuestionId = null;
         if (promptField != null) promptField.setText("");
@@ -641,6 +660,7 @@ public class TranslationView implements Observer {
         if (questionsTable != null) questionsTable.clearSelection();
         if (statusLabel != null) statusLabel.setText("Ready");
         translationState.ready();
+        savedForm = formValues();
         applyTranslationState();
     }
 

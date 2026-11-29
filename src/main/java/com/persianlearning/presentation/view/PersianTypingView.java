@@ -473,6 +473,8 @@ public class PersianTypingView implements Observer {
                     });
                 }
             }
+            newAltField.setText("");
+            savedForm = formValues();
             if (statusLabel != null) {
                 statusLabel.setText("Editing Question #" + q.getDisplayOrder());
             }
@@ -721,6 +723,22 @@ public class PersianTypingView implements Observer {
         }
     }
 
+    private java.util.List<String> savedForm;
+
+    boolean hasUnsavedChanges() {
+        return savedForm != null && (!savedForm.equals(formValues()) || !newAltField.getText().isEmpty());
+    }
+
+    private java.util.List<String> formValues() {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        values.add(promptField.getText());
+        values.add(modelAnswerField.getText());
+        for (int i = 0; i < alternativesModel.getRowCount(); i++) {
+            values.add((String) alternativesModel.getValueAt(i, 1));
+        }
+        return values;
+    }
+
     public void clearForm() {
         editingQuestionId = null;
         if (promptField != null) {
@@ -742,6 +760,7 @@ public class PersianTypingView implements Observer {
             statusLabel.setText("Ready");
         }
         screenState.ready();
+        savedForm = formValues();
         applyScreenState();
     }
 

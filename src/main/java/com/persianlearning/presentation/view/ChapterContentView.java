@@ -281,19 +281,30 @@ public class ChapterContentView implements Observer {
         openForChapter(chapter.getChapterId(), chapter.getTitle());
     }
 
+    private boolean hasUnsavedChanges() {
+        int index = componentList.getSelectedIndex();
+        if (index < 0 || !contentArea.isEnabled()) return false;
+        String saved = currentComponents.get(index).getContent();
+        return !contentArea.getText().equals(saved == null ? "" : saved);
+    }
+
+    boolean switchWorkspaceChapter(ChapterDTO next) {
+        if (hasUnsavedChanges() && !confirmDiscardChanges()) return false;
+        openForChapter(next.getChapterId(), next.getTitle());
+        return true;
+    }
+
     protected boolean confirmDiscardChanges() {
-        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(mainPanel,
-                "Discard unsaved content changes?", "Unsaved changes",
-                JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+        if (java.awt.GraphicsEnvironment.isHeadless()) return false;
+        Object[] choices = {"Discard changes", "Cancel"};
+        return JOptionPane.showOptionDialog(mainPanel, "Discard unsaved content changes?",
+                "Unsaved changes", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, choices, choices[1]) == 0;
     }
 
     void closeEditor() {
         if (onWorkspaceClose != null) {
-            int index = componentList.getSelectedIndex();
-            if (index >= 0 && contentArea.isEnabled()) {
-                String saved = currentComponents.get(index).getContent();
-                if (!contentArea.getText().equals(saved == null ? "" : saved) && !confirmDiscardChanges()) return;
-            }
+            if (hasUnsavedChanges() && !confirmDiscardChanges()) return;
             pendingSaveMessage = null;
             loadVersion++;
             chapterId = null;
