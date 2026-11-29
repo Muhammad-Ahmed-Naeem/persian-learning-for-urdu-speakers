@@ -257,22 +257,22 @@ public class ChapterView implements Observer {
         }
     }
 
-    void setStructureEditor(ChapterStructureView editor) {
+    public void setStructureEditor(ChapterStructureView editor) {
         structureEditor = editor;
         applyChapterState();
     }
 
-    void setContentEditor(ChapterContentView editor) {
+    public void setContentEditor(ChapterContentView editor) {
         contentEditor = editor;
         applyChapterState();
     }
 
-    void setGlossaryEditor(GlossaryView editor) {
+    public void setGlossaryEditor(GlossaryView editor) {
         glossaryEditor = editor;
         applyChapterState();
     }
 
-    void setExerciseEditor(ExerciseManagementView editor) {
+    public void setExerciseEditor(ExerciseManagementView editor) {
         exerciseEditor = editor;
         applyChapterState();
     }

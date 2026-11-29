@@ -78,9 +78,9 @@ public class RoleSelectionView {
 
         // 2. Administrator Portal Card
         JPanel adminCard = createPortalCard(
-                "Administrator Dashboard (پنل انتظامی)",
+                "Administrator Workspace (پنل انتظامی)",
                 "For instructors and administrators: Manage chapters, curriculum structure, instructional content, glossary, and exercises (including Persian typing).",
-                "Enter Admin Dashboard →",
+                "Open Admin Workspace →",
                 false,
                 e -> openAdminPortal()
         );

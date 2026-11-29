@@ -30,7 +30,6 @@ import com.persianlearning.dal.facade.DALFacade;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dal.factory.AbstractDAOFactory;
 import com.persianlearning.dal.factory.IDAOFactory;
-import com.persianlearning.presentation.view.AdminView;
 import com.persianlearning.presentation.view.AppTheme;
 import com.persianlearning.presentation.view.ChapterContentView;
 import com.persianlearning.presentation.view.ChapterStructureView;
@@ -99,7 +98,6 @@ public class AppMain {
             );
 
             // 4. Presentation Layer (Views talk ONLY to IBusinessFacade)
-            AdminView adminView = new AdminView();
             ChapterView chapterView = new ChapterView();
             ChapterStructureView structureView = new ChapterStructureView();
             ChapterContentView contentView = new ChapterContentView();
@@ -118,7 +116,6 @@ public class AppMain {
             ExerciseResultView exerciseResultView = new ExerciseResultView();
 
             // Wire BusinessFacade to Views
-            adminView.setBusinessFacade(businessFacade);
             chapterView.setBusinessFacade(businessFacade);
             structureView.setBusinessFacade(businessFacade);
             contentView.setBusinessFacade(businessFacade);
@@ -170,16 +167,14 @@ public class AppMain {
                 learnerChapterView.showPortal();
             });
 
-            // Wire Views into Admin Dashboard
-            adminView.setChapterView(chapterView);
-            adminView.setStructureView(structureView);
-            adminView.setContentView(contentView);
-            adminView.setGlossaryView(glossaryView);
-            adminView.setExerciseManagementView(exerciseManagementView);
+            // Attach the editors to the chapter workspace.
+            chapterView.setStructureEditor(structureView);
+            chapterView.setContentEditor(contentView);
+            chapterView.setGlossaryEditor(glossaryView);
+            chapterView.setExerciseEditor(exerciseManagementView);
 
             // Register ChapterView as Pull-style Observer of Chapter updates via BusinessFacade
             businessFacade.addChapterObserver(chapterView);
-            businessFacade.addChapterObserver(adminView);
             businessFacade.addChapterObserver(structureView);
             businessFacade.addChapterObserver(contentView);
             businessFacade.addChapterObserver(glossaryView);
@@ -201,15 +196,14 @@ public class AppMain {
             businessFacade.publishChapters();
 
             RoleSelectionView roleSelectionView = new RoleSelectionView();
-            roleSelectionView.setOnOpenAdmin(() -> adminView.showMainMenu());
+            roleSelectionView.setOnOpenAdmin(() -> chapterView.setVisible(true));
             roleSelectionView.setOnOpenLearner(() -> learnerChapterView.showPortal());
-            adminView.setOnBackToPortalSelection(() -> roleSelectionView.showView());
+            chapterView.setOnBack(roleSelectionView::showView);
             learnerChapterView.setOnBack(() -> {
                 learnerChapterView.setVisible(false);
                 roleSelectionView.showView();
             });
 
-            adminView.wireBackNavigation();
             roleSelectionView.showView();
         });
     }
