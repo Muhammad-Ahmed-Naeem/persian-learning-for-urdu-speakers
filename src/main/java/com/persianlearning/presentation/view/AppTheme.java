@@ -4,6 +4,10 @@ import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Central design-system for the Persian Learning App.
@@ -12,38 +16,71 @@ import java.awt.*;
 public class AppTheme {
 
     // ── Palette ─────────────────────────────────────────────────────────────
-    public static final Color BG_PAGE       = new Color(0xF5F4F2); // warm off-white
-    public static final Color BG_PANEL      = new Color(0xFFFFFF); // pure white cards
-    public static final Color BG_INPUT      = new Color(0xF0EEEC); // slightly warm input bg
-    public static final Color BG_LIST       = new Color(0xF9F8F7); // list background
-    public static final Color BG_TABLE_ALT  = new Color(0xF3F1EF); // zebra-stripe in tables
+    public static final Color BG_PAGE       = new Color(0xF7F5EE);
+    public static final Color BG_PANEL      = new Color(0xFFFDF7);
+    public static final Color BG_INPUT      = new Color(0xFFFDF7);
+    public static final Color BG_LIST       = new Color(0xFFFDF7);
+    public static final Color BG_TABLE_ALT  = new Color(0xF1F2E9);
 
-    public static final Color ACCENT        = new Color(0xA65F48); // lighter maroon-brown primary
-    public static final Color ACCENT_HOVER  = new Color(0x945443); // slightly darker on hover
-    public static final Color ACCENT_LIGHT  = new Color(0xF3EAE6); // very light tint for header bg
-    /** Soft orange overlay when a button has keyboard focus. */
-    public static final Color FOCUS_HAZE    = new Color(255, 214, 178, 110);
+    public static final Color ACCENT        = new Color(0x173C37);
+    public static final Color ACCENT_HOVER  = new Color(0x24534A);
+    public static final Color ACCENT_LIGHT  = new Color(0xE4EBDF);
+    /** Light inner focus ring against dark buttons. */
+    public static final Color FOCUS_HAZE    = new Color(0xF3D9AB);
 
-    public static final Color TEXT_PRIMARY   = new Color(0x1E1512); // near-black warm
-    public static final Color TEXT_SECONDARY = new Color(0x5C5048); // muted brown-grey
-    public static final Color TEXT_DISABLED  = new Color(0xA89E96);
+    public static final Color TEXT_PRIMARY   = new Color(0x203E38);
+    public static final Color TEXT_SECONDARY = new Color(0x526B61);
+    public static final Color TEXT_DISABLED  = new Color(0x68726C);
     public static final Color TEXT_ON_ACCENT = Color.WHITE;
 
-    public static final Color BORDER_LIGHT  = new Color(0xDDD8D3);
-    public static final Color BORDER_FOCUS  = new Color(0x7B3F2D);
-    public static final Color SELECTION_BG  = new Color(0xFFF0E3); // light orange list/table selection
-    public static final Color SELECTION_FG  = new Color(0x1E1512);
+    public static final Color BORDER_LIGHT  = new Color(0xCBCFC2);
+    public static final Color BORDER_FOCUS  = new Color(0x94452D);
+    public static final Color SELECTION_BG  = new Color(0xE4EBDF);
+    public static final Color SELECTION_FG  = new Color(0x203E38);
 
     public static final Color SUCCESS       = new Color(0x3B7A57);
     public static final Color WARNING       = new Color(0x8B5E00);
 
     // ── Typography ───────────────────────────────────────────────────────────
-    public static final Font FONT_TITLE    = new Font("Segoe UI", Font.BOLD, 20);
-    public static final Font FONT_SUBTITLE = new Font("Segoe UI", Font.BOLD, 14);
-    public static final Font FONT_BODY     = new Font("Segoe UI", Font.PLAIN, 13);
-    public static final Font FONT_SMALL    = new Font("Segoe UI", Font.PLAIN, 12);
-    public static final Font FONT_BUTTON   = new Font("Segoe UI", Font.PLAIN, 13);
-    public static final Font FONT_RTL      = new Font("Tahoma",   Font.PLAIN, 14); // for Persian/Urdu
+    private static final Logger LOGGER = Logger.getLogger(AppTheme.class.getName());
+    private static final String SCRIPT_SAMPLE = "ٹڈڑگےژپچک";
+    private static final Font UI_FONT = installedFont("Segoe UI", "Dialog", 14);
+
+    public static final Font FONT_TITLE    = UI_FONT.deriveFont(Font.BOLD, 22f);
+    public static final Font FONT_SUBTITLE = UI_FONT.deriveFont(Font.BOLD, 16f);
+    public static final Font FONT_BODY     = UI_FONT;
+    public static final Font FONT_SMALL    = UI_FONT.deriveFont(13f);
+    public static final Font FONT_BUTTON   = UI_FONT.deriveFont(Font.BOLD, 14f);
+    public static final Font FONT_RTL      = installedFont("Dubai", "Tahoma", 17);
+    public static final Font FONT_URDU_HEADING = loadUrduHeading();
+    public static final Font FONT_URDU_READING = FONT_URDU_HEADING.deriveFont(22f);
+
+    private static Font installedFont(String family, String fallback, int size) {
+        Font preferred = new Font(family, Font.PLAIN, size);
+        if (family.equalsIgnoreCase(preferred.getFamily())) {
+            if (!family.equals("Dubai") || preferred.canDisplayUpTo(SCRIPT_SAMPLE) < 0) {
+                return preferred;
+            }
+        }
+        return new Font(fallback, Font.PLAIN, size);
+    }
+
+    private static Font loadUrduHeading() {
+        try (InputStream stream = AppTheme.class.getResourceAsStream("/fonts/NotoNastaliqUrdu.ttf")) {
+            if (stream != null) {
+                return Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(28f);
+            }
+            LOGGER.warning("Bundled Urdu heading font is missing; using the RTL font.");
+        } catch (IOException | FontFormatException ex) {
+            LOGGER.log(Level.WARNING, "Could not load the bundled Urdu heading font.", ex);
+        }
+        return FONT_RTL.deriveFont(28f);
+    }
+
+    private static boolean usesArabicScript(String text) {
+        return text != null && text.codePoints().anyMatch(
+                point -> Character.UnicodeScript.of(point) == Character.UnicodeScript.ARABIC);
+    }
 
     // ── Borders ──────────────────────────────────────────────────────────────
     public static Border panelBorder() {
@@ -69,7 +106,7 @@ public class AppTheme {
     /** A styled primary (accent-coloured) button. */
     public static JButton primaryButton(String text) {
         ThemedButton btn = new ThemedButton(text, ButtonKind.PRIMARY);
-        btn.setFont(FONT_BUTTON);
+        btn.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_BUTTON);
         btn.setForeground(TEXT_ON_ACCENT);
         btn.setBackground(ACCENT);
         btn.setBorderPainted(false);
@@ -84,7 +121,7 @@ public class AppTheme {
     /** A styled ghost / secondary button. */
     public static JButton secondaryButton(String text) {
         ThemedButton btn = new ThemedButton(text, ButtonKind.SECONDARY);
-        btn.setFont(FONT_BUTTON);
+        btn.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_BUTTON);
         btn.setForeground(ACCENT);
         btn.setBackground(BG_PAGE);
         btn.setBorder(BorderFactory.createCompoundBorder(
@@ -101,11 +138,11 @@ public class AppTheme {
     /** A styled danger button (for Delete actions). */
     public static JButton dangerButton(String text) {
         ThemedButton btn = new ThemedButton(text, ButtonKind.DANGER);
-        btn.setFont(FONT_BUTTON);
-        btn.setForeground(new Color(0xB33000));
+        btn.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_BUTTON);
+        btn.setForeground(BORDER_FOCUS);
         btn.setBackground(BG_PAGE);
         btn.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(new Color(0xB33000), 1),
+            BorderFactory.createLineBorder(BORDER_FOCUS, 1),
             BorderFactory.createEmptyBorder(7, 17, 7, 17)
         ));
         return btn;
@@ -113,7 +150,7 @@ public class AppTheme {
 
     private enum ButtonKind { PRIMARY, SECONDARY, DANGER }
 
-    /** Swing button that paints a full-size warm focus haze instead of the native blue ring. */
+    /** Keep the keyboard focus visible on both light and dark controls. */
     private static final class ThemedButton extends JButton {
         ThemedButton(String text, ButtonKind kind) {
             super(text);
@@ -124,7 +161,7 @@ public class AppTheme {
                 @Override
                 protected void paintFocus(Graphics g, AbstractButton b, Rectangle viewRect,
                                           Rectangle textRect, Rectangle iconRect) {
-                    // Focus is painted in paintComponent so it covers the full button.
+                    // The inner focus ring is painted after the button content.
                 }
             });
         }
@@ -134,8 +171,9 @@ public class AppTheme {
             super.paintComponent(g);
             if (isFocusOwner()) {
                 Graphics2D overlay = (Graphics2D) g.create();
-                overlay.setColor(FOCUS_HAZE);
-                overlay.fillRect(0, 0, getWidth(), getHeight());
+                overlay.setColor(TEXT_ON_ACCENT.equals(getForeground()) ? FOCUS_HAZE : BORDER_FOCUS);
+                overlay.setStroke(new BasicStroke(2f));
+                overlay.drawRect(3, 3, getWidth() - 7, getHeight() - 7);
                 overlay.dispose();
             }
         }
@@ -155,7 +193,7 @@ public class AppTheme {
     /** A styled label for form field captions. */
     public static JLabel captionLabel(String text) {
         JLabel lbl = new JLabel(text);
-        lbl.setFont(FONT_SMALL);
+        lbl.setFont(usesArabicScript(text) ? FONT_RTL : FONT_SMALL);
         lbl.setForeground(TEXT_SECONDARY);
         return lbl;
     }
@@ -163,7 +201,7 @@ public class AppTheme {
     /** A styled section heading label. */
     public static JLabel headingLabel(String text) {
         JLabel lbl = new JLabel(text);
-        lbl.setFont(FONT_TITLE);
+        lbl.setFont(usesArabicScript(text) ? FONT_URDU_HEADING : FONT_TITLE);
         lbl.setForeground(TEXT_PRIMARY);
         return lbl;
     }
@@ -171,7 +209,7 @@ public class AppTheme {
     /** A styled sub-heading label. */
     public static JLabel subheadingLabel(String text) {
         JLabel lbl = new JLabel(text);
-        lbl.setFont(FONT_SUBTITLE);
+        lbl.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_SUBTITLE);
         lbl.setForeground(TEXT_SECONDARY);
         return lbl;
     }
