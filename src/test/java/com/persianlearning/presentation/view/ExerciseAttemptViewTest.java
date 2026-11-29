@@ -10,7 +10,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.Collections;
 
+import static com.persianlearning.presentation.view.NavigationTestSupport.onEdt;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -30,7 +32,8 @@ public class ExerciseAttemptViewTest {
     public void setUp() {
         dalFacade = new InMemoryDALFacade();
         dalFacade.addChapter(new Chapter(CH_ID, CH_TITLE));
-        dalFacade.saveConfiguredTypes(CH_ID, Arrays.asList(ExerciseType.TRANSLATION, ExerciseType.PERSIAN_TYPING));
+        dalFacade.saveConfiguredTypes(CH_ID, Arrays.asList(ExerciseType.TRANSLATION, ExerciseType.PERSIAN_TYPING,
+                ExerciseType.VOCABULARY_MATCHING));
 
         ChapterBO chapterBO = new ChapterBO(dalFacade);
         ChapterStructureBO structureBO = new ChapterStructureBO(dalFacade);
@@ -112,5 +115,55 @@ public class ExerciseAttemptViewTest {
 
         view.navigatePrevious();
         assertEquals(0, view.getCurrentQuestionIndex());
+    }
+
+    @Test
+    void untouchedMatchingQuestionIsUnansweredAndScoresZero() throws Exception {
+        addMatchingQuestion();
+
+        onEdt(() -> {
+            view.startAttemptForChapter(CH_ID, CH_TITLE);
+            view.saveCurrentResponse();
+            assertEquals(Collections.singletonList("matching"), businessFacade.getUnansweredQuestions());
+
+            ExerciseResultDTO result = businessFacade.confirmAndSubmitExercise();
+            assertEquals(1, result.getUnansweredCount());
+            assertEquals(0.0, result.getOverallScore());
+            return null;
+        });
+    }
+
+    @Test
+    void matchingChoiceCanBeRestoredAndClearedAfterNavigation() throws Exception {
+        addMatchingQuestion();
+        dalFacade.addQuestion(new Question("translation", CH_ID, ExerciseType.TRANSLATION, "ترجمہ", 2));
+
+        onEdt(() -> {
+            view.startAttemptForChapter(CH_ID, CH_TITLE);
+            view.getMatchingCombo(0).setSelectedItem("پانی");
+            view.navigateNext();
+            view.navigatePrevious();
+
+            assertEquals("پانی", view.getMatchingCombo(0).getSelectedItem());
+            assertEquals("", view.getMatchingCombo(1).getSelectedItem());
+            assertEquals(Collections.singletonMap("آب", "پانی"),
+                    businessFacade.getLearnerResponse("matching").getMatchingPairs());
+
+            view.getMatchingCombo(0).setSelectedIndex(0);
+            view.navigateNext();
+            view.navigatePrevious();
+
+            assertEquals("", view.getMatchingCombo(0).getSelectedItem());
+            assertEquals("", view.getMatchingCombo(1).getSelectedItem());
+            assertTrue(businessFacade.getLearnerResponse("matching").getMatchingPairs().isEmpty());
+            assertTrue(businessFacade.getUnansweredQuestions().contains("matching"));
+            return null;
+        });
+    }
+
+    private void addMatchingQuestion() {
+        dalFacade.addQuestion(new Question("matching", CH_ID, ExerciseType.VOCABULARY_MATCHING, "جوڑے ملائیں", 1));
+        dalFacade.addPair(new MatchingPair("first", "matching", "آب", "پانی", 0));
+        dalFacade.addPair(new MatchingPair("second", "matching", "نان", "روٹی", 1));
     }
 }

@@ -510,6 +510,7 @@ public class ExerciseAttemptView implements Observer {
             grid.setOpaque(false);
 
             List<String> rightOptions = new ArrayList<>();
+            rightOptions.add("");
             for (MatchingPairDTO p : pairs) {
                 rightOptions.add(p.getRightItem());
             }
@@ -635,6 +636,7 @@ public class ExerciseAttemptView implements Observer {
     public JTextField getCompletionTextField() { return completionTextField; }
     public JTextField getTranslationTextField() { return translationTextField; }
     public JTextField getTypingTextField() { return typingTextField; }
+    JComboBox<String> getMatchingCombo(int row) { return matchingCombos.get(row); }
     public JButton getPrevButton() { return btnPrev; }
     public JButton getNextButton() { return btnNext; }
     public JButton getSubmitButton() { return btnSubmit; }
