@@ -2,6 +2,8 @@ package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.ChapterContentBO;
+import com.persianlearning.business.bo.GlossaryBO;
+import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.dto.ComponentType;
 import javax.swing.JTabbedPane;
 import com.persianlearning.business.bo.ChapterStructureBO;
@@ -161,6 +163,42 @@ public class UC02NavigationTest {
             assertTrue(named(content.getContentPanel(), "content.chapterChooser", JComboBox.class).getParent().isVisible());
             assertEquals(0, named(content.getContentPanel(), "content.componentList", JList.class).getModel().getSize());
             content.setVisible(false);
+            return null;
+        });
+    }
+
+    @Test public void glossaryTabSavesToSelectedChapterAndRestoresStandaloneChooser() throws Exception {
+        onEdt(() -> {
+            GlossaryView glossary = new GlossaryView() {
+                @Override public void displayMessage(String message) { }
+                @Override protected boolean confirmDiscardChanges() { return false; }
+            };
+            glossary.setBusinessFacade(new BusinessFacade(chapterBO, null, null, new GlossaryBO(facade)));
+            glossary.displayChapters(chapterBO.currentChapters());
+            dashboard.setGlossaryView(glossary);
+            JPanel panel = chapters.getChapterPanel();
+            JTabbedPane tabs = named(panel, "chapter.tabs", JTabbedPane.class);
+            int tab = tabs.indexOfTab("Glossary");
+            assertFalse(tabs.isEnabledAt(tab));
+            named(panel, "chapter.list", JList.class).setSelectedIndex(1);
+            tabs.setSelectedIndex(tab);
+            JComboBox<?> chooser = named(panel, "glossary.chapterChooser", JComboBox.class);
+            assertFalse(chooser.getParent().isVisible());
+            named(panel, "glossary.word", JTextField.class).setText("\u0622\u0628");
+            named(panel, "glossary.meaning", JTextField.class).setText("\u067e\u0627\u0646\u06cc");
+            tabs.setSelectedIndex(0);
+            assertEquals(tab, tabs.getSelectedIndex());
+            named(panel, "glossary.add", JButton.class).doClick(0);
+            assertTrue(facade.getEntriesByChapterId("chapter-1").isEmpty());
+            assertEquals(1, facade.getEntriesByChapterId("chapter-2").size());
+            named(panel, "glossary.close", JButton.class).doClick(0);
+            assertEquals(0, tabs.getSelectedIndex());
+            assertEquals(1, named(panel, "chapter.list", JList.class).getSelectedIndex());
+            dashboard.openGlossaryView();
+            assertTrue(chooser.getParent().isVisible());
+            assertEquals(-1, chooser.getSelectedIndex());
+            assertFalse(named(glossary.getGlossaryPanel(), "glossary.add", JButton.class).isEnabled());
+            glossary.setVisible(false);
             return null;
         });
     }

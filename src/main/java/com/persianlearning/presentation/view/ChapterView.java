@@ -50,6 +50,9 @@ public class ChapterView implements Observer {
     private final JPanel contentTab = new JPanel(new BorderLayout());
     private ChapterContentView contentEditor;
     private boolean contentOpen;
+    private final JPanel glossaryTab = new JPanel(new BorderLayout());
+    private GlossaryView glossaryEditor;
+    private boolean glossaryOpen;
     private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
@@ -204,6 +207,8 @@ public class ChapterView implements Observer {
         tabs.addTab("Overview", overview);
         tabs.addTab("Structure", structureTab);
         tabs.addTab("Content", contentTab);
+        tabs.addTab("Glossary", glossaryTab);
+        tabs.setEnabledAt(3, false);
         tabs.setEnabledAt(2, false);
         tabs.setEnabledAt(1, false);
         tabs.addChangeListener(e -> changeTab());
@@ -243,6 +248,11 @@ public class ChapterView implements Observer {
         applyChapterState();
     }
 
+    void setGlossaryEditor(GlossaryView editor) {
+        glossaryEditor = editor;
+        applyChapterState();
+    }
+
     private void changeTab() {
         java.awt.Component target = tabs.getSelectedComponent();
         if (structureOpen && target != structureTab) {
@@ -259,7 +269,14 @@ public class ChapterView implements Observer {
                 return;
             }
         }
-        if (structureOpen || contentOpen || (target != structureTab && target != contentTab)) return;
+        if (glossaryOpen && target != glossaryTab) {
+            glossaryEditor.goBack();
+            if (glossaryOpen) {
+                tabs.setSelectedComponent(glossaryTab);
+                return;
+            }
+        }
+        if (structureOpen || contentOpen || glossaryOpen || tabs.getSelectedIndex() == 0) return;
         int index = chapterList.getSelectedIndex();
         if (index < 0) {
             tabs.setSelectedIndex(0);
@@ -271,16 +288,21 @@ public class ChapterView implements Observer {
             structureOpen = true;
             structureTab.add(structureEditor.getEditorPanel(), BorderLayout.CENTER);
             structureEditor.openInWorkspace(chapter, () -> finishTab(structureTab));
-        } else {
+        } else if (target == contentTab) {
             contentOpen = true;
             contentTab.add(contentEditor.getContentPanel(), BorderLayout.CENTER);
             contentEditor.openInWorkspace(chapter, () -> finishTab(contentTab));
+        } else if (target == glossaryTab) {
+            glossaryOpen = true;
+            glossaryTab.add(glossaryEditor.getGlossaryPanel(), BorderLayout.CENTER);
+            glossaryEditor.openInWorkspace(chapter, () -> finishTab(glossaryTab));
         }
     }
 
     private void finishTab(JPanel tab) {
         if (tab == structureTab) structureOpen = false;
         if (tab == contentTab) contentOpen = false;
+        if (tab == glossaryTab) glossaryOpen = false;
         tab.removeAll();
         chapterList.setEnabled(true);
         if (tabs.getSelectedComponent() == tab) tabs.setSelectedIndex(0);
@@ -290,13 +312,15 @@ public class ChapterView implements Observer {
     private void leaveWorkspace() {
         if (structureOpen) structureEditor.closeEditor();
         if (contentOpen) contentEditor.closeEditor();
-        if (structureOpen || contentOpen) return;
+        if (glossaryOpen) glossaryEditor.goBack();
+        if (structureOpen || contentOpen || glossaryOpen) return;
         if (frame != null) frame.setVisible(false);
         if (onBack != null) onBack.run();
     }
 
     private void applyChapterState() {
-        if (tabs.getTabCount() > 2) {
+        if (tabs.getTabCount() > 3) {
+            tabs.setEnabledAt(3, glossaryOpen || (glossaryEditor != null && selectedChapterId != null));
             tabs.setEnabledAt(2, contentOpen || (contentEditor != null && selectedChapterId != null));
             tabs.setEnabledAt(1, structureOpen || (structureEditor != null && selectedChapterId != null));
         }
