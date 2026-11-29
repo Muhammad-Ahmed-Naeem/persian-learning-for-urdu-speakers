@@ -537,6 +537,37 @@ public class UC02NavigationTest {
         });
     }
 
+    @Test public void overviewSwitchProtectsTitleDraftUntilDiscarded() throws Exception {
+        onEdt(() -> {
+            JPanel panel = chapters.getChapterPanel();
+            JList<?> list = named(panel, "chapter.list", JList.class);
+            JTextField title = named(panel, "chapter.title", JTextField.class);
+            list.setSelectedIndex(0);
+            title.setText("Draft title");
+
+            list.setSelectedIndex(1);
+            assertEquals(0, list.getSelectedIndex());
+            assertEquals("Draft title", title.getText());
+            chapters.displayChapter(new ChapterDTO("chapter-2", "Same title"));
+            assertEquals(0, list.getSelectedIndex());
+            assertEquals("Draft title", title.getText());
+            assertEquals(2, chapters.titlePrompts);
+
+            chapters.discardTitle = true;
+            list.setSelectedIndex(1);
+            assertEquals(1, list.getSelectedIndex());
+            assertEquals("Same title", title.getText());
+            title.setText("Temporary edit");
+            title.setText("Same title");
+            list.setSelectedIndex(0);
+            assertEquals(0, list.getSelectedIndex());
+            assertEquals("Same title", title.getText());
+            assertEquals(3, chapters.titlePrompts);
+            return null;
+        });
+        assertEquals("Same title", facade.getChapterById("chapter-1").getTitle());
+    }
+
     @Test public void clearingUc01SelectionPreventsAccidentalRenameOrDelete() throws Exception {
         onEdt(() -> {
             JList<?> list = named(chapters.getChapterPanel(), "chapter.list", JList.class);
@@ -619,6 +650,12 @@ public class UC02NavigationTest {
     private static class QuietChapterView extends ChapterView {
         private boolean visibleRequested;
         private int deleteWarnings;
+        private int titlePrompts;
+        private boolean discardTitle;
+        @Override protected boolean confirmDiscardTitleChanges() {
+            titlePrompts++;
+            return discardTitle;
+        }
         private String message;
         @Override public void setVisible(boolean visible) { visibleRequested = visible; }
         @Override public void displayMessage(String message) { this.message = message; }

@@ -257,14 +257,30 @@ public class ChapterView implements Observer {
     }
 
     private boolean canSwitchTo(int index) {
-        if (!structureOpen && !contentOpen && !glossaryOpen && !exercisesOpen) return true;
-        if (index < 0) return false;
-        ChapterDTO next = currentChapters.get(index);
-        if (next.getChapterId().equals(selectedChapterId)) return true;
+        boolean editorOpen = structureOpen || contentOpen || glossaryOpen || exercisesOpen;
+        if (index < 0 && editorOpen) return false;
+        ChapterDTO next = index < 0 ? null : currentChapters.get(index);
+        if (next != null && next.getChapterId().equals(selectedChapterId)) return true;
+
+        if (hasTitleDraft() && !confirmDiscardTitleChanges()) return false;
+        if (!editorOpen) return true;
         if (exercisesOpen) return exerciseEditor.switchWorkspaceChapter(next);
         if (contentOpen) return contentEditor.switchWorkspaceChapter(next);
         if (glossaryOpen) return glossaryEditor.switchWorkspaceChapter(next);
         return structureEditor.switchWorkspaceChapter(next);
+    }
+
+    private boolean hasTitleDraft() {
+        int index = indexOfChapter(selectedChapterId);
+        return index >= 0 && !titleField.getText().equals(currentChapters.get(index).getTitle());
+    }
+
+    protected boolean confirmDiscardTitleChanges() {
+        if (GraphicsEnvironment.isHeadless()) return false;
+        Object[] options = {"Discard changes", "Cancel"};
+        return JOptionPane.showOptionDialog(mainPanel, "Discard your unsaved chapter title?",
+                "Unsaved chapter title", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, options, options[1]) == 0;
     }
 
     private int indexOfChapter(String id) {
@@ -453,9 +469,7 @@ public class ChapterView implements Observer {
     public void displayChapterList(List<ChapterDTO> chapters) {
         String previousId = selectedChapterId;
         String draft = titleField.getText();
-        int previousIndex = indexOfChapter(previousId);
-        boolean editingTitle = previousIndex >= 0
-                && !draft.equals(currentChapters.get(previousIndex).getTitle());
+        boolean editingTitle = hasTitleDraft();
         syncingChapterList = true;
         try {
             currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
@@ -484,8 +498,10 @@ public class ChapterView implements Observer {
     public void displayChapter(ChapterDTO chapter) {
         if (chapter != null) {
             int selectedIndex = indexOfChapter(chapter.getChapterId());
+            if (chapter.getChapterId().equals(selectedChapterId) && hasTitleDraft()) return;
             chapterList.setSelectedIndex(selectedIndex);
-            if ((structureOpen || contentOpen || glossaryOpen || exercisesOpen) && !chapter.getChapterId().equals(selectedChapterId)) return;
+            if (selectedIndex >= 0 && !chapter.getChapterId().equals(selectedChapterId)) return;
+            if (selectedIndex < 0 && (structureOpen || contentOpen || glossaryOpen || exercisesOpen || hasTitleDraft())) return;
             this.selectedChapterId = chapter.getChapterId();
             titleField.setText(chapter.getTitle());
         }
