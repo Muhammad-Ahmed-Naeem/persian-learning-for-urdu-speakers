@@ -10,6 +10,11 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import java.awt.KeyboardFocusManager;
+import java.awt.Component;
+import java.awt.Rectangle;
+import java.beans.PropertyChangeListener;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.ListSelectionModel;
@@ -193,7 +198,10 @@ public class ChapterView implements Observer {
         JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
         centerPanel.setOpaque(false);
         centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
-        centerPanel.add(AppTheme.captionLabel("ALL CHAPTERS"), BorderLayout.NORTH);
+        JLabel chaptersLabel = AppTheme.captionLabel("All chapters");
+        chaptersLabel.setLabelFor(chapterList);
+        chaptersLabel.setDisplayedMnemonic('L');
+        centerPanel.add(chaptersLabel, BorderLayout.NORTH);
         centerPanel.add(listScroll, BorderLayout.CENTER);
 
         chapterList.getAccessibleContext().setAccessibleName("Chapters");
@@ -212,6 +220,12 @@ public class ChapterView implements Observer {
         tabs.addTab("Content", contentTab);
         tabs.addTab("Glossary", glossaryTab);
         tabs.addTab("Exercises", exercisesTab);
+        tabs.setMnemonicAt(0, 'O');
+        tabs.setMnemonicAt(1, 'S');
+        tabs.setMnemonicAt(2, 'C');
+        tabs.setMnemonicAt(3, 'G');
+        tabs.setMnemonicAt(4, 'E');
+        tabs.getAccessibleContext().setAccessibleName("Chapter workspace sections");
         tabs.setEnabledAt(4, false);
         tabs.setEnabledAt(3, false);
         tabs.setEnabledAt(2, false);
@@ -303,7 +317,7 @@ public class ChapterView implements Observer {
         chapterList.setEnabled(false);
         if (target == structureTab) {
             structureOpen = true;
-            structureTab.add(structureEditor.getEditorPanel(), BorderLayout.CENTER);
+            structureTab.add(scrollableEditor(structureEditor.getEditorPanel()), BorderLayout.CENTER);
             structureEditor.openInWorkspace(chapter, () -> finishTab(structureTab));
         } else if (target == contentTab) {
             contentOpen = true;
@@ -315,9 +329,27 @@ public class ChapterView implements Observer {
             glossaryEditor.openInWorkspace(chapter, () -> finishTab(glossaryTab));
         } else if (target == exercisesTab) {
             exercisesOpen = true;
-            exercisesTab.add(new JScrollPane(exerciseEditor.getContentPanel()), BorderLayout.CENTER);
+            exercisesTab.add(scrollableEditor(exerciseEditor.getContentPanel()), BorderLayout.CENTER);
             exerciseEditor.openInWorkspace(chapter, () -> finishTab(exercisesTab));
         }
+    }
+
+    private JScrollPane scrollableEditor(JPanel editor) {
+        JScrollPane scroll = new JScrollPane(editor);
+        scroll.setBorder(null);
+        KeyboardFocusManager keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        PropertyChangeListener revealFocus = event -> {
+            Component focus = (Component) event.getNewValue();
+            if (focus == null || !SwingUtilities.isDescendingFrom(focus, editor)) return;
+            Rectangle bounds = SwingUtilities.convertRectangle(focus.getParent(), focus.getBounds(), editor);
+            editor.scrollRectToVisible(bounds);
+        };
+        scroll.addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED) == 0) return;
+            if (scroll.isDisplayable()) keyboard.addPropertyChangeListener("focusOwner", revealFocus);
+            else keyboard.removePropertyChangeListener("focusOwner", revealFocus);
+        });
+        return scroll;
     }
 
     private void finishTab(JPanel tab) {
