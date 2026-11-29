@@ -209,7 +209,6 @@ public class EvaluationBO {
         }
 
         Map<String, String> learnerPairs = response.getMatchingPairs();
-        int correctPairsCount = 0;
         StringBuilder learnerAnsBuilder = new StringBuilder();
         int pairIdx = 0;
 
@@ -217,17 +216,14 @@ public class EvaluationBO {
             if (pairIdx > 0) learnerAnsBuilder.append(", ");
             learnerAnsBuilder.append(entry.getKey()).append(" = ").append(entry.getValue());
             pairIdx++;
+        }
 
-            // check against configured pairs
-            String leftLearner = entry.getKey();
-            String rightLearner = entry.getValue();
-
-            for (MatchingPair conf : configuredPairs) {
-                if (TextNormalizer.areEquivalent(conf.getLeftItem(), leftLearner)
-                        && TextNormalizer.areEquivalent(conf.getRightItem(), rightLearner)) {
-                    correctPairsCount++;
-                    break;
-                }
+        // Match the exact saved row and option selected in the dropdown.
+        int correctPairsCount = 0;
+        for (MatchingPair configured : configuredPairs) {
+            String selectedRight = learnerPairs.get(configured.getLeftItem());
+            if (selectedRight != null && selectedRight.equals(configured.getRightItem())) {
+                correctPairsCount++;
             }
         }
 
