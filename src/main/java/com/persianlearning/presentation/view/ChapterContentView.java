@@ -62,6 +62,7 @@ public class ChapterContentView implements Observer {
     private Runnable onWorkspaceClose;
     private JPanel chooserRow;
     private int loadVersion;
+    private String pendingSaveMessage;
 
     public ChapterContentView() {
         initUI();
@@ -208,7 +209,7 @@ public class ChapterContentView implements Observer {
             if (businessFacade != null && selectedComponentId != null) {
                 ValidationResult result = businessFacade.saveContent(selectedComponentId, contentArea.getText());
                 if (result.isValid()) {
-                    displayMessage("Content saved successfully.");
+                    pendingSaveMessage = "Content saved successfully.";
                 } else {
                     statusLabel.setText(result.getMessage());
                 }
@@ -225,7 +226,7 @@ public class ChapterContentView implements Observer {
                     if (businessFacade != null) {
                         ValidationResult result = businessFacade.removeContent(selectedComponentId);
                         if (result.isValid()) {
-                            displayMessage("Content removed.");
+                            pendingSaveMessage = "Content removed.";
                         } else {
                             statusLabel.setText(result.getMessage());
                         }
@@ -293,6 +294,7 @@ public class ChapterContentView implements Observer {
                 String saved = currentComponents.get(index).getContent();
                 if (!contentArea.getText().equals(saved == null ? "" : saved) && !confirmDiscardChanges()) return;
             }
+            pendingSaveMessage = null;
             loadVersion++;
             chapterId = null;
             chapterTitle = null;
@@ -323,6 +325,7 @@ public class ChapterContentView implements Observer {
             throw new IllegalArgumentException("Chapter ID is required.");
         }
 
+        pendingSaveMessage = null;
         this.chapterId = id.trim();
         this.chapterTitle = title;
 
@@ -460,7 +463,9 @@ public class ChapterContentView implements Observer {
                 return;
             }
             if (chapterId != null && businessFacade != null) {
-                loadComponents(null);
+                String message = pendingSaveMessage;
+                pendingSaveMessage = null;
+                loadComponents(message);
             }
         });
     }
@@ -485,6 +490,7 @@ public class ChapterContentView implements Observer {
         } else if (keep != null) {
             chapterId = null;
             chapterTitle = null;
+            pendingSaveMessage = null;
             loadVersion++;
             displayConfiguredComponents(Collections.emptyList());
             chapterLabel.setText("No chapter selected");

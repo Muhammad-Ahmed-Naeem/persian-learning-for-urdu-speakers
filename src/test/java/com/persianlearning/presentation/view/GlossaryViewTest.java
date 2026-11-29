@@ -162,6 +162,7 @@ public class GlossaryViewTest {
         glossaryBO = new GlossaryBO(dalFacade);
         view = new GlossaryView();
         view.setBusinessFacade(new BusinessFacade(new ChapterBO(dalFacade), null, null, glossaryBO));
+        glossaryBO.addObserver(view);
         AdminView dashboard = new AdminView();
         dashboard.setGlossaryView(view);
         dashboard.openGlossaryView();

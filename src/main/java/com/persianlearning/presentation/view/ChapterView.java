@@ -61,6 +61,9 @@ public class ChapterView implements Observer {
     private final JPanel exercisesTab = new JPanel(new BorderLayout());
     private ExerciseManagementView exerciseEditor;
     private boolean exercisesOpen;
+    private JSplitPane workspace;
+    private int chapterDividerLocation;
+    private int chapterDividerSize;
     private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
@@ -236,7 +239,7 @@ public class ChapterView implements Observer {
         detail.setOpaque(false);
         detail.add(chapterHeading, BorderLayout.NORTH);
         detail.add(tabs, BorderLayout.CENTER);
-        JSplitPane workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
+        workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
         workspace.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 16));
         workspace.setResizeWeight(0.25);
         workspace.setContinuousLayout(true);
@@ -330,12 +333,16 @@ public class ChapterView implements Observer {
             glossaryEditor.openInWorkspace(chapter, () -> finishTab(glossaryTab));
         } else if (target == exercisesTab) {
             exercisesOpen = true;
-            exercisesTab.add(scrollableEditor(exerciseEditor.getContentPanel()), BorderLayout.CENTER);
+            chapterDividerLocation = workspace.getDividerLocation();
+            chapterDividerSize = workspace.getDividerSize();
+            workspace.getLeftComponent().setVisible(false);
+            workspace.setDividerSize(0);
+            exercisesTab.add(exerciseEditor.getContentPanel(), BorderLayout.CENTER);
             exerciseEditor.openInWorkspace(chapter, () -> finishTab(exercisesTab));
         }
     }
 
-    private JScrollPane scrollableEditor(JPanel editor) {
+    static JScrollPane scrollableEditor(JPanel editor) {
         JScrollPane scroll = new JScrollPane(editor);
         scroll.setBorder(null);
         KeyboardFocusManager keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager();
@@ -357,7 +364,12 @@ public class ChapterView implements Observer {
         if (tab == structureTab) structureOpen = false;
         if (tab == contentTab) contentOpen = false;
         if (tab == glossaryTab) glossaryOpen = false;
-        if (tab == exercisesTab) exercisesOpen = false;
+        if (tab == exercisesTab) {
+            exercisesOpen = false;
+            workspace.getLeftComponent().setVisible(true);
+            workspace.setDividerSize(chapterDividerSize);
+            workspace.setDividerLocation(chapterDividerLocation);
+        }
         tab.removeAll();
         chapterList.setEnabled(true);
         if (tabs.getSelectedComponent() == tab) tabs.setSelectedIndex(0);

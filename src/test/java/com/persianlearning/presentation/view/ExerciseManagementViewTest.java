@@ -125,11 +125,11 @@ class ExerciseManagementViewTest {
             named(panel, "chapter.list", javax.swing.JList.class).setSelectedIndex(1);
             tabs.setSelectedIndex(exercises);
             javax.swing.JComboBox<?> chooser = named(panel, "exercises.chapterChooser", javax.swing.JComboBox.class);
-            assertFalse(chooser.getParent().isVisible());
+            assertFalse(chooser.getParent().getParent().isVisible());
             sections(editor).setSelectedIndex(ExerciseType.SENTENCE_COMPLETION.ordinal() + 1);
             assertEquals("chapter-2", sentenceView.openedChapter);
             java.awt.Window workspace = javax.swing.SwingUtilities.getWindowAncestor(panel);
-            assertTrue(sections(editor).getSelectedComponent() == sentenceView.getContentPanel());
+            assertTrue(javax.swing.SwingUtilities.isDescendingFrom(sentenceView.getContentPanel(), sections(editor).getSelectedComponent()));
             sections(editor).setSelectedIndex(0);
             if (workspace != null) assertTrue(workspace.isVisible());
             assertEquals(exercises, tabs.getSelectedIndex());

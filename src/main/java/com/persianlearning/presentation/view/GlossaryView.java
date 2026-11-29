@@ -412,7 +412,6 @@ public class GlossaryView implements Observer {
                 ValidationResult result = businessFacade.addGlossaryEntry(chapterId, persianField.getText(), urduField.getText());
                 if (result.isValid()) {
                     displayMessage("Glossary entry added successfully.");
-                    displayGlossary(businessFacade.getGlossaryEntries(chapterId));
                 } else {
                     displayMessage(result.getMessage());
                 }
@@ -427,9 +426,6 @@ public class GlossaryView implements Observer {
                 ValidationResult result = businessFacade.updateGlossaryEntry(entryId, persianField.getText(), urduField.getText());
                 if (result.isValid()) {
                     displayMessage("Glossary entry updated successfully.");
-                    if (getSelectedChapterId() != null) {
-                        displayGlossary(businessFacade.getGlossaryEntries(getSelectedChapterId()));
-                    }
                 } else {
                     displayMessage(result.getMessage());
                 }
@@ -447,9 +443,6 @@ public class GlossaryView implements Observer {
                 ValidationResult result = businessFacade.deleteGlossaryEntry(entryId, choice == JOptionPane.YES_OPTION);
                 if (result.isValid()) {
                     displayMessage("Glossary entry deleted successfully.");
-                    if (getSelectedChapterId() != null) {
-                        displayGlossary(businessFacade.getGlossaryEntries(getSelectedChapterId()));
-                    }
                 } else {
                     displayMessage(result.getMessage());
                 }
@@ -483,17 +476,17 @@ public class GlossaryView implements Observer {
 
     @Override
     public void update(Observable subject) {
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            if (subject instanceof ChapterBO) {
-                displayChapters(((ChapterBO) subject).currentChapters());
-                return;
-            }
-            String chapterId = getSelectedChapterId();
-            if (chapterId == null || businessFacade == null) {
-                return;
-            }
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            javax.swing.SwingUtilities.invokeLater(() -> update(subject));
+            return;
+        }
+        if (subject instanceof ChapterBO) {
+            displayChapters(((ChapterBO) subject).currentChapters());
+            return;
+        }
+        String chapterId = getSelectedChapterId();
+        if (chapterId != null && businessFacade != null) {
             displayGlossary(businessFacade.getGlossaryEntries(chapterId));
-            displayMessage("Glossary updated.");
-        });
+        }
     }
 }

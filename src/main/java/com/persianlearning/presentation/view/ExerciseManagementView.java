@@ -60,6 +60,7 @@ public class ExerciseManagementView implements Observer {
     private String currentChapterTitle;
     private Runnable onBack;
     private JPanel chooserRow;
+    private JPanel header;
     private Runnable onWorkspaceClose;
     private List<ExerciseType> savedTypes = Collections.emptyList();
 
@@ -103,7 +104,7 @@ public class ExerciseManagementView implements Observer {
 
     private void registerEditor(ExerciseType type, JPanel panel, BiConsumer<String, String> load) {
         int index = type.ordinal() + 1;
-        sections.setComponentAt(index, panel);
+        sections.setComponentAt(index, ChapterView.scrollableEditor(panel));
         loaders.put(type, load);
         opened.remove(type);
         sections.setEnabledAt(index, savedTypes.contains(type));
@@ -117,9 +118,9 @@ public class ExerciseManagementView implements Observer {
     }
 
     private void initUI() {
-        mainPanel = new JPanel(new BorderLayout(0, 16));
+        mainPanel = new JPanel(new BorderLayout(0, 4));
         mainPanel.setBackground(AppTheme.BG_PAGE);
-        mainPanel.setBorder(AppTheme.cardPadding());
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(2, 4, 4, 4));
 
         // Header bar
         JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
@@ -174,14 +175,14 @@ public class ExerciseManagementView implements Observer {
         chooserRow.add(AppTheme.captionLabel("Chapter"), BorderLayout.WEST);
         chooserRow.add(chapterChooser, BorderLayout.CENTER);
 
-        JPanel north = new JPanel(new BorderLayout());
-        north.setOpaque(false);
-        north.add(headerPanel, BorderLayout.NORTH);
-        north.add(chooserRow, BorderLayout.SOUTH);
-        mainPanel.add(north, BorderLayout.NORTH);
+        header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(headerPanel, BorderLayout.NORTH);
+        header.add(chooserRow, BorderLayout.SOUTH);
+        mainPanel.add(header, BorderLayout.NORTH);
 
         // Center: Exercise type configuration + launchers
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 16));
+        JPanel centerPanel = new JPanel(new BorderLayout(0, 4));
         centerPanel.setOpaque(false);
 
         // Section 1: Config checkboxes
@@ -192,15 +193,15 @@ public class ExerciseManagementView implements Observer {
                 BorderFactory.createEmptyBorder(6, 12, 8, 12)
         ));
 
-        JPanel checkGrid = new JPanel(new GridLayout(3, 2, 10, 8));
+        JPanel checkGrid = new JPanel(new GridLayout(0, 2, 12, 3));
         checkGrid.setOpaque(false);
 
-        mcqCheckBox = new JCheckBox("Multiple-Choice Questions (MCQ)");
-        matchingCheckBox = new JCheckBox("Vocabulary-Matching Questions");
-        sentenceCompletionCheckBox = new JCheckBox("Sentence-Completion Questions");
+        mcqCheckBox = new JCheckBox("Multiple choice");
+        matchingCheckBox = new JCheckBox("Vocabulary matching");
+        sentenceCompletionCheckBox = new JCheckBox("Sentence completion");
         sentenceCompletionCheckBox.setName("exercises.enableSentenceCompletion");
-        translationCheckBox = new JCheckBox("Translation Questions");
-        persianTypingCheckBox = new JCheckBox("Persian-Typing Questions");
+        translationCheckBox = new JCheckBox("Translation");
+        persianTypingCheckBox = new JCheckBox("Persian typing");
         persianTypingCheckBox.setName("exercises.enablePersianTyping");
 
         mcqCheckBox.setOpaque(false);
@@ -215,23 +216,28 @@ public class ExerciseManagementView implements Observer {
         checkGrid.add(translationCheckBox);
         checkGrid.add(persianTypingCheckBox);
 
-        JButton saveConfigBtn = AppTheme.secondaryButton("Save Exercise Configuration");
+        JButton saveConfigBtn = AppTheme.secondaryButton("Save settings");
         saveConfigBtn.setName("exercises.saveConfiguration");
         saveConfigBtn.addActionListener(e -> saveConfiguration());
 
-        JPanel configBottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel configBottom = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
         configBottom.setOpaque(false);
         configBottom.add(saveConfigBtn);
 
-        configBox.add(checkGrid, BorderLayout.CENTER);
-        configBox.add(configBottom, BorderLayout.SOUTH);
+        JPanel options = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        options.setOpaque(false);
+        options.add(checkGrid);
+        configBox.add(options, BorderLayout.CENTER);
+        configBox.add(configBottom, BorderLayout.LINE_END);
         centerPanel.add(configBox, BorderLayout.NORTH);
         sections.setName("exercises.tabs");
         sections.getAccessibleContext().setAccessibleName("Exercise editors");
         AppTheme.styleWorkspaceTabs(sections);
         sections.addTab("Settings", centerPanel);
+        String[] labels = {"MCQ", "Matching", "Completion", "Translation", "Typing"};
         for (ExerciseType type : ExerciseType.values()) {
-            sections.addTab(type.getDisplayName(), new JPanel());
+            sections.addTab(labels[type.ordinal()], new JPanel());
+            sections.setToolTipTextAt(type.ordinal() + 1, type.getDisplayName());
         }
         sections.addChangeListener(event -> openSelectedEditor());
         applySavedConfiguration(Collections.emptyList());
@@ -255,7 +261,7 @@ public class ExerciseManagementView implements Observer {
 
     void openInWorkspace(ChapterDTO chapter, Runnable onClose) {
         onWorkspaceClose = onClose;
-        chooserRow.setVisible(false);
+        header.setVisible(false);
         openForChapter(chapter.getChapterId(), chapter.getTitle());
     }
 
@@ -389,7 +395,7 @@ public class ExerciseManagementView implements Observer {
             chapterChooser.setSelectedIndex(-1);
             currentChapterLabel.setText("No chapter selected");
             applySavedConfiguration(Collections.emptyList());
-            chooserRow.setVisible(true);
+            header.setVisible(true);
             Runnable close = onWorkspaceClose;
             onWorkspaceClose = null;
             close.run();
