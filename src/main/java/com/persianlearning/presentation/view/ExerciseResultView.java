@@ -4,17 +4,23 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
+import com.persianlearning.business.bo.ExerciseResultBO;
+import com.persianlearning.business.exception.IncompleteResultException;
+import com.persianlearning.business.exception.InvalidScoreException;
+import com.persianlearning.business.exception.ResultNotAvailableException;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
 
+import java.util.List;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
@@ -72,8 +78,10 @@ public class ExerciseResultView implements Observer {
 
         chapterTitleLabel = AppTheme.headingLabel("نتائج ارزیابی مشق (Evaluation Results)");
         chapterTitleLabel.setForeground(AppTheme.ACCENT);
+        chapterTitleLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 
         summaryLabel = AppTheme.captionLabel("کل سوالات: ۰ | حل شدہ: ۰ | غیر حل شدہ: ۰");
+        summaryLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 
         JPanel headerLeft = new JPanel(new GridLayout(2, 1, 0, 2));
         headerLeft.setOpaque(false);
@@ -168,12 +176,24 @@ public class ExerciseResultView implements Observer {
         }
     }
 
-    // UC-12: prototype to fetch latest result from businessFacade and open result window
+    // UC-12: fetch the completed result and open the result window
     public void showLatestResult() {
-        // TODO: UC-12 fetch latest result via businessFacade.getLatestExerciseResult
-        // Call displayResult to populate score label summary and resultsTable
-        if (frame != null) {
-            frame.setVisible(true);
+        try {
+            if (businessFacade == null) {
+                throw new ResultNotAvailableException("result",
+                        "کوئی مکمل نتیجہ موجود نہیں۔ مشق جمع کروائیں، پھر نتائج دوبارہ کھولیں۔ "
+                                + "(No completed result is available. Submit the exercise, then open the results again.)");
+            }
+            displayResult(businessFacade.getLatestExerciseResult());
+            if (frame != null) {
+                frame.setVisible(true);
+            }
+        } catch (ResultNotAvailableException ex) {
+            showResultError(ex.getMessage());
+        } catch (IncompleteResultException ex) {
+            showResultError(ex.getMessage());
+        } catch (InvalidScoreException ex) {
+            showResultError(ex.getMessage());
         }
     }
 
@@ -183,14 +203,32 @@ public class ExerciseResultView implements Observer {
         }
     }
 
-    // UC-12: prototype to populate resultsTable with per-question corrective feedback
+    // UC-12: fill the banner and table only after the result is complete
     public void displayResult(ExerciseResultDTO result) {
-        // TODO: UC-12 implement corrective feedback display
-        // FR-RF-01: display overall exercise percentage score
-        // FR-RF-02 and FR-RF-03: populate table with learner answer and model answer
-        // FR-RF-04: identify CORRECT and INCORRECT objective responses
-        // FR-RF-05: display similarity score and similarity type for translation and Persian typing
-        // FR-RF-06: distinguish UNANSWERED from INCORRECT responses
+        ExerciseResultBO presenter = new ExerciseResultBO(null);
+        String summary = presenter.getFormattedSummary(result);
+        List<String[]> rows = presenter.buildFeedbackRows(result);
+
+        if (result.getChapterTitle() != null && result.getChapterTitle().trim().length() > 0) {
+            chapterTitleLabel.setText(result.getChapterTitle());
+        }
+        summaryLabel.setText(summary);
+        overallScoreLabel.setText(ExerciseResultBO.formatDisplayScore(result.getOverallScore()) + "%");
+
+        resultsModel.setRowCount(0);
+        for (int i = 0; i < rows.size(); i++) {
+            resultsModel.addRow(rows.get(i));
+        }
+    }
+
+    private void showResultError(String message) {
+        resultsModel.setRowCount(0);
+        overallScoreLabel.setText("0.0%");
+        summaryLabel.setText(message);
+        if (frame != null) {
+            JOptionPane.showMessageDialog(frame, message, "نتائج دستیاب نہیں", JOptionPane.WARNING_MESSAGE);
+            frame.setVisible(false);
+        }
     }
 
     // UC-12: prototype to return to chapter reading view
@@ -211,10 +249,14 @@ public class ExerciseResultView implements Observer {
     public JTable getResultsTable() { return resultsTable; }
     public DefaultTableModel getResultsModel() { return resultsModel; }
     public JLabel getOverallScoreLabel() { return overallScoreLabel; }
+    public String getChapterTitle() { return chapterTitleLabel.getText(); }
     public JLabel getSummaryLabel() { return summaryLabel; }
     public JButton getReturnButton() { return btnReturnToChapter; }
 
     @Override
     public void update(Observable subject) {
+        if (frame != null && frame.isVisible()) {
+            showLatestResult();
+        }
     }
 }
