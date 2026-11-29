@@ -17,6 +17,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
+import com.persianlearning.business.exception.EmptyAttemptException;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.dto.ActiveAttemptDTO;
@@ -46,9 +47,15 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.StringJoiner;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 // UC-11 View: Attempt a Chapter Exercise UI
 public class ExerciseAttemptView implements Observer {
+
+    private static final Logger LOGGER = Logger.getLogger(ExerciseAttemptView.class.getName());
+    private static final String SUBMISSION_ERROR = "مشق کا نتیجہ تیار نہیں ہو سکا۔ دوبارہ کوشش کریں۔";
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -77,6 +84,7 @@ public class ExerciseAttemptView implements Observer {
 
     // 3. Sentence Completion
     private JPanel completionPanel;
+    private JTextArea incompleteSentenceArea;
     private JTextField completionTextField;
 
     // 4. Translation
@@ -276,6 +284,18 @@ public class ExerciseAttemptView implements Observer {
         completionPanel.setOpaque(false);
         completionPanel.setBorder(BorderFactory.createTitledBorder("خالی جگہ پر کریں (Sentence Completion)"));
 
+        incompleteSentenceArea = new JTextArea(2, 40);
+        incompleteSentenceArea.setFont(AppTheme.FONT_RTL);
+        incompleteSentenceArea.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        incompleteSentenceArea.setLineWrap(true);
+        incompleteSentenceArea.setWrapStyleWord(true);
+        incompleteSentenceArea.setEditable(false);
+        incompleteSentenceArea.setBackground(AppTheme.BG_PAGE);
+        incompleteSentenceArea.setAlignmentX(Component.LEFT_ALIGNMENT);
+        incompleteSentenceArea.getAccessibleContext().setAccessibleName("ادھورا جملہ");
+        completionPanel.add(incompleteSentenceArea);
+        completionPanel.add(Box.createVerticalStrut(8));
+
         JLabel lblInstruction = new JLabel("خالی جگہ کے لیے مناسب فارسی لفظ یا فقرہ درج کریں:");
         if (AppTheme.FONT_RTL != null) {
             lblInstruction.setFont(AppTheme.FONT_RTL);
@@ -365,21 +385,21 @@ public class ExerciseAttemptView implements Observer {
 
     // UC-11: start attempt and open exercise window
     public void startAttemptForChapter(String chapterId, String chapterTitle) {
-        this.currentChapterId = chapterId;
-        this.currentChapterTitle = chapterTitle;
-
-        if (businessFacade != null) {
-            try {
-                ActiveAttemptDTO attempt = businessFacade.startExerciseAttempt(chapterId);
-                this.currentQuestions = businessFacade.getActiveExerciseQuestions();
-            } catch (Exception e) {
-                if (statusLabel != null) {
-                    statusLabel.setText("Error: " + e.getMessage());
-                }
-                return;
-            }
+        if (businessFacade == null) {
+            throw new IllegalStateException("The exercise business facade is unavailable.");
+        }
+        ActiveAttemptDTO attempt = businessFacade.startExerciseAttempt(chapterId);
+        if (attempt == null) {
+            throw new IllegalStateException("Starting the exercise returned no attempt.");
+        }
+        List<Question> questions = businessFacade.getActiveExerciseQuestions();
+        if (questions == null || questions.isEmpty()) {
+            throw new EmptyAttemptException("chapterId", "No configured questions are available for this chapter.");
         }
 
+        this.currentChapterId = chapterId;
+        this.currentChapterTitle = chapterTitle;
+        this.currentQuestions = questions;
         this.currentQuestionIndex = 0;
 
         if (chapterTitleLabel != null) {
@@ -387,10 +407,8 @@ public class ExerciseAttemptView implements Observer {
         }
 
         loadCurrentQuestion();
-
-        if (frame != null) {
-            frame.setVisible(true);
-        }
+        statusLabel.setText("");
+        setVisible(true);
     }
 
     public void setVisible(boolean visible) {
@@ -510,6 +528,7 @@ public class ExerciseAttemptView implements Observer {
             grid.setOpaque(false);
 
             List<String> rightOptions = new ArrayList<>();
+            rightOptions.add("");
             for (MatchingPairDTO p : pairs) {
                 rightOptions.add(p.getRightItem());
             }
@@ -535,6 +554,8 @@ public class ExerciseAttemptView implements Observer {
             matchingPanel.repaint();
             inputCardLayout.show(inputCardPanel, ExerciseType.VOCABULARY_MATCHING.name());
         } else if (type == ExerciseType.SENTENCE_COMPLETION) {
+            incompleteSentenceArea.setText(q.getIncompleteSentence());
+            incompleteSentenceArea.setCaretPosition(0);
             if (completionTextField != null) {
                 completionTextField.setText((savedResp != null && savedResp.getTypedAnswer() != null) ? savedResp.getTypedAnswer() : "");
             }
@@ -573,49 +594,68 @@ public class ExerciseAttemptView implements Observer {
 
     // UC-11: FR-EA-08, FR-EA-09 submission confirmation and unanswered warning
     public void promptSubmitConfirmation() {
+        if (businessFacade == null) {
+            return;
+        }
         saveCurrentResponse();
-
-        boolean hasUnanswered = (businessFacade != null) && businessFacade.hasUnansweredQuestions();
-        String message;
-        if (hasUnanswered) {
-            List<String> unans = businessFacade.getUnansweredQuestions();
-            message = "توجہ فرمائیں: آپ کے " + unans.size() + " سوالات ابھی غیر حل شدہ ہیں۔\nکیا آپ واقعی مشق جمع کروانا چاہتے ہیں؟\n(Unanswered questions will receive 0 score)";
-        } else {
-            message = "کیا آپ مشق جمع کروانا چاہتے ہیں؟ (Confirm Exercise Submission)";
+        ActiveAttemptDTO attempt = businessFacade.getActiveExerciseAttempt();
+        if (attempt == null) {
+            return;
         }
 
-        int choice = JOptionPane.showConfirmDialog(
-                frame,
-                message,
-                "تصدیق برائے جمع آوری (Confirm Submission)",
-                JOptionPane.YES_NO_OPTION,
-                hasUnanswered ? JOptionPane.WARNING_MESSAGE : JOptionPane.QUESTION_MESSAGE
-        );
+        List<Integer> unanswered = attempt.getUnansweredQuestionNumbers();
+        String message = "کیا آپ مشق جمع کروانا چاہتے ہیں؟ (Confirm Exercise Submission)";
+        int messageType = JOptionPane.QUESTION_MESSAGE;
+        if (!unanswered.isEmpty()) {
+            StringJoiner questionNumbers = new StringJoiner("، ");
+            for (int number : unanswered) {
+                questionNumbers.add(Integer.toString(number));
+            }
+            message = "غیر حل شدہ سوالات\n" + questionNumbers
+                    + "\nان سوالات کے لیے صفر نمبر ملیں گے۔\nکیا آپ مشق جمع کروانا چاہتے ہیں؟";
+            messageType = JOptionPane.WARNING_MESSAGE;
+        }
 
+        int choice = showSubmissionConfirmation(message, messageType);
         if (choice == JOptionPane.YES_OPTION) {
             submitAttempt();
         } else {
-            if (businessFacade != null) {
-                businessFacade.cancelExerciseSubmission();
-            }
+            businessFacade.cancelExerciseSubmission();
         }
     }
 
+    int showSubmissionConfirmation(String message, int messageType) {
+        Object content = message;
+        if (messageType == JOptionPane.WARNING_MESSAGE) {
+            JTextArea warning = new JTextArea(message, 5, 34);
+            warning.setFont(AppTheme.FONT_RTL);
+            warning.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            warning.setLineWrap(true);
+            warning.setWrapStyleWord(true);
+            warning.setEditable(false);
+            warning.setCaretPosition(0);
+            content = new JScrollPane(warning, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                    JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        }
+        return JOptionPane.showConfirmDialog(frame, content, "تصدیق برائے جمع آوری (Confirm Submission)",
+                JOptionPane.YES_NO_OPTION, messageType);
+    }
+
     private void submitAttempt() {
-        if (businessFacade != null) {
-            try {
-                ExerciseResultDTO result = businessFacade.confirmAndSubmitExercise();
-                if (frame != null) {
-                    frame.setVisible(false);
-                }
-                if (onSubmissionSuccess != null) {
-                    onSubmissionSuccess.run();
-                }
-            } catch (Exception e) {
-                if (statusLabel != null) {
-                    statusLabel.setText("Submission error: " + e.getMessage());
-                }
+        try {
+            ExerciseResultDTO result = businessFacade.confirmAndSubmitExercise();
+            if (result == null) {
+                throw new IllegalStateException("Submitting the exercise returned no result.");
             }
+        } catch (RuntimeException failure) {
+            LOGGER.log(Level.WARNING, "Could not evaluate the submitted exercise.", failure);
+            statusLabel.setText(SUBMISSION_ERROR);
+            return;
+        }
+        statusLabel.setText("");
+        setVisible(false);
+        if (onSubmissionSuccess != null) {
+            onSubmissionSuccess.run();
         }
     }
 
@@ -632,9 +672,11 @@ public class ExerciseAttemptView implements Observer {
     // Getters for tests
     public int getCurrentQuestionIndex() { return currentQuestionIndex; }
     public List<Question> getCurrentQuestions() { return currentQuestions; }
+    JTextArea getIncompleteSentenceArea() { return incompleteSentenceArea; }
     public JTextField getCompletionTextField() { return completionTextField; }
     public JTextField getTranslationTextField() { return translationTextField; }
     public JTextField getTypingTextField() { return typingTextField; }
+    JComboBox<String> getMatchingCombo(int row) { return matchingCombos.get(row); }
     public JButton getPrevButton() { return btnPrev; }
     public JButton getNextButton() { return btnNext; }
     public JButton getSubmitButton() { return btnSubmit; }

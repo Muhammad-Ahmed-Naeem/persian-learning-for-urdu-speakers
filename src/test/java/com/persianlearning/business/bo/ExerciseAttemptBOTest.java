@@ -2,6 +2,7 @@ package com.persianlearning.business.bo;
 
 import com.persianlearning.business.exception.ChapterNotFoundException;
 import com.persianlearning.business.exception.EmptyAttemptException;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.*;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.AfterEach;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -31,6 +33,7 @@ public class ExerciseAttemptBOTest {
     public void setUp() {
         dalFacade = new InMemoryDALFacade();
         dalFacade.addChapter(new Chapter(CH_ID, CH_TITLE));
+        dalFacade.saveConfiguredTypes(CH_ID, Arrays.asList(ExerciseType.MULTIPLE_CHOICE, ExerciseType.TRANSLATION));
         evaluationBO = new EvaluationBO(dalFacade);
         attemptBO = new ExerciseAttemptBO(dalFacade, evaluationBO);
     }
@@ -62,12 +65,41 @@ public class ExerciseAttemptBOTest {
     }
 
     @Test
+    public void disablingAllTypesAfterEligibilityCheckPreventsStartingAnAttempt() {
+        dalFacade.addQuestion(new Question("q1", CH_ID, ExerciseType.TRANSLATION, "ترجمہ", 1));
+        assertTrue(dalFacade.hasConfiguredQuestions(CH_ID));
+
+        dalFacade.deleteConfigByChapterId(CH_ID);
+
+        assertThrows(EmptyAttemptException.class, () -> attemptBO.startAttempt(CH_ID));
+        assertNull(attemptBO.getActiveAttempt());
+    }
+
+    @Test
+    public void propagatesConfiguredQuestionReadFailure() {
+        DataAccessException failure = new DataAccessException("Configured question read failed.", null);
+        InMemoryDALFacade failingStorage = new InMemoryDALFacade() {
+            @Override
+            public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
+                throw failure;
+            }
+        };
+        failingStorage.addChapter(new Chapter(CH_ID, CH_TITLE));
+        ExerciseAttemptBO attempts = new ExerciseAttemptBO(failingStorage, evaluationBO);
+
+        assertSame(failure, assertThrows(DataAccessException.class, () -> attempts.startAttempt(CH_ID)));
+        assertNull(attempts.getActiveAttempt());
+    }
+
+    @Test
     @DisplayName("FR-EA-01 & FR-EA-02: startAttempt loads questions in configured order")
     public void testStartAttemptSuccess() {
         Question q1 = new Question("q1", CH_ID, ExerciseType.MULTIPLE_CHOICE, "سوال ۱", 2);
         Question q2 = new Question("q2", CH_ID, ExerciseType.TRANSLATION, "سوال ۲", 1);
         dalFacade.addQuestion(q1);
         dalFacade.addQuestion(q2);
+        dalFacade.addQuestion(new Question("disabled", CH_ID, ExerciseType.VOCABULARY_MATCHING, "ملائیں", 0));
+        dalFacade.addQuestion(new Question("other-chapter", "another-chapter", ExerciseType.TRANSLATION, "ترجمہ", 0));
 
         ActiveAttemptDTO attempt = attemptBO.startAttempt(CH_ID);
         assertNotNull(attempt);

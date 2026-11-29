@@ -606,19 +606,17 @@ public class InMemoryDALFacade implements IDALFacade {
         return getEntriesByChapterId(chapterId);
     }
 
-    @Override
-    public boolean hasConfiguredQuestions(String chapterId) {
-        List<Question> qs = getQuestionsByChapterId(chapterId);
-        if (qs != null && !qs.isEmpty()) {
-            return true;
-        }
-        return false;
-    }
-
     // UC-11: Exercise Attempt Question Loading Stubs
     @Override
     public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
-        return getQuestionsByChapterId(chapterId);
+        List<ExerciseType> configuredTypes = getConfiguredTypes(chapterId);
+        List<Question> configuredQuestions = new ArrayList<>();
+        for (Question question : getQuestionsByChapterId(chapterId)) {
+            if (configuredTypes.contains(question.getExerciseType())) {
+                configuredQuestions.add(question);
+            }
+        }
+        return configuredQuestions;
     }
 
     @Override

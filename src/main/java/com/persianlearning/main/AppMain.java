@@ -69,7 +69,7 @@ public class AppMain {
             IDALFacade dalFacade = new DALFacade(
                     chapterDAO, componentDAO, glossaryDAO,
                     questionDAO, mcqOptionDAO, matchingPairDAO, alternativeAnswerDAO, exerciseConfigDAO,
-                    factory.createLearnerChapterDAO(), null, null
+                    factory.createLearnerChapterDAO(), factory.createExerciseAttemptDAO(), null
             );
 
             // 2. Business Objects (encapsulated in BLL)
@@ -151,13 +151,10 @@ public class AppMain {
             persianTypingView.setOnBack(returnToExerciseManagement);
 
             // Learner flow navigation callbacks
-            learnerChapterView.setOnProceedToExercise(() -> {
-                learnerChapterView.setVisible(false);
-                exerciseAttemptView.startAttemptForChapter(
-                        learnerChapterView.getSelectedChapterId(),
-                        learnerChapterView.getSelectedChapterTitle()
-                );
-            });
+            learnerChapterView.setOnProceedToExercise(() -> exerciseAttemptView.startAttemptForChapter(
+                    learnerChapterView.getSelectedChapterId(),
+                    learnerChapterView.getSelectedChapterTitle()
+            ));
 
             exerciseAttemptView.setOnBackToChapter(() -> {
                 exerciseAttemptView.setVisible(false);

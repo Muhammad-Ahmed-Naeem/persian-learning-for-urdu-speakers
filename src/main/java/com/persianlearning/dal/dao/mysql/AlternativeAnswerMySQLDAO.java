@@ -9,20 +9,42 @@ import java.util.Collections;
 import java.util.List;
 
 import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
+import com.persianlearning.dal.dao.IQuestionDAO;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeCompletion;
 import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 
 // DAO for tables alternative_completion (UC-07) and alternative_translation (UC-08)
 // Prototypes only - Member 3 and Member 4 will implement their respective methods
 public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
 
+    private final IQuestionDAO questionDAO;
+    private final boolean strictReads;
+
+    public AlternativeAnswerMySQLDAO() {
+        this(new QuestionMySQLDAO());
+    }
+
+    AlternativeAnswerMySQLDAO(IQuestionDAO questionDAO) {
+        this(questionDAO, false);
+    }
+
+    AlternativeAnswerMySQLDAO(IQuestionDAO questionDAO, boolean strictReads) {
+        this.questionDAO = questionDAO;
+        this.strictReads = strictReads;
+    }
+
     // UC-07: Sentence completion alternatives (Member 3)
 
     @Override
     public List<AlternativeCompletion> getCompletionsByQuestionId(String questionId) {
-        // TODO: Member 3 implement query from alternative_completion table by questionId
-        return Collections.emptyList();
+        SentenceCompletionQuestion question = questionDAO.getSentenceCompletionById(questionId);
+        if (question == null) {
+            return Collections.emptyList();
+        }
+        return question.getAlternatives();
     }
 
     @Override
@@ -66,6 +88,9 @@ public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
                 }
             }
         } catch (SQLException e) {
+            if (strictReads) {
+                throw new DataAccessException("Could not load the exercise's translation alternatives.", e);
+            }
             e.printStackTrace();
         }
         return list;
@@ -148,6 +173,9 @@ public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
                 }
             }
         } catch (SQLException e) {
+            if (strictReads) {
+                throw new DataAccessException("Could not load the exercise's Persian typing alternatives.", e);
+            }
             e.printStackTrace();
         }
         return list;

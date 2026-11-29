@@ -121,7 +121,7 @@ public class EvaluationBO {
     // UC-11: Section 5.4 Multiple-Choice Evaluation (100 for correct option else 0)
     public QuestionResultDTO evaluateMultipleChoice(Question q, LearnerResponseDTO response) {
         String qId = q.getQuestionId();
-        List<McqOption> options = (dalFacade != null) ? dalFacade.getOptionsByQuestionId(qId) : Collections.emptyList();
+        List<McqOption> options = (dalFacade != null) ? dalFacade.loadMcqOptions(qId) : Collections.emptyList();
 
         // correct option aur model answer find karte hain
         String correctOptionId = null;
@@ -209,7 +209,6 @@ public class EvaluationBO {
         }
 
         Map<String, String> learnerPairs = response.getMatchingPairs();
-        int correctPairsCount = 0;
         StringBuilder learnerAnsBuilder = new StringBuilder();
         int pairIdx = 0;
 
@@ -217,17 +216,14 @@ public class EvaluationBO {
             if (pairIdx > 0) learnerAnsBuilder.append(", ");
             learnerAnsBuilder.append(entry.getKey()).append(" = ").append(entry.getValue());
             pairIdx++;
+        }
 
-            // check against configured pairs
-            String leftLearner = entry.getKey();
-            String rightLearner = entry.getValue();
-
-            for (MatchingPair conf : configuredPairs) {
-                if (TextNormalizer.areEquivalent(conf.getLeftItem(), leftLearner)
-                        && TextNormalizer.areEquivalent(conf.getRightItem(), rightLearner)) {
-                    correctPairsCount++;
-                    break;
-                }
+        // Match the exact saved row and option selected in the dropdown.
+        int correctPairsCount = 0;
+        for (MatchingPair configured : configuredPairs) {
+            String selectedRight = learnerPairs.get(configured.getLeftItem());
+            if (selectedRight != null && selectedRight.equals(configured.getRightItem())) {
+                correctPairsCount++;
             }
         }
 
@@ -357,7 +353,7 @@ public class EvaluationBO {
         }
 
         if (dalFacade != null) {
-            List<AlternativeTranslation> alts = dalFacade.getTranslationsByQuestionId(qId);
+            List<AlternativeTranslation> alts = dalFacade.loadTranslationAlternatives(qId);
             if (alts != null) {
                 for (AlternativeTranslation a : alts) {
                     if (a != null && a.getAlternativeText() != null && !a.getAlternativeText().trim().isEmpty()) {
@@ -415,7 +411,7 @@ public class EvaluationBO {
         }
 
         if (dalFacade != null) {
-            List<AlternativePersianTyping> alts = dalFacade.getPersianTypingsByQuestionId(qId);
+            List<AlternativePersianTyping> alts = dalFacade.loadPersianTypingAlternatives(qId);
             if (alts != null) {
                 for (AlternativePersianTyping a : alts) {
                     if (a != null && a.getAlternativeText() != null && !a.getAlternativeText().trim().isEmpty()) {

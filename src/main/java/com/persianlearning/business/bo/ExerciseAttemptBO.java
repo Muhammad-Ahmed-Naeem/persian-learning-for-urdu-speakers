@@ -12,7 +12,6 @@ import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dto.ActiveAttemptDTO;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ExerciseResultDTO;
-import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.LearnerResponseDTO;
 import com.persianlearning.dto.Question;
 import com.persianlearning.dto.QuestionDTO;
@@ -52,21 +51,12 @@ public class ExerciseAttemptBO extends Observable {
 
         String chapterTitle = ch.getTitle();
 
-        // 2. chapter ke configured questions load karte hain
-        List<Question> allQuestions = (dalFacade != null) ? dalFacade.getQuestionsByChapterId(trimmedChId) : Collections.emptyList();
-        if (allQuestions == null) {
-            allQuestions = Collections.emptyList();
-        }
-
-        // 3. filter by configured exercise types (FR-EA-01)
-        List<ExerciseType> configuredTypes = (dalFacade != null) ? dalFacade.getConfiguredTypes(trimmedChId) : Collections.emptyList();
+        List<Question> configuredQuestions = dalFacade.loadConfiguredQuestionsForAttempt(trimmedChId);
         List<Question> filtered = new ArrayList<>();
-        for (Question q : allQuestions) {
-            if (q != null) {
-                // agar types configure hue hain to match karte hain, warna default include
-                if (configuredTypes == null || configuredTypes.isEmpty() || configuredTypes.contains(q.getExerciseType())) {
-                    filtered.add(q);
-                }
+        for (Question question : configuredQuestions) {
+            if (question != null && question.getExerciseType() != null
+                    && trimmedChId.equals(question.getChapterId())) {
+                filtered.add(question);
             }
         }
 
@@ -77,7 +67,6 @@ public class ExerciseAttemptBO extends Observable {
 
         // FR-EA-02: administrator-configured display order mein sort karte hain
         filtered.sort(Comparator.comparingInt(Question::getDisplayOrder));
-        this.cachedQuestions = new ArrayList<>(filtered);
 
         // ActiveAttemptDTO create karte hain with QuestionDTOs
         List<QuestionDTO> dtoList = new ArrayList<>();
@@ -96,6 +85,7 @@ public class ExerciseAttemptBO extends Observable {
         }
 
         this.activeAttempt = new ActiveAttemptDTO(trimmedChId, chapterTitle, dtoList);
+        this.cachedQuestions = filtered;
         this.latestResult = null;
 
         // UI observers ko notify karte hain attempt start hone par
@@ -176,27 +166,26 @@ public class ExerciseAttemptBO extends Observable {
             throw new EvaluationException("evaluationBO is not available for evaluation.");
         }
 
+        ExerciseResultDTO result;
         try {
             // evaluationBO engine call karte hain passing attempt and questions
-            ExerciseResultDTO result = evaluationBO.evaluateAttempt(
+            result = evaluationBO.evaluateAttempt(
                     activeAttempt,
                     cachedQuestions,
                     activeAttempt.getChapterTitle()
             );
-
-            // store result for UC-12
-            this.latestResult = result;
-
-            // active attempt clear karte hain post-submission
-            this.activeAttempt = null;
-            this.cachedQuestions = null;
-
-            notifyObservers();
-            return result;
-        } catch (Exception e) {
-            // BR-16: failed evaluation displays error and does not present partial result
-            throw new EvaluationException("Evaluation failed: " + e.getMessage());
+        } catch (RuntimeException failure) {
+            throw new EvaluationException(failure);
         }
+
+        if (result == null) {
+            throw new EvaluationException("Evaluation returned no result.");
+        }
+        this.latestResult = result;
+        this.activeAttempt = null;
+        this.cachedQuestions = null;
+        notifyObservers();
+        return result;
     }
 
     // UC-12 getter for latest evaluation result

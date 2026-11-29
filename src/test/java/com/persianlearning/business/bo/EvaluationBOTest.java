@@ -6,6 +6,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.*;
 
@@ -136,6 +138,41 @@ public class EvaluationBOTest {
         assertEquals(QuestionStatus.INCORRECT, res.getStatus());
     }
 
+    @ParameterizedTest
+    @CsvSource({"آب, آب, 50.0", "نان, آب, 0.0", "آب, نان, 100.0"})
+    void matchingScoresTheSelectionOnItsOwnSavedRow(String firstChoice, String secondChoice, double expectedScore) {
+        String questionId = "matching-distinct-rows";
+        Question question = new Question(questionId, CH_ID, ExerciseType.VOCABULARY_MATCHING, "الفاظ جوڑیں", 1);
+        String arabicKafRow = "كتاب";
+        String persianKafRow = "کتاب";
+        dalFacade.addPair(new MatchingPair("row-1", questionId, arabicKafRow, "آب", 0));
+        dalFacade.addPair(new MatchingPair("row-2", questionId, persianKafRow, "نان", 1));
+
+        Map<String, String> selections = new LinkedHashMap<>();
+        selections.put(arabicKafRow, firstChoice);
+        selections.put(persianKafRow, secondChoice);
+        LearnerResponseDTO response = new LearnerResponseDTO(questionId, ExerciseType.VOCABULARY_MATCHING);
+        response.setMatchingPairs(selections);
+
+        assertEquals(expectedScore, evaluationBO.evaluateMatching(question, response).getScore(), 0.001);
+    }
+
+    @Test
+    void matchingKeepsSimilarSavedOptionsDistinct() {
+        String questionId = "matching-distinct-options";
+        Question question = new Question(questionId, CH_ID, ExerciseType.VOCABULARY_MATCHING, "الفاظ جوڑیں", 1);
+        dalFacade.addPair(new MatchingPair("row-1", questionId, "آب", "كتاب", 0));
+        dalFacade.addPair(new MatchingPair("row-2", questionId, "نان", "کتاب", 1));
+
+        Map<String, String> selections = new LinkedHashMap<>();
+        selections.put("آب", "کتاب");
+        selections.put("نان", "كتاب");
+        LearnerResponseDTO response = new LearnerResponseDTO(questionId, ExerciseType.VOCABULARY_MATCHING);
+        response.setMatchingPairs(selections);
+
+        assertEquals(0.0, evaluationBO.evaluateMatching(question, response).getScore(), 0.001);
+    }
+
     // ==========================================================
     // 3. Sentence-Completion Evaluation Tests (FR-CE-01 to 04)
     // ==========================================================
@@ -145,9 +182,9 @@ public class EvaluationBOTest {
     public void testEvaluateSentenceCompletionAlternativeMatch() {
         String qId = "sc-1";
         Question q = new Question(qId, CH_ID, ExerciseType.SENTENCE_COMPLETION, "خالی جگہ", 1);
-        q.setModelAnswer("می‌روم");
+        q.setModelAnswer("رفتم");
         dalFacade.addQuestion(q);
-        dalFacade.addCompletion(new AlternativeCompletion("alt-1", qId, "می روم", 0));
+        dalFacade.addCompletion(new AlternativeCompletion("alt-1", qId, "مي روم", 0));
 
         LearnerResponseDTO resp = new LearnerResponseDTO(qId, ExerciseType.SENTENCE_COMPLETION);
         resp.setTypedAnswer("می روم"); // matches alternative
@@ -155,6 +192,7 @@ public class EvaluationBOTest {
         QuestionResultDTO res = evaluationBO.evaluateSentenceCompletion(q, resp);
         assertEquals(100.0, res.getScore(), 0.001);
         assertEquals(QuestionStatus.CORRECT, res.getStatus());
+        assertEquals("رفتم", res.getModelAnswer());
     }
 
     // ====================================================

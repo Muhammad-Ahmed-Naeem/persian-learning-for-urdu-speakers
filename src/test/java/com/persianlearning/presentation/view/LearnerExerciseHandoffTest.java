@@ -1,12 +1,17 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.bo.ExerciseAttemptBO;
 import com.persianlearning.business.bo.LearnerChapterBO;
 import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.Question;
 import com.persianlearning.stubs.InMemoryDALFacade;
 
 import java.beans.PropertyChangeListener;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JComponent;
@@ -25,10 +30,12 @@ class LearnerExerciseHandoffTest {
     private static final String SELECT_CHAPTER = "براہ کرم مطالعہ کے لیے سبق منتخب کریں";
     private static final String EXERCISE_UNAVAILABLE = "اس سبق کی مشق ابھی دستیاب نہیں ہے۔";
     private static final String EXERCISE_ERROR = "مشق کی دستیابی معلوم نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
+    private static final String EXERCISE_START_ERROR = "مشق شروع نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
     private static final String ELIGIBLE_TITLE = "سبق اول";
 
     private final ExerciseStorage storage = new ExerciseStorage();
     private LearnerChapterView view;
+    private boolean exerciseOpened;
     private int handoffs;
     private String passedChapterId;
     private String passedChapterTitle;
@@ -39,15 +46,26 @@ class LearnerExerciseHandoffTest {
         storage.addChapter(new Chapter("unconfigured", "سبق دوم"));
         storage.addChapter(new Chapter("failed", "سبق سوم"));
         storage.addChapter(new Chapter("slow", "سبق چہارم"));
+        storage.saveConfiguredTypes("eligible", Collections.singletonList(ExerciseType.TRANSLATION));
+        storage.addQuestion(new Question("translation", "eligible", ExerciseType.TRANSLATION, "ترجمہ کریں", 1));
         view = onEdt(() -> {
             LearnerChapterView learner = new LearnerChapterView();
-            learner.setBusinessFacade(new BusinessFacade(null, null, null, null, null, null, null,
-                    null, null, null, new LearnerChapterBO(storage), null));
+            BusinessFacade facade = new BusinessFacade(null, null, null, null, null, null, null,
+                    null, null, null, new LearnerChapterBO(storage), new ExerciseAttemptBO(storage, null));
+            learner.setBusinessFacade(facade);
+            ExerciseAttemptView exercise = new ExerciseAttemptView() {
+                @Override
+                public void setVisible(boolean visible) {
+                    super.setVisible(visible);
+                    exerciseOpened = visible;
+                }
+            };
+            exercise.setBusinessFacade(facade);
             learner.setOnProceedToExercise(() -> {
                 handoffs++;
                 passedChapterId = learner.getSelectedChapterId();
                 passedChapterTitle = learner.getSelectedChapterTitle();
-                learner.setVisible(false);
+                exercise.startAttemptForChapter(passedChapterId, passedChapterTitle);
             });
             return learner;
         });
@@ -75,6 +93,7 @@ class LearnerExerciseHandoffTest {
             assertEquals(1, handoffs);
             assertEquals("eligible", passedChapterId);
             assertEquals(ELIGIBLE_TITLE, passedChapterTitle);
+            assertTrue(exerciseOpened);
             assertFalse(view.getProceedButton().isEnabled());
             return null;
         });
@@ -82,6 +101,29 @@ class LearnerExerciseHandoffTest {
 
         actAndAwaitChange(view.getProceedButton(), "enabled", true, view::showPortal);
         assertEquals("eligible", onEdt(() -> view.getChaptersList().getSelectedValue().getChapterId()));
+    }
+
+    @Test
+    void startupFailureKeepsTheSelectedChapterOpenAndLetsTheLearnerRetry() throws Exception {
+        actAndAwaitChange(view.getProceedButton(), "enabled", true, () -> selectChapter("eligible"));
+
+        onEdt(() -> {
+            storage.failAttemptLoad = true;
+            view.getProceedButton().doClick(0);
+
+            assertEquals("eligible", view.getSelectedChapterId());
+            assertEquals(EXERCISE_START_ERROR, view.getExerciseStatusLabel().getText());
+            assertTrue(view.getProceedButton().isEnabled());
+            assertFalse(exerciseOpened);
+
+            storage.failAttemptLoad = false;
+            view.getProceedButton().doClick(0);
+
+            assertEquals(2, handoffs);
+            assertTrue(exerciseOpened);
+            assertFalse(view.getProceedButton().isEnabled());
+            return null;
+        });
     }
 
     @Test
@@ -159,6 +201,15 @@ class LearnerExerciseHandoffTest {
         private final CountDownLatch slowCheckCancelled = new CountDownLatch(1);
         private final CountDownLatch releaseSlowCheck = new CountDownLatch(1);
         private volatile boolean checkedOnEventThread;
+        private boolean failAttemptLoad;
+
+        @Override
+        public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
+            if (failAttemptLoad) {
+                throw new DataAccessException("Test exercise startup failed.", null);
+            }
+            return super.loadConfiguredQuestionsForAttempt(chapterId);
+        }
 
         @Override
         public boolean hasConfiguredQuestions(String chapterId) {
