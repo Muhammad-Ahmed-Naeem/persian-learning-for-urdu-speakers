@@ -20,6 +20,7 @@ import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
@@ -164,7 +165,10 @@ public class ExerciseManagementView implements Observer {
         // Section 1: Config checkboxes
         JPanel configBox = new JPanel(new BorderLayout(0, 8));
         configBox.setOpaque(false);
-        configBox.setBorder(BorderFactory.createTitledBorder("Active Exercise Types for this Chapter"));
+        configBox.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createTitledBorder("Active Exercise Types for this Chapter"),
+                BorderFactory.createEmptyBorder(6, 12, 8, 12)
+        ));
 
         JPanel checkGrid = new JPanel(new GridLayout(3, 2, 10, 8));
         checkGrid.setOpaque(false);
@@ -204,7 +208,12 @@ public class ExerciseManagementView implements Observer {
         // Section 2: Manage Questions Buttons (UC-05 to UC-09)
         JPanel exerciseButtonsPanel = new JPanel(new GridLayout(5, 1, 0, 10));
         exerciseButtonsPanel.setOpaque(false);
-        exerciseButtonsPanel.setBorder(BorderFactory.createTitledBorder("Manage Questions by Exercise Type"));
+        exerciseButtonsPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createTitledBorder("Manage Questions by Exercise Type"),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)
+        ));
+        exerciseButtonsPanel.setPreferredSize(new Dimension(560, 260));
+        exerciseButtonsPanel.setMinimumSize(new Dimension(500, 220));
 
         btnMcq = AppTheme.primaryButton("1.  UC-05: Multiple-Choice Questions");
         btnMatching = AppTheme.primaryButton("2.  UC-06: Vocabulary-Matching Questions");
@@ -238,7 +247,8 @@ public class ExerciseManagementView implements Observer {
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Manage Chapter Exercises - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
-            frame.setSize(620, 520);
+            frame.setSize(740, 680);
+            frame.setMinimumSize(new Dimension(640, 620));
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
             frame.addWindowListener(new WindowAdapter() {
