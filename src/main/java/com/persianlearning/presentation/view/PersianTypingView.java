@@ -20,6 +20,7 @@ import java.util.List;
 
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
+import com.persianlearning.business.validation.TextNormalizer;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.PersianTypingQuestion;
@@ -487,18 +488,54 @@ public class PersianTypingView implements Observer {
             showError("Alternative answer cannot be blank.");
             return;
         }
-        addAlternative(text.trim());
-        if (newAltField != null) {
+        boolean added = addAlternative(text.trim());
+        if (added && newAltField != null) {
             newAltField.setText("");
         }
     }
 
-    public void addAlternative(String alternativeText) {
-        if (alternativesModel != null && alternativeText != null) {
-            int nextOrder = alternativesModel.getRowCount() + 1;
-            alternativesModel.addRow(new Object[]{nextOrder, alternativeText.trim()});
-            applyScreenState();
+    public boolean addAlternative(String alternativeText) {
+        if (alternativesModel == null || alternativeText == null) {
+            return false;
         }
+        String trimmed = alternativeText.trim();
+        if (trimmed.isEmpty()) {
+            showError("Alternative answer cannot be blank.");
+            return false;
+        }
+
+        String normalized = TextNormalizer.normalize(trimmed);
+        if (normalized.isEmpty()) {
+            showError("Alternative answer contains only ignorable characters.");
+            return false;
+        }
+
+        if (modelAnswerField != null) {
+            String model = modelAnswerField.getText();
+            if (model != null && !model.trim().isEmpty()) {
+                String normalizedModel = TextNormalizer.normalize(model.trim());
+                if (normalized.equals(normalizedModel)) {
+                    showError("Alternative answer \"" + trimmed + "\" is equivalent to the model Persian answer.");
+                    return false;
+                }
+            }
+        }
+
+        for (int i = 0; i < alternativesModel.getRowCount(); i++) {
+            String existing = (String) alternativesModel.getValueAt(i, 1);
+            if (existing != null) {
+                String normalizedExisting = TextNormalizer.normalize(existing.trim());
+                if (normalized.equals(normalizedExisting)) {
+                    showError("Duplicate alternative answer found: \"" + trimmed + "\".");
+                    return false;
+                }
+            }
+        }
+
+        int nextOrder = alternativesModel.getRowCount() + 1;
+        alternativesModel.addRow(new Object[]{nextOrder, trimmed});
+        applyScreenState();
+        return true;
     }
 
     public void removeAlternative(int row) {

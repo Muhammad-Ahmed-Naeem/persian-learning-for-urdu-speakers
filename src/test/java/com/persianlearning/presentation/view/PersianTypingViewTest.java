@@ -252,4 +252,32 @@ public class PersianTypingViewTest {
         }
         assertEquals(1, view.getQuestionsModel().getRowCount());
     }
+
+    @Test
+    @DisplayName("Adding duplicate alternative is rejected with error status")
+    public void testAddDuplicateAlternativeRejected() {
+        view.openForChapter(CH_ID, CH_TITLE);
+
+        boolean first = view.addAlternative("کتاب اول");
+        assertTrue(first);
+        assertEquals(1, view.getAlternativesModel().getRowCount());
+
+        // Attempting to add the exact same alternative again
+        boolean second = view.addAlternative("کتاب اول");
+        assertFalse(second);
+        assertEquals(1, view.getAlternativesModel().getRowCount());
+        assertTrue(view.getStatusLabel().getText().startsWith("Error:"));
+    }
+
+    @Test
+    @DisplayName("Adding alternative equivalent to model answer is rejected")
+    public void testAddAlternativeMatchingModelAnswerRejected() {
+        view.openForChapter(CH_ID, CH_TITLE);
+        view.getModelAnswerField().setText("دفتر");
+
+        boolean added = view.addAlternative("دفتر");
+        assertFalse(added);
+        assertEquals(0, view.getAlternativesModel().getRowCount());
+        assertTrue(view.getStatusLabel().getText().startsWith("Error:"));
+    }
 }
