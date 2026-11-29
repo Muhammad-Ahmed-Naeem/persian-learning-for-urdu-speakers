@@ -139,14 +139,6 @@ public class AppMain {
             exerciseManagementView.setTranslationView(translationView);
             exerciseManagementView.setPersianTypingView(persianTypingView);
 
-            // Return to exercise management view when closing an exercise sub-view
-            Runnable returnToExerciseManagement = () -> exerciseManagementView.setVisible(true);
-            mcqView.setOnBack(returnToExerciseManagement);
-            matchingView.setOnBack(returnToExerciseManagement);
-            sentenceCompletionView.setOnBack(returnToExerciseManagement);
-            translationView.setOnBack(returnToExerciseManagement);
-            persianTypingView.setOnBack(returnToExerciseManagement);
-
             // Learner flow navigation callbacks
             learnerChapterView.setOnProceedToExercise(() -> exerciseAttemptView.startAttemptForChapter(
                     learnerChapterView.getSelectedChapterId(),

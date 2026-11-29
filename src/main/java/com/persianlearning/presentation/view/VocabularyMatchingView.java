@@ -259,6 +259,8 @@ public class VocabularyMatchingView implements Observer {
         applyMatchingState();
     }
 
+    JPanel getContentPanel() { return mainPanel; }
+
     public void openForChapter(String chapterId, String chapterTitle) {
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
@@ -269,7 +271,7 @@ public class VocabularyMatchingView implements Observer {
         clearForm();
         loadGlossary();
         loadQuestions();
-        if (frame != null) {
+        if (frame != null && javax.swing.SwingUtilities.getWindowAncestor(mainPanel) == frame) {
             frame.setVisible(true);
             frame.toFront();
         }
@@ -501,7 +503,7 @@ public class VocabularyMatchingView implements Observer {
         }
         MatchingPair pair = draftPairs.get(index);
         if (frame != null) {
-            int choice = JOptionPane.showConfirmDialog(frame,
+            int choice = JOptionPane.showConfirmDialog(mainPanel,
                     "Remove this pair?\n" + pair.getLeftItem() + " = " + pair.getRightItem()
                             + "\nIt is removed from the saved question only after you click Save question.",
                     "Remove pair", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);

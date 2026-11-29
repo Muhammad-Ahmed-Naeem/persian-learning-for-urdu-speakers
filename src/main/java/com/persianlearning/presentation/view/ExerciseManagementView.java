@@ -6,6 +6,10 @@ import javax.swing.JCheckBox;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
+import javax.swing.JTabbedPane;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.function.BiConsumer;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -47,18 +51,10 @@ public class ExerciseManagementView implements Observer {
     private JCheckBox translationCheckBox;
     private JCheckBox persianTypingCheckBox;
 
-    private JButton btnMcq;
-    private JButton btnMatching;
-    private JButton btnSentence;
-    private JButton btnTranslation;
-    private JButton btnPersianTyping;
-
-    // Sub-views for each use case
-    private McqView mcqView;
-    private VocabularyMatchingView matchingView;
-    private SentenceCompletionView sentenceCompletionView;
-    private TranslationView translationView;
-    private PersianTypingView persianTypingView;
+    private final JTabbedPane sections = new JTabbedPane();
+    private final EnumMap<ExerciseType, BiConsumer<String, String>> loaders = new EnumMap<>(ExerciseType.class);
+    private final EnumSet<ExerciseType> opened = EnumSet.noneOf(ExerciseType.class);
+    private SentenceCompletionView sentenceEditor;
 
     private String currentChapterId;
     private String currentChapterTitle;
@@ -80,23 +76,44 @@ public class ExerciseManagementView implements Observer {
     }
 
     public void setMcqView(McqView mcqView) {
-        this.mcqView = mcqView;
+        registerEditor(ExerciseType.MULTIPLE_CHOICE, mcqView.getContentPanel(), mcqView::openForChapter);
+        mcqView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
     public void setVocabularyMatchingView(VocabularyMatchingView matchingView) {
-        this.matchingView = matchingView;
+        registerEditor(ExerciseType.VOCABULARY_MATCHING, matchingView.getContentPanel(), matchingView::openForChapter);
+        matchingView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
     public void setSentenceCompletionView(SentenceCompletionView sentenceCompletionView) {
-        this.sentenceCompletionView = sentenceCompletionView;
+        sentenceEditor = sentenceCompletionView;
+        registerEditor(ExerciseType.SENTENCE_COMPLETION, sentenceCompletionView.getContentPanel(), sentenceCompletionView::openForChapter);
+        sentenceCompletionView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
     public void setTranslationView(TranslationView translationView) {
-        this.translationView = translationView;
+        registerEditor(ExerciseType.TRANSLATION, translationView.getContentPanel(), translationView::openForChapter);
+        translationView.setOnBack(() -> sections.setSelectedIndex(0));
     }
 
     public void setPersianTypingView(PersianTypingView persianTypingView) {
-        this.persianTypingView = persianTypingView;
+        registerEditor(ExerciseType.PERSIAN_TYPING, persianTypingView.getContentPanel(), persianTypingView::openForChapter);
+        persianTypingView.setOnBack(() -> sections.setSelectedIndex(0));
+    }
+
+    private void registerEditor(ExerciseType type, JPanel panel, BiConsumer<String, String> load) {
+        int index = type.ordinal() + 1;
+        sections.setComponentAt(index, panel);
+        loaders.put(type, load);
+        opened.remove(type);
+        sections.setEnabledAt(index, savedTypes.contains(type));
+    }
+
+    private void openSelectedEditor() {
+        int index = sections.getSelectedIndex();
+        if (index <= 0 || currentChapterId == null || !sections.isEnabledAt(index)) return;
+        ExerciseType type = ExerciseType.values()[index - 1];
+        if (opened.add(type)) loaders.get(type).accept(currentChapterId, currentChapterTitle);
     }
 
     private void initUI() {
@@ -209,45 +226,16 @@ public class ExerciseManagementView implements Observer {
         configBox.add(checkGrid, BorderLayout.CENTER);
         configBox.add(configBottom, BorderLayout.SOUTH);
         centerPanel.add(configBox, BorderLayout.NORTH);
-
-        // Section 2: Manage Questions Buttons (UC-05 to UC-09)
-        JPanel exerciseButtonsPanel = new JPanel(new GridLayout(5, 1, 0, 10));
-        exerciseButtonsPanel.setOpaque(false);
-        exerciseButtonsPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Manage Questions by Exercise Type"),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
-        exerciseButtonsPanel.setPreferredSize(new Dimension(560, 260));
-        exerciseButtonsPanel.setMinimumSize(new Dimension(500, 220));
-
-        btnMcq = AppTheme.primaryButton("1.  UC-05: Multiple-Choice Questions");
-        btnMatching = AppTheme.primaryButton("2.  UC-06: Vocabulary-Matching Questions");
-        btnSentence = AppTheme.primaryButton("3.  UC-07: Sentence-Completion Questions");
-        btnTranslation = AppTheme.primaryButton("4.  UC-08: Translation Questions");
-        btnPersianTyping = AppTheme.primaryButton("5.  UC-09: Persian-Typing Questions");
-        btnMcq.setName("exercises.openMcq");
-        btnMatching.setName("exercises.openMatching");
-        btnSentence.setName("exercises.openSentenceCompletion");
-        btnTranslation.setName("exercises.openTranslation");
-        btnPersianTyping.setName("exercises.openPersianTyping");
+        sections.setName("exercises.tabs");
+        sections.getAccessibleContext().setAccessibleName("Exercise editors");
+        AppTheme.styleWorkspaceTabs(sections);
+        sections.addTab("Settings", centerPanel);
+        for (ExerciseType type : ExerciseType.values()) {
+            sections.addTab(type.getDisplayName(), new JPanel());
+        }
+        sections.addChangeListener(event -> openSelectedEditor());
         applySavedConfiguration(Collections.emptyList());
-
-        btnMcq.addActionListener(e -> openMcqView());
-        btnMatching.addActionListener(e -> openMatchingView());
-        btnSentence.addActionListener(e -> openSentenceCompletionView());
-        btnTranslation.addActionListener(e -> openTranslationView());
-        btnPersianTyping.addActionListener(e -> openPersianTypingView());
-
-        exerciseButtonsPanel.add(btnMcq);
-        exerciseButtonsPanel.add(btnMatching);
-        exerciseButtonsPanel.add(btnSentence);
-        exerciseButtonsPanel.add(btnTranslation);
-        exerciseButtonsPanel.add(btnPersianTyping);
-
-        centerPanel.add(exerciseButtonsPanel, BorderLayout.CENTER);
-        centerPanel.add(AppTheme.captionLabel("Enable an exercise type above and save the configuration to open it."),
-                BorderLayout.SOUTH);
-        mainPanel.add(centerPanel, BorderLayout.CENTER);
+        mainPanel.add(sections, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Manage Chapter Exercises - Persian Learning App");
@@ -272,6 +260,8 @@ public class ExerciseManagementView implements Observer {
     }
 
     public void openForChapter(String chapterId, String chapterTitle) {
+        sections.setSelectedIndex(0);
+        opened.clear();
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
 
@@ -324,11 +314,15 @@ public class ExerciseManagementView implements Observer {
         translationCheckBox.setSelected(activeTypes.contains(ExerciseType.TRANSLATION));
         persianTypingCheckBox.setSelected(activeTypes.contains(ExerciseType.PERSIAN_TYPING));
 
-        btnMcq.setEnabled(typeGate(mcqCheckBox.isSelected()).allowsOpen());
-        btnMatching.setEnabled(typeGate(matchingCheckBox.isSelected()).allowsOpen());
-        btnSentence.setEnabled(typeGate(sentenceCompletionCheckBox.isSelected()).allowsOpen());
-        btnTranslation.setEnabled(typeGate(translationCheckBox.isSelected()).allowsOpen());
-        btnPersianTyping.setEnabled(typeGate(persianTypingCheckBox.isSelected()).allowsOpen());
+        for (ExerciseType type : ExerciseType.values()) {
+            int index = type.ordinal() + 1;
+            boolean enabled = loaders.containsKey(type) && typeGate(activeTypes.contains(type)).allowsOpen();
+            if (!enabled) {
+                if (sections.getSelectedIndex() == index) sections.setSelectedIndex(0);
+                opened.remove(type);
+            }
+            sections.setEnabledAt(index, enabled);
+        }
     }
 
     private List<ExerciseType> selectedTypes() {
@@ -366,41 +360,6 @@ public class ExerciseManagementView implements Observer {
         }
     }
 
-    private void openMcqView() {
-        if (mcqView != null && currentChapterId != null) {
-            setVisible(false);
-            mcqView.openForChapter(currentChapterId, currentChapterTitle);
-        }
-    }
-
-    private void openMatchingView() {
-        if (matchingView != null && currentChapterId != null) {
-            setVisible(false);
-            matchingView.openForChapter(currentChapterId, currentChapterTitle);
-        }
-    }
-
-    private void openSentenceCompletionView() {
-        if (sentenceCompletionView != null && currentChapterId != null) {
-            setVisible(false);
-            sentenceCompletionView.openForChapter(currentChapterId, currentChapterTitle);
-        }
-    }
-
-    private void openTranslationView() {
-        if (translationView != null && currentChapterId != null) {
-            setVisible(false);
-            translationView.openForChapter(currentChapterId, currentChapterTitle);
-        }
-    }
-
-    private void openPersianTypingView() {
-        if (persianTypingView != null && currentChapterId != null) {
-            setVisible(false);
-            persianTypingView.openForChapter(currentChapterId, currentChapterTitle);
-        }
-    }
-
     private TypeGate typeGate(boolean selected) {
         if (selected) {
             return TypeGate.open();
@@ -419,9 +378,12 @@ public class ExerciseManagementView implements Observer {
     }
 
     void goBack() {
+        if (sentenceEditor != null && sentenceEditor.questionChangeInProgress()) return;
         if (onWorkspaceClose != null) {
             List<ExerciseType> draft = selectedTypes();
             if (!(draft.containsAll(savedTypes) && savedTypes.containsAll(draft)) && !confirmDiscardChanges()) return;
+            sections.setSelectedIndex(0);
+            opened.clear();
             currentChapterId = null;
             currentChapterTitle = null;
             chapterChooser.setSelectedIndex(-1);
@@ -475,6 +437,8 @@ public class ExerciseManagementView implements Observer {
             }
         } else {
             chapterChooser.setSelectedIndex(-1);
+            sections.setSelectedIndex(0);
+            opened.clear();
             currentChapterId = null;
             currentChapterTitle = null;
             if (currentChapterLabel != null) {

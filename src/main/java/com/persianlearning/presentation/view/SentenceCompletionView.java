@@ -312,7 +312,7 @@ public class SentenceCompletionView implements Observer {
             chapterTitleLabel.setText("No chapter selected");
         }
         loadQuestions();
-        if (frame != null) {
+        if (frame != null && javax.swing.SwingUtilities.getWindowAncestor(mainPanel) == frame) {
             frame.setVisible(true);
             frame.toFront();
         }
@@ -558,13 +558,13 @@ public class SentenceCompletionView implements Observer {
         moveDownButton.setEnabled(questionFlow.canMoveDown());
     }
 
-    private boolean questionChangeInProgress() {
+    boolean questionChangeInProgress() {
         return saveWorker != null || deletingQuestion || movingQuestion;
     }
 
     protected boolean confirmAlternativeRemoval(String answer) {
         return !GraphicsEnvironment.isHeadless()
-                && JOptionPane.showConfirmDialog(frame, "Remove this accepted alternative?\n\n" + answer,
+                && JOptionPane.showConfirmDialog(mainPanel, "Remove this accepted alternative?\n\n" + answer,
                 "Remove alternative", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
@@ -677,7 +677,7 @@ public class SentenceCompletionView implements Observer {
         message.setCaretPosition(0);
         message.setRows(10);
         message.setColumns(40);
-        return JOptionPane.showConfirmDialog(frame, scrollPane(message), "Delete question",
+        return JOptionPane.showConfirmDialog(mainPanel, scrollPane(message), "Delete question",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 

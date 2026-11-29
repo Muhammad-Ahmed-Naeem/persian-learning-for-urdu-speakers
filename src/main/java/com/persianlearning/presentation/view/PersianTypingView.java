@@ -339,6 +339,8 @@ public class PersianTypingView implements Observer {
         applyScreenState();
     }
 
+    JPanel getContentPanel() { return mainPanel; }
+
     public void openForChapter(String chapterId, String chapterTitle) {
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
@@ -351,7 +353,7 @@ public class PersianTypingView implements Observer {
         }
         clearForm();
         loadQuestions();
-        if (frame != null) {
+        if (frame != null && javax.swing.SwingUtilities.getWindowAncestor(mainPanel) == frame) {
             frame.setVisible(true);
         }
     }
@@ -712,7 +714,7 @@ public class PersianTypingView implements Observer {
 
     private void showError(String message) {
         if (!GraphicsEnvironment.isHeadless()) {
-            JOptionPane.showMessageDialog(frame, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
         }
         if (statusLabel != null) {
             statusLabel.setText("Error: " + message);
