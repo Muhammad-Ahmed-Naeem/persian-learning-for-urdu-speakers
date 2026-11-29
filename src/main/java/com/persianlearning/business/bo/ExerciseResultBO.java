@@ -162,14 +162,14 @@ public class ExerciseResultBO extends Observable {
     }
 
     private String detailText(QuestionResultDTO question) {
-        if (question.getStatus() == QuestionStatus.UNANSWERED) {
-            return "غیر حل شدہ";
-        }
-        if ("BLEU".equals(question.getSimilarityType())) {
+        if (question.getExerciseType() == ExerciseType.TRANSLATION) {
             return "متنی مشابہت (BLEU): " + formatDisplayScore(question.getScore());
         }
-        if ("LEVENSHTEIN".equals(question.getSimilarityType())) {
+        if (question.getExerciseType() == ExerciseType.PERSIAN_TYPING) {
             return "حرفی مشابہت (Levenshtein): " + formatDisplayScore(question.getScore());
+        }
+        if (question.getStatus() == QuestionStatus.UNANSWERED) {
+            return "غیر حل شدہ";
         }
         if (question.getStatus() == QuestionStatus.CORRECT) {
             return "درست";

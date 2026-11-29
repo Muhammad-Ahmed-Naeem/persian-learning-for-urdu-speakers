@@ -106,6 +106,31 @@ class ExerciseResultViewTest {
         assertEquals(1, returns.get());
     }
 
+    @Test
+    void selectedFeedbackWrapsLongAnswersAndLabelsSkippedSimilarityQuestions() throws Exception {
+        ExerciseResultDTO result = sampleResult();
+        String longAnswer = String.join(" ", java.util.Collections.nCopies(80, "من فارسی می‌آموزم."));
+        result.getQuestionResults().get(3).setLearnerAnswer(longAnswer);
+        onEdt(() -> {
+            ExerciseResultView view = new ExerciseResultView();
+            view.displayResult(result);
+            view.getResultsTable().setRowSelectionInterval(3, 3);
+            assertEquals(longAnswer, view.getLearnerAnswerArea().getText());
+            assertTrue(view.getLearnerAnswerArea().getWrapStyleWord());
+            assertTrue(view.getLearnerAnswerArea().getLineWrap());
+            assertEquals(0, view.getLearnerAnswerArea().getCaretPosition());
+            view.getResultsTable().setRowSelectionInterval(2, 2);
+            assertEquals("جواب نہیں دیا گیا", view.getLearnerAnswerArea().getText());
+            assertEquals("صبح بخیر", view.getModelAnswerArea().getText());
+            assertTrue(view.getDetailScoreLabel().getText().contains("(Levenshtein): 0.0"));
+            result.getQuestionResults().get(2).setExerciseType(ExerciseType.TRANSLATION);
+            view.displayResult(result);
+            assertEquals(2, view.getResultsTable().getSelectedRow());
+            assertTrue(view.getDetailScoreLabel().getText().contains("(BLEU): 0.0"));
+            return null;
+        });
+    }
+
     private static ExerciseResultView viewFor(ExerciseResultBO results) throws Exception {
         BusinessFacade facade = new BusinessFacade(null, null, null, null, null, null, null,
                 null, null, null, null, null, results);

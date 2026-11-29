@@ -8,7 +8,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.JTextArea;
+import javax.swing.JSplitPane;
+import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
 import com.persianlearning.business.bo.ExerciseResultBO;
@@ -22,7 +24,7 @@ import com.persianlearning.patterns.observer.Observer;
 
 import java.util.List;
 import java.awt.BorderLayout;
-import java.awt.Component;
+import com.persianlearning.dto.ExerciseType;
 import java.awt.ComponentOrientation;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -30,9 +32,9 @@ import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.text.DecimalFormat;
+import java.awt.Dimension;
 
-// UC-12 View: View Results and Corrective Feedback UI Skeleton
+// UC-12 View: View Results and Corrective Feedback UI
 public class ExerciseResultView implements Observer {
 
     private IBusinessFacade businessFacade;
@@ -49,7 +51,12 @@ public class ExerciseResultView implements Observer {
     private JButton btnReturnToChapter;
     private Runnable onReturnToChapter;
 
-    private final DecimalFormat scoreFormat = new DecimalFormat("0.0");
+    private final JTextArea prompt = readingArea("سوال");
+    private final JTextArea learnerAnswer = readingArea("آپ کا جواب");
+    private final JTextArea modelAnswer = readingArea("نمونہ جواب");
+    private final JLabel status = AppTheme.subheadingLabel(" ");
+    private final JLabel score = AppTheme.subheadingLabel(" ");
+    private ExerciseResultDTO displayedResult;
 
     public ExerciseResultView() {
         initUI();
@@ -68,54 +75,30 @@ public class ExerciseResultView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(AppTheme.cardPadding());
 
-        // Header Panel: Score Banner
-        JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(12, 18, 12, 18)
-        ));
-
-        chapterTitleLabel = AppTheme.headingLabel("نتائج ارزیابی مشق (Evaluation Results)");
-        chapterTitleLabel.setForeground(AppTheme.ACCENT);
-        chapterTitleLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-
-        summaryLabel = AppTheme.captionLabel("کل سوالات: ۰ | حل شدہ: ۰ | غیر حل شدہ: ۰");
-        summaryLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-
-        JPanel headerLeft = new JPanel(new GridLayout(2, 1, 0, 2));
-        headerLeft.setOpaque(false);
-        headerLeft.add(chapterTitleLabel);
-        headerLeft.add(summaryLabel);
-
-        // Overall Score Display
+        JPanel header = new JPanel(new BorderLayout(18, 0));
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
+        chapterTitleLabel = AppTheme.headingLabel("مشق کا نتیجہ");
+        chapterTitleLabel.setHorizontalAlignment(JLabel.RIGHT);
+        summaryLabel = AppTheme.captionLabel("کل سوالات");
+        summaryLabel.setHorizontalAlignment(JLabel.RIGHT);
+        JPanel chapter = new JPanel(new BorderLayout());
+        chapter.setOpaque(false);
+        chapter.add(chapterTitleLabel, BorderLayout.CENTER);
+        chapter.add(summaryLabel, BorderLayout.SOUTH);
         overallScoreLabel = new JLabel("0.0%");
-        overallScoreLabel.setFont(new Font("Segoe UI", Font.BOLD, 28));
+        overallScoreLabel.setFont(new Font(Font.SERIF, Font.PLAIN, 48));
         overallScoreLabel.setForeground(AppTheme.ACCENT);
-
-        JPanel scoreBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        scoreBox.setOpaque(false);
-        JLabel lblScoreTitle = AppTheme.subheadingLabel("مجموعی اسکور (Overall Score): ");
-        scoreBox.add(lblScoreTitle);
-        scoreBox.add(overallScoreLabel);
-
-        headerPanel.add(headerLeft, BorderLayout.CENTER);
-        headerPanel.add(scoreBox, BorderLayout.EAST);
-        mainPanel.add(headerPanel, BorderLayout.NORTH);
-
-        // Center Table: Per-Question Corrective Feedback
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
-        centerPanel.setOpaque(false);
-        centerPanel.setBorder(BorderFactory.createCompoundBorder(
-                AppTheme.panelBorder(),
-                BorderFactory.createEmptyBorder(10, 10, 10, 10)
-        ));
-
-        JLabel tableHeader = AppTheme.subheadingLabel("تفصیلی بازخورد و رہنمائی (Corrective Feedback)");
-        centerPanel.add(tableHeader, BorderLayout.NORTH);
+        JPanel overall = new JPanel(new BorderLayout());
+        overall.setOpaque(false);
+        overall.add(overallScoreLabel, BorderLayout.CENTER);
+        overall.add(AppTheme.captionLabel("مجموعی اسکور"), BorderLayout.SOUTH);
+        header.add(overall, BorderLayout.WEST);
+        header.add(chapter, BorderLayout.CENTER);
+        mainPanel.add(header, BorderLayout.NORTH);
 
         String[] columns = new String[]{
-                "#", "مشق کی قسم (Type)", "سوال / عبارت (Prompt)", "آپ کا جواب (Your Answer)", "صحیح جواب (Model Answer)", "اسکور (Score)", "حیثیت (Status)", "تفصیلات (Details)"
+                "نمبر", "قسم", "سوال", "آپ کا جواب", "نمونہ جواب", "اسکور ٪", "حیثیت", "تفصیلات"
         };
         resultsModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -125,41 +108,47 @@ public class ExerciseResultView implements Observer {
         };
 
         resultsTable = new JTable(resultsModel);
-        if (AppTheme.FONT_RTL != null) {
-            resultsTable.setFont(AppTheme.FONT_RTL);
-        } else {
-            resultsTable.setFont(AppTheme.FONT_BODY);
-        }
+        AppTheme.styleTable(resultsTable);
         resultsTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        resultsTable.setRowHeight(30);
-
-        resultsTable.getColumnModel().getColumn(0).setPreferredWidth(35);
-        resultsTable.getColumnModel().getColumn(1).setPreferredWidth(125);
-        resultsTable.getColumnModel().getColumn(2).setPreferredWidth(160);
-        resultsTable.getColumnModel().getColumn(3).setPreferredWidth(140);
-        resultsTable.getColumnModel().getColumn(4).setPreferredWidth(140);
-        resultsTable.getColumnModel().getColumn(5).setPreferredWidth(60);
-        resultsTable.getColumnModel().getColumn(6).setPreferredWidth(90);
-        resultsTable.getColumnModel().getColumn(7).setPreferredWidth(170);
-
-        JScrollPane scrollPane = new JScrollPane(resultsTable);
-        centerPanel.add(scrollPane, BorderLayout.CENTER);
-        mainPanel.add(centerPanel, BorderLayout.CENTER);
-
-        // Bottom Action Bar
-        JPanel bottomBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
-        bottomBar.setOpaque(false);
-
-        btnReturnToChapter = AppTheme.primaryButton("واپس مطالعہ سبق پر جائیں (Return to Chapter) ←");
-        if (AppTheme.FONT_RTL != null) {
-            btnReturnToChapter.setFont(AppTheme.FONT_RTL.deriveFont(Font.BOLD, 13f));
-        } else {
-            btnReturnToChapter.setFont(AppTheme.FONT_BODY);
+        resultsTable.setRowHeight(46);
+        resultsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        resultsTable.getTableHeader().setReorderingAllowed(false);
+        // The index shows number, type and score. The detail panel uses the full model.
+        for (int column : new int[]{7, 6, 4, 3, 2}) {
+            resultsTable.removeColumn(resultsTable.getColumnModel().getColumn(column));
         }
-        btnReturnToChapter.addActionListener(e -> returnToChapter());
-        bottomBar.add(btnReturnToChapter);
+        resultsTable.getColumnModel().getColumn(0).setPreferredWidth(35);
+        resultsTable.getColumnModel().getColumn(1).setPreferredWidth(150);
+        resultsTable.getColumnModel().getColumn(2).setPreferredWidth(65);
+        resultsTable.getAccessibleContext().setAccessibleName("سوال وار نتیجہ");
+        resultsTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) showSelection();
+        });
 
-        mainPanel.add(bottomBar, BorderLayout.SOUTH);
+        JPanel index = new JPanel(new BorderLayout(0, 10));
+        index.setBackground(AppTheme.ACCENT);
+        index.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JLabel indexTitle = AppTheme.subheadingLabel("سوال وار نتیجہ");
+        indexTitle.setForeground(AppTheme.TEXT_ON_ACCENT);
+        indexTitle.setHorizontalAlignment(JLabel.RIGHT);
+        index.add(indexTitle, BorderLayout.NORTH);
+        JScrollPane questions = new JScrollPane(resultsTable);
+        questions.getViewport().setBackground(AppTheme.BG_PANEL);
+        index.add(questions, BorderLayout.CENTER);
+        index.setMinimumSize(new Dimension(185, 100));
+
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, index, feedbackPanel());
+        split.setDividerLocation(280);
+        split.setBorder(null);
+        split.setContinuousLayout(true);
+        mainPanel.add(split, BorderLayout.CENTER);
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        footer.setOpaque(false);
+        footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_LIGHT));
+        btnReturnToChapter = AppTheme.secondaryButton("سبق پر واپس جائیں");
+        btnReturnToChapter.addActionListener(e -> returnToChapter());
+        footer.add(btnReturnToChapter);
+        mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("فارسی کی پہلی کتاب - نتائج مشق (Exercise Results)");
@@ -174,6 +163,77 @@ public class ExerciseResultView implements Observer {
                 }
             });
         }
+    }
+
+    private static JTextArea readingArea(String caption) {
+        JTextArea area = new JTextArea();
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setFont(AppTheme.FONT_RTL.deriveFont(22f));
+        area.setBackground(AppTheme.BG_PANEL);
+        area.setForeground(AppTheme.TEXT_PRIMARY);
+        area.setMargin(new java.awt.Insets(4, 10, 6, 10));
+        area.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        area.getAccessibleContext().setAccessibleName(caption);
+        return area;
+    }
+
+    private JPanel feedbackPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        panel.setBackground(AppTheme.BG_PAGE);
+        panel.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 0));
+        JPanel meta = new JPanel(new BorderLayout());
+        meta.setOpaque(false);
+        status.setHorizontalAlignment(JLabel.RIGHT);
+        meta.add(status, BorderLayout.CENTER);
+        meta.add(score, BorderLayout.WEST);
+        panel.add(meta, BorderLayout.NORTH);
+        JPanel sections = new JPanel(new GridLayout(3, 1, 0, 10));
+        sections.setOpaque(false);
+        for (JTextArea area : new JTextArea[]{prompt, learnerAnswer, modelAnswer}) {
+            JPanel block = new JPanel(new BorderLayout(0, 4));
+            block.setOpaque(false);
+            JLabel caption = AppTheme.subheadingLabel(area.getAccessibleContext().getAccessibleName());
+            caption.setHorizontalAlignment(JLabel.RIGHT);
+            caption.setLabelFor(area);
+            block.add(caption, BorderLayout.NORTH);
+            JScrollPane scroll = new JScrollPane(area, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                    JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.setBorder(AppTheme.panelBorder());
+            block.add(scroll, BorderLayout.CENTER);
+            sections.add(block);
+        }
+        panel.add(sections, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private void showSelection() {
+        int selected = resultsTable.getSelectedRow();
+        if (selected < 0) {
+            prompt.setText("");
+            learnerAnswer.setText("");
+            modelAnswer.setText("");
+            status.setText("");
+            score.setText("");
+            return;
+        }
+        int row = resultsTable.convertRowIndexToModel(selected);
+        setReadingText(prompt, row, 2);
+        setReadingText(learnerAnswer, row, 3);
+        setReadingText(modelAnswer, row, 4);
+        status.setText((String) resultsModel.getValueAt(row, 6));
+        ExerciseType type = displayedResult.getQuestionResults().get(row).getExerciseType();
+        if (type == ExerciseType.TRANSLATION || type == ExerciseType.PERSIAN_TYPING) {
+            score.setText(resultsModel.getValueAt(row, 7) + "%");
+        } else {
+            score.setText(resultsModel.getValueAt(row, 5) + "%");
+        }
+    }
+
+    private void setReadingText(JTextArea area, int row, int column) {
+        area.setText((String) resultsModel.getValueAt(row, column));
+        area.setCaretPosition(0);
     }
 
     // UC-12: fetch the completed result and open the result window
@@ -209,6 +269,10 @@ public class ExerciseResultView implements Observer {
         String summary = presenter.getFormattedSummary(result);
         List<String[]> rows = presenter.buildFeedbackRows(result);
 
+        int previousRow = displayedResult == result ? resultsTable.getSelectedRow() : 0;
+        resultsTable.clearSelection();
+        displayedResult = result;
+        chapterTitleLabel.setText("مشق کا نتیجہ");
         if (result.getChapterTitle() != null && result.getChapterTitle().trim().length() > 0) {
             chapterTitleLabel.setText(result.getChapterTitle());
         }
@@ -219,9 +283,16 @@ public class ExerciseResultView implements Observer {
         for (int i = 0; i < rows.size(); i++) {
             resultsModel.addRow(rows.get(i));
         }
+        if (!rows.isEmpty()) {
+            int selected = Math.max(0, Math.min(previousRow, rows.size() - 1));
+            resultsTable.setRowSelectionInterval(selected, selected);
+        }
     }
 
     private void showResultError(String message) {
+        resultsTable.clearSelection();
+        displayedResult = null;
+        chapterTitleLabel.setText("مشق کا نتیجہ");
         resultsModel.setRowCount(0);
         overallScoreLabel.setText("0.0%");
         summaryLabel.setText(message);
@@ -231,9 +302,11 @@ public class ExerciseResultView implements Observer {
         }
     }
 
-    // UC-12: prototype to return to chapter reading view
+    // UC-12: return to chapter reading view
     private void returnToChapter() {
-        // TODO: UC-12 clear result and trigger onReturnToChapter
+        resultsTable.clearSelection();
+        resultsModel.setRowCount(0);
+        displayedResult = null;
         if (frame != null) {
             frame.setVisible(false);
         }
@@ -244,6 +317,10 @@ public class ExerciseResultView implements Observer {
             onReturnToChapter.run();
         }
     }
+
+    JTextArea getLearnerAnswerArea() { return learnerAnswer; }
+    JTextArea getModelAnswerArea() { return modelAnswer; }
+    JLabel getDetailScoreLabel() { return score; }
 
     // Getters for programmatic testing
     public JTable getResultsTable() { return resultsTable; }
