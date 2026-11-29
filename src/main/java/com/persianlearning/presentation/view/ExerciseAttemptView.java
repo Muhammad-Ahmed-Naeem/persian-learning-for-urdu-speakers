@@ -47,6 +47,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.StringJoiner;
 
 // UC-11 View: Attempt a Chapter Exercise UI
 public class ExerciseAttemptView implements Observer {
@@ -588,32 +589,51 @@ public class ExerciseAttemptView implements Observer {
 
     // UC-11: FR-EA-08, FR-EA-09 submission confirmation and unanswered warning
     public void promptSubmitConfirmation() {
+        if (businessFacade == null) {
+            return;
+        }
         saveCurrentResponse();
-
-        boolean hasUnanswered = (businessFacade != null) && businessFacade.hasUnansweredQuestions();
-        String message;
-        if (hasUnanswered) {
-            List<String> unans = businessFacade.getUnansweredQuestions();
-            message = "توجہ فرمائیں: آپ کے " + unans.size() + " سوالات ابھی غیر حل شدہ ہیں۔\nکیا آپ واقعی مشق جمع کروانا چاہتے ہیں؟\n(Unanswered questions will receive 0 score)";
-        } else {
-            message = "کیا آپ مشق جمع کروانا چاہتے ہیں؟ (Confirm Exercise Submission)";
+        ActiveAttemptDTO attempt = businessFacade.getActiveExerciseAttempt();
+        if (attempt == null) {
+            return;
         }
 
-        int choice = JOptionPane.showConfirmDialog(
-                frame,
-                message,
-                "تصدیق برائے جمع آوری (Confirm Submission)",
-                JOptionPane.YES_NO_OPTION,
-                hasUnanswered ? JOptionPane.WARNING_MESSAGE : JOptionPane.QUESTION_MESSAGE
-        );
+        List<Integer> unanswered = attempt.getUnansweredQuestionNumbers();
+        String message = "کیا آپ مشق جمع کروانا چاہتے ہیں؟ (Confirm Exercise Submission)";
+        int messageType = JOptionPane.QUESTION_MESSAGE;
+        if (!unanswered.isEmpty()) {
+            StringJoiner questionNumbers = new StringJoiner("، ");
+            for (int number : unanswered) {
+                questionNumbers.add(Integer.toString(number));
+            }
+            message = "غیر حل شدہ سوالات\n" + questionNumbers
+                    + "\nان سوالات کے لیے صفر نمبر ملیں گے۔\nکیا آپ مشق جمع کروانا چاہتے ہیں؟";
+            messageType = JOptionPane.WARNING_MESSAGE;
+        }
 
+        int choice = showSubmissionConfirmation(message, messageType);
         if (choice == JOptionPane.YES_OPTION) {
             submitAttempt();
         } else {
-            if (businessFacade != null) {
-                businessFacade.cancelExerciseSubmission();
-            }
+            businessFacade.cancelExerciseSubmission();
         }
+    }
+
+    int showSubmissionConfirmation(String message, int messageType) {
+        Object content = message;
+        if (messageType == JOptionPane.WARNING_MESSAGE) {
+            JTextArea warning = new JTextArea(message, 5, 34);
+            warning.setFont(AppTheme.FONT_RTL);
+            warning.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            warning.setLineWrap(true);
+            warning.setWrapStyleWord(true);
+            warning.setEditable(false);
+            warning.setCaretPosition(0);
+            content = new JScrollPane(warning, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                    JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        }
+        return JOptionPane.showConfirmDialog(frame, content, "تصدیق برائے جمع آوری (Confirm Submission)",
+                JOptionPane.YES_NO_OPTION, messageType);
     }
 
     private void submitAttempt() {

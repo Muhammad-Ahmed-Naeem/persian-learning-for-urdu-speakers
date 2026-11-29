@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
+import javax.swing.JOptionPane;
 
 import static com.persianlearning.presentation.view.NavigationTestSupport.onEdt;
 import static org.junit.jupiter.api.Assertions.*;
@@ -188,6 +189,58 @@ public class ExerciseAttemptViewTest {
             assertEquals("چای", view.getCompletionTextField().getText());
             return null;
         });
+    }
+
+    @Test
+    void submissionWarningShowsQuestionPositionsAndKeepsAnswersUntilConfirmed() throws Exception {
+        for (int position = 1; position <= 4; position++) {
+            Question question = new Question("translation-" + position, CH_ID, ExerciseType.TRANSLATION,
+                    "ترجمہ کریں", position * 10);
+            question.setSourceText("آب");
+            question.setModelAnswer("پانی");
+            dalFacade.addQuestion(question);
+        }
+
+        onEdt(() -> {
+            SubmissionConfirmationView submissionView = new SubmissionConfirmationView();
+            submissionView.setBusinessFacade(businessFacade);
+            submissionView.startAttemptForChapter(CH_ID, CH_TITLE);
+            submissionView.getTranslationTextField().setText("پانی");
+            submissionView.navigateNext();
+            submissionView.navigateNext();
+            submissionView.getTranslationTextField().setText("پانی");
+
+            submissionView.getSubmitButton().doClick(0);
+
+            assertEquals(JOptionPane.WARNING_MESSAGE, submissionView.messageType);
+            assertTrue(submissionView.message.contains("\n2، 4\n"));
+            assertEquals(2, submissionView.getCurrentQuestionIndex());
+            assertEquals("پانی", businessFacade.getLearnerResponse("translation-1").getTypedAnswer());
+            assertEquals("پانی", businessFacade.getLearnerResponse("translation-3").getTypedAnswer());
+            assertNull(businessFacade.getLatestExerciseResult());
+
+            submissionView.choice = JOptionPane.YES_OPTION;
+            submissionView.getSubmitButton().doClick(0);
+
+            ExerciseResultDTO result = businessFacade.getLatestExerciseResult();
+            assertNotNull(result);
+            assertEquals(2, result.getUnansweredCount());
+            assertEquals(50.0, result.getOverallScore(), 0.001);
+            return null;
+        });
+    }
+
+    private static class SubmissionConfirmationView extends ExerciseAttemptView {
+        private int choice = JOptionPane.NO_OPTION;
+        private String message;
+        private int messageType;
+
+        @Override
+        int showSubmissionConfirmation(String message, int messageType) {
+            this.message = message;
+            this.messageType = messageType;
+            return choice;
+        }
     }
 
     private void addMatchingQuestion() {
