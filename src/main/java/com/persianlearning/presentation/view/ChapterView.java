@@ -43,6 +43,10 @@ public class ChapterView implements Observer {
     private JList<String> chapterList;
     private JTextField titleField;
     private JLabel chapterHeading;
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final JPanel structureTab = new JPanel(new BorderLayout());
+    private ChapterStructureView structureEditor;
+    private boolean structureOpen;
     private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
@@ -65,10 +69,7 @@ public class ChapterView implements Observer {
             BorderFactory.createEmptyBorder(10, 16, 10, 16)
         ));
         JButton backBtn = AppTheme.backButton();
-        backBtn.addActionListener(e -> {
-            if (frame != null) frame.setVisible(false);
-            if (onBack != null) onBack.run();
-        });
+        backBtn.addActionListener(e -> leaveWorkspace());
         JLabel title = AppTheme.headingLabel("Chapter workspace");
         title.setForeground(AppTheme.ACCENT);
         topBar.add(backBtn, BorderLayout.WEST);
@@ -196,8 +197,11 @@ public class ChapterView implements Observer {
         JPanel overview = new JPanel(new BorderLayout());
         overview.setBackground(AppTheme.BG_PANEL);
         overview.add(inputPanel, BorderLayout.NORTH);
-        JTabbedPane tabs = new JTabbedPane();
+        tabs.setName("chapter.tabs");
         tabs.addTab("Overview", overview);
+        tabs.addTab("Structure", structureTab);
+        tabs.setEnabledAt(1, false);
+        tabs.addChangeListener(e -> changeTab());
         JPanel detail = new JPanel(new BorderLayout());
         detail.setOpaque(false);
         detail.add(chapterHeading, BorderLayout.NORTH);
@@ -211,7 +215,12 @@ public class ChapterView implements Observer {
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Manage Chapters - Persian Learning App");
-            frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+            frame.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override public void windowClosing(java.awt.event.WindowEvent event) {
+                    leaveWorkspace();
+                }
+            });
             frame.setMinimumSize(new Dimension(760, 440));
             frame.setSize(1000, 620);
             frame.setLocationRelativeTo(null);
@@ -219,7 +228,49 @@ public class ChapterView implements Observer {
         }
     }
 
+    void setStructureEditor(ChapterStructureView editor) {
+        structureEditor = editor;
+        applyChapterState();
+    }
+
+    private void changeTab() {
+        if (tabs.getSelectedComponent() == structureTab) {
+            if (structureOpen) return;
+            int index = chapterList.getSelectedIndex();
+            if (structureEditor == null || index < 0) {
+                tabs.setSelectedIndex(0);
+                return;
+            }
+            ChapterDTO chapter = currentChapters.get(index);
+            structureOpen = true;
+            chapterList.setEnabled(false);
+            structureTab.add(structureEditor.getEditorPanel(), BorderLayout.CENTER);
+            structureEditor.openInWorkspace(chapter, () -> {
+                structureOpen = false;
+                structureTab.removeAll();
+                chapterList.setEnabled(true);
+                tabs.setSelectedIndex(0);
+                applyChapterState();
+            });
+        } else if (structureOpen) {
+            structureEditor.closeEditor();
+            if (structureOpen) tabs.setSelectedComponent(structureTab);
+        }
+    }
+
+    private void leaveWorkspace() {
+        if (structureOpen) {
+            structureEditor.closeEditor();
+            if (structureOpen) return;
+        }
+        if (frame != null) frame.setVisible(false);
+        if (onBack != null) onBack.run();
+    }
+
     private void applyChapterState() {
+        if (tabs.getTabCount() > 1) {
+            tabs.setEnabledAt(1, structureOpen || (structureEditor != null && selectedChapterId != null));
+        }
         if (createButton != null) {
             createButton.setEnabled(chapterState.canCreate());
         }

@@ -136,10 +136,12 @@ public class AdminView implements Observer {
 
     public void setChapterView(ChapterView chapterView) {
         this.chapterView = chapterView;
+        if (chapterView != null) chapterView.setStructureEditor(structureView);
     }
 
     public void setStructureView(ChapterStructureView structureView) {
         this.structureView = structureView;
+        if (chapterView != null) chapterView.setStructureEditor(structureView);
         structureButton.setEnabled(structureView != null);
     }
 

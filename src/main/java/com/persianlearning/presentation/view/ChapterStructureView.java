@@ -21,6 +21,7 @@ import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.StructureContext;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ComponentType;
 import com.persianlearning.patterns.observer.Observable;
@@ -81,6 +82,7 @@ public class ChapterStructureView implements Observer {
     private boolean selectingChapter;
     private boolean hasSavedStructure;
     private Runnable onBack;
+    private Runnable onWorkspaceClose;
 
     public void setBusinessFacade(IBusinessFacade businessFacade) {
         runOnEdt(() -> {
@@ -118,6 +120,12 @@ public class ChapterStructureView implements Observer {
                 setStatus("No chapters yet. Create one in Manage Chapters.");
             }
         });
+    }
+
+    void openInWorkspace(ChapterDTO chapter, Runnable onClose) {
+        onWorkspaceClose = onClose;
+        chapterChooser.setVisible(false);
+        openForChapter(chapter.getChapterId(), chapter.getTitle());
     }
 
     public void openForChapter(String id) {
@@ -236,13 +244,13 @@ public class ChapterStructureView implements Observer {
     }
 
     protected boolean confirmDiscardChanges() {
-        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(frame,
+        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(editorPanel,
                 "Discard your unsaved structure changes?", "Unsaved changes",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
     protected boolean confirmContentRemoval(ComponentType type) {
-        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(frame,
+        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(editorPanel,
                 "Removing " + componentName(type) + " will delete its saved instructional content when you save. Continue?",
                 "Remove component", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
@@ -541,7 +549,7 @@ public class ChapterStructureView implements Observer {
     }
 
     private void showWindow() {
-        if (GraphicsEnvironment.isHeadless()) {
+        if (onWorkspaceClose != null || GraphicsEnvironment.isHeadless()) {
             return;
         }
         if (frame == null) {
@@ -559,6 +567,7 @@ public class ChapterStructureView implements Observer {
                 }
             });
         }
+        if (editorPanel.getParent() != frame.getLayeredPane()) frame.setContentPane(editorPanel);
         frame.setVisible(true);
         frame.toFront();
     }
@@ -780,7 +789,7 @@ public class ChapterStructureView implements Observer {
         draftLabel.setText(draftStatus);
     }
 
-    private void closeEditor() {
+    void closeEditor() {
         if (busy || selectingChapter) {
             setStatus("Please wait for the current operation to finish.");
             return;
@@ -800,7 +809,14 @@ public class ChapterStructureView implements Observer {
         if (frame != null) {
             frame.setVisible(false);
         }
-        if (onBack != null) onBack.run();
+        if (onWorkspaceClose != null) {
+            Runnable returnToOverview = onWorkspaceClose;
+            onWorkspaceClose = null;
+            chapterChooser.setVisible(true);
+            returnToOverview.run();
+        } else if (onBack != null) {
+            onBack.run();
+        }
     }
 
     private void setStatus(String message) {

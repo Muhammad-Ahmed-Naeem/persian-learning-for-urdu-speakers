@@ -84,6 +84,33 @@ public class UC02NavigationTest {
         });
     }
 
+    @Test public void workspaceStructureUsesSelectedIdAndReturnsToOverview() throws Exception {
+        onEdt(() -> {
+            JPanel panel = chapters.getChapterPanel();
+            javax.swing.JTabbedPane tabs = named(panel, "chapter.tabs", javax.swing.JTabbedPane.class);
+            assertFalse(tabs.isEnabledAt(1));
+            named(panel, "chapter.list", JList.class).setSelectedIndex(1);
+            named(panel, "chapter.title", JTextField.class).setText("Unsaved rename");
+            tabs.setSelectedIndex(1);
+            assertFalse(named(panel, "chapter.list", JList.class).isEnabled());
+            assertFalse(named(panel, "structure.chapterChooser", JComboBox.class).isVisible());
+            return null;
+        });
+        awaitEditor(structure);
+        assertEquals("chapter-2", facade.lastComponentChapterId);
+        assertEquals("Same title", structure.openedTitle);
+        click(chapters.getChapterPanel(), "structure.cancel");
+        onEdt(() -> {
+            JPanel panel = chapters.getChapterPanel();
+            assertEquals(0, named(panel, "chapter.tabs", javax.swing.JTabbedPane.class).getSelectedIndex());
+            assertTrue(named(panel, "chapter.list", JList.class).isEnabled());
+            assertEquals("Unsaved rename", named(panel, "chapter.title", JTextField.class).getText());
+            return null;
+        });
+        open();
+        assertTrue(onEdt(() -> named(structure.getEditorPanel(), "structure.chapterChooser", JComboBox.class).isVisible()));
+    }
+
     @Test public void duplicateTitlesOpenTheChosenChapterByItsId() throws Exception {
         open();
         selectChoice(structure, 1);
