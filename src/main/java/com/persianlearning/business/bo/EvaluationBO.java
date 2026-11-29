@@ -121,7 +121,7 @@ public class EvaluationBO {
     // UC-11: Section 5.4 Multiple-Choice Evaluation (100 for correct option else 0)
     public QuestionResultDTO evaluateMultipleChoice(Question q, LearnerResponseDTO response) {
         String qId = q.getQuestionId();
-        List<McqOption> options = (dalFacade != null) ? dalFacade.getOptionsByQuestionId(qId) : Collections.emptyList();
+        List<McqOption> options = (dalFacade != null) ? dalFacade.loadMcqOptions(qId) : Collections.emptyList();
 
         // correct option aur model answer find karte hain
         String correctOptionId = null;
@@ -357,7 +357,7 @@ public class EvaluationBO {
         }
 
         if (dalFacade != null) {
-            List<AlternativeTranslation> alts = dalFacade.getTranslationsByQuestionId(qId);
+            List<AlternativeTranslation> alts = dalFacade.loadTranslationAlternatives(qId);
             if (alts != null) {
                 for (AlternativeTranslation a : alts) {
                     if (a != null && a.getAlternativeText() != null && !a.getAlternativeText().trim().isEmpty()) {
@@ -415,7 +415,7 @@ public class EvaluationBO {
         }
 
         if (dalFacade != null) {
-            List<AlternativePersianTyping> alts = dalFacade.getPersianTypingsByQuestionId(qId);
+            List<AlternativePersianTyping> alts = dalFacade.loadPersianTypingAlternatives(qId);
             if (alts != null) {
                 for (AlternativePersianTyping a : alts) {
                     if (a != null && a.getAlternativeText() != null && !a.getAlternativeText().trim().isEmpty()) {

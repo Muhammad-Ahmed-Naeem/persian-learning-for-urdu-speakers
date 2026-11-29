@@ -2,15 +2,20 @@ package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.bo.*;
 import com.persianlearning.business.facade.BusinessFacade;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.*;
 import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JOptionPane;
 
 import static com.persianlearning.presentation.view.NavigationTestSupport.onEdt;
@@ -22,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class ExerciseAttemptViewTest {
 
-    private InMemoryDALFacade dalFacade;
+    private ScoringStorage dalFacade;
     private BusinessFacade businessFacade;
     private ExerciseAttemptView view;
 
@@ -31,7 +36,7 @@ public class ExerciseAttemptViewTest {
 
     @BeforeEach
     public void setUp() {
-        dalFacade = new InMemoryDALFacade();
+        dalFacade = new ScoringStorage();
         dalFacade.addChapter(new Chapter(CH_ID, CH_TITLE));
         dalFacade.saveConfiguredTypes(CH_ID, Arrays.asList(ExerciseType.TRANSLATION, ExerciseType.PERSIAN_TYPING,
                 ExerciseType.VOCABULARY_MATCHING, ExerciseType.SENTENCE_COMPLETION));
@@ -228,6 +233,85 @@ public class ExerciseAttemptViewTest {
             assertEquals(50.0, result.getOverallScore(), 0.001);
             return null;
         });
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ExerciseType.class, names = {"MULTIPLE_CHOICE", "TRANSLATION", "PERSIAN_TYPING"})
+    void failedAnswerReadKeepsResponsesAndDoesNotOpenResultsUntilRetrySucceeds(ExerciseType type) throws Exception {
+        dalFacade.saveConfiguredTypes(CH_ID, Arrays.asList(ExerciseType.SENTENCE_COMPLETION, type));
+        dalFacade.addQuestion(new SentenceCompletionQuestion("first", CH_ID, "خالی جگہ بھریں", 1,
+                "من ___ می‌نوشم.", "آب"));
+        Question second = new Question("second", CH_ID, type, "دوسرا سوال", 2);
+        second.setModelAnswer("آب");
+        dalFacade.addQuestion(second);
+
+        LearnerResponseDTO savedAnswer = new LearnerResponseDTO("second", type);
+        if (type == ExerciseType.MULTIPLE_CHOICE) {
+            dalFacade.addOption(new McqOption("correct", "second", "آب", true, 0));
+            savedAnswer.setSelectedOptionId("correct");
+        } else {
+            savedAnswer.setTypedAnswer("آب");
+        }
+
+        onEdt(() -> {
+            AtomicInteger resultsOpened = new AtomicInteger();
+            SubmissionConfirmationView submissionView = new SubmissionConfirmationView();
+            submissionView.choice = JOptionPane.YES_OPTION;
+            submissionView.setBusinessFacade(businessFacade);
+            submissionView.setOnSubmissionSuccess(resultsOpened::incrementAndGet);
+            submissionView.startAttemptForChapter(CH_ID, CH_TITLE);
+            submissionView.getCompletionTextField().setText("آب");
+            businessFacade.recordLearnerResponse("second", savedAnswer);
+            dalFacade.failingRead = type;
+
+            submissionView.getSubmitButton().doClick(0);
+
+            assertEquals("مشق کا نتیجہ تیار نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+                    submissionView.getStatusLabel().getText());
+            assertEquals(0, resultsOpened.get());
+            assertNull(businessFacade.getLatestExerciseResult());
+            assertNotNull(businessFacade.getActiveExerciseAttempt());
+            assertEquals("آب", businessFacade.getLearnerResponse("first").getTypedAnswer());
+            assertEquals(savedAnswer.getTypedAnswer(), businessFacade.getLearnerResponse("second").getTypedAnswer());
+            assertEquals(savedAnswer.getSelectedOptionId(),
+                    businessFacade.getLearnerResponse("second").getSelectedOptionId());
+
+            dalFacade.failingRead = null;
+            submissionView.getSubmitButton().doClick(0);
+
+            assertEquals(1, resultsOpened.get());
+            assertEquals(100.0, businessFacade.getLatestExerciseResult().getOverallScore(), 0.001);
+            assertNull(businessFacade.getActiveExerciseAttempt());
+            return null;
+        });
+    }
+
+    private static class ScoringStorage extends InMemoryDALFacade {
+        private ExerciseType failingRead;
+
+        @Override
+        public List<McqOption> loadMcqOptions(String questionId) {
+            checkRead(ExerciseType.MULTIPLE_CHOICE);
+            return super.loadMcqOptions(questionId);
+        }
+
+        @Override
+        public List<AlternativeTranslation> loadTranslationAlternatives(String questionId) {
+            checkRead(ExerciseType.TRANSLATION);
+            return super.loadTranslationAlternatives(questionId);
+        }
+
+        @Override
+        public List<AlternativePersianTyping> loadPersianTypingAlternatives(String questionId) {
+            checkRead(ExerciseType.PERSIAN_TYPING);
+            return super.loadPersianTypingAlternatives(questionId);
+        }
+
+        private void checkRead(ExerciseType type) {
+            if (type == failingRead) {
+                throw new DataAccessException("Simulated scoring read failed.", null);
+            }
+        }
     }
 
     private static class SubmissionConfirmationView extends ExerciseAttemptView {

@@ -32,9 +32,9 @@ public class ExerciseAttemptMySQLDAO implements IExerciseAttemptDAO {
 
     public ExerciseAttemptMySQLDAO() {
         this.questionDAO = new QuestionMySQLDAO();
-        this.mcqOptionDAO = new McqOptionMySQLDAO();
+        this.mcqOptionDAO = new McqOptionMySQLDAO(true);
         this.matchingPairDAO = new MatchingPairMySQLDAO();
-        this.alternativeAnswerDAO = new AlternativeAnswerMySQLDAO();
+        this.alternativeAnswerDAO = new AlternativeAnswerMySQLDAO(questionDAO, true);
     }
 
     public ExerciseAttemptMySQLDAO(IQuestionDAO questionDAO, IMcqOptionDAO mcqOptionDAO,

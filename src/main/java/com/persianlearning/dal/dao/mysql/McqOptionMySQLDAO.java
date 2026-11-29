@@ -9,11 +9,22 @@ import java.util.List;
 import java.util.UUID;
 
 import com.persianlearning.dal.dao.IMcqOptionDAO;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.McqOption;
 
 // Dao for handling mcq_option table in MySQL
 
 public class McqOptionMySQLDAO implements IMcqOptionDAO {
+
+    private final boolean strictReads;
+
+    public McqOptionMySQLDAO() {
+        this(false);
+    }
+
+    McqOptionMySQLDAO(boolean strictReads) {
+        this.strictReads = strictReads;
+    }
 
     @Override
     public List<McqOption> getOptionsByQuestionId(String questionId) {
@@ -44,6 +55,9 @@ public class McqOptionMySQLDAO implements IMcqOptionDAO {
                 }
             }
         } catch (SQLException e) {
+            if (strictReads) {
+                throw new DataAccessException("Could not load the exercise's multiple-choice options.", e);
+            }
             System.err.println("Error loading MCQ options for question " + questionId + ": " + e.getMessage());
             e.printStackTrace();
         }

@@ -48,9 +48,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 // UC-11 View: Attempt a Chapter Exercise UI
 public class ExerciseAttemptView implements Observer {
+
+    private static final Logger LOGGER = Logger.getLogger(ExerciseAttemptView.class.getName());
+    private static final String SUBMISSION_ERROR = "مشق کا نتیجہ تیار نہیں ہو سکا۔ دوبارہ کوشش کریں۔";
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -637,20 +642,20 @@ public class ExerciseAttemptView implements Observer {
     }
 
     private void submitAttempt() {
-        if (businessFacade != null) {
-            try {
-                ExerciseResultDTO result = businessFacade.confirmAndSubmitExercise();
-                if (frame != null) {
-                    frame.setVisible(false);
-                }
-                if (onSubmissionSuccess != null) {
-                    onSubmissionSuccess.run();
-                }
-            } catch (Exception e) {
-                if (statusLabel != null) {
-                    statusLabel.setText("Submission error: " + e.getMessage());
-                }
+        try {
+            ExerciseResultDTO result = businessFacade.confirmAndSubmitExercise();
+            if (result == null) {
+                throw new IllegalStateException("Submitting the exercise returned no result.");
             }
+        } catch (RuntimeException failure) {
+            LOGGER.log(Level.WARNING, "Could not evaluate the submitted exercise.", failure);
+            statusLabel.setText(SUBMISSION_ERROR);
+            return;
+        }
+        statusLabel.setText("");
+        setVisible(false);
+        if (onSubmissionSuccess != null) {
+            onSubmissionSuccess.run();
         }
     }
 

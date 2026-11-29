@@ -166,27 +166,26 @@ public class ExerciseAttemptBO extends Observable {
             throw new EvaluationException("evaluationBO is not available for evaluation.");
         }
 
+        ExerciseResultDTO result;
         try {
             // evaluationBO engine call karte hain passing attempt and questions
-            ExerciseResultDTO result = evaluationBO.evaluateAttempt(
+            result = evaluationBO.evaluateAttempt(
                     activeAttempt,
                     cachedQuestions,
                     activeAttempt.getChapterTitle()
             );
-
-            // store result for UC-12
-            this.latestResult = result;
-
-            // active attempt clear karte hain post-submission
-            this.activeAttempt = null;
-            this.cachedQuestions = null;
-
-            notifyObservers();
-            return result;
-        } catch (Exception e) {
-            // BR-16: failed evaluation displays error and does not present partial result
-            throw new EvaluationException("Evaluation failed: " + e.getMessage());
+        } catch (RuntimeException failure) {
+            throw new EvaluationException(failure);
         }
+
+        if (result == null) {
+            throw new EvaluationException("Evaluation returned no result.");
+        }
+        this.latestResult = result;
+        this.activeAttempt = null;
+        this.cachedQuestions = null;
+        notifyObservers();
+        return result;
     }
 
     // UC-12 getter for latest evaluation result

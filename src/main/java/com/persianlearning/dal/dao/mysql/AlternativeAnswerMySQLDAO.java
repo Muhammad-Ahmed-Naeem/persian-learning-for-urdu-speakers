@@ -10,6 +10,7 @@ import java.util.List;
 
 import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
 import com.persianlearning.dal.dao.IQuestionDAO;
+import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeCompletion;
 import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
@@ -20,13 +21,19 @@ import com.persianlearning.dto.SentenceCompletionQuestion;
 public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
 
     private final IQuestionDAO questionDAO;
+    private final boolean strictReads;
 
     public AlternativeAnswerMySQLDAO() {
         this(new QuestionMySQLDAO());
     }
 
     AlternativeAnswerMySQLDAO(IQuestionDAO questionDAO) {
+        this(questionDAO, false);
+    }
+
+    AlternativeAnswerMySQLDAO(IQuestionDAO questionDAO, boolean strictReads) {
         this.questionDAO = questionDAO;
+        this.strictReads = strictReads;
     }
 
     // UC-07: Sentence completion alternatives (Member 3)
@@ -81,6 +88,9 @@ public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
                 }
             }
         } catch (SQLException e) {
+            if (strictReads) {
+                throw new DataAccessException("Could not load the exercise's translation alternatives.", e);
+            }
             e.printStackTrace();
         }
         return list;
@@ -163,6 +173,9 @@ public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
                 }
             }
         } catch (SQLException e) {
+            if (strictReads) {
+                throw new DataAccessException("Could not load the exercise's Persian typing alternatives.", e);
+            }
             e.printStackTrace();
         }
         return list;
