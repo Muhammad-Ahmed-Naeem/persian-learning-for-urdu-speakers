@@ -6,6 +6,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -14,8 +15,16 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
+import com.persianlearning.business.validation.TextNormalizer;
+import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.dto.AlternativePersianTyping;
+import com.persianlearning.dto.PersianTypingQuestion;
+import com.persianlearning.dto.QuestionDTO;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
 
@@ -29,7 +38,7 @@ import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-// UC-09 View: Persian-Typing Questions UI Skeleton
+
 public class PersianTypingView implements Observer {
 
     private IBusinessFacade businessFacade;
@@ -353,9 +362,50 @@ public class PersianTypingView implements Observer {
         }
     }
 
-    // UC-09: prototype to load questions into JTable from businessFacade
+    // loading questions into JTable from facade..
     public void loadQuestions() {
-        // TODO: UC-09 implement populating questionsTable with questions from businessFacade
+        if (questionsModel == null || currentChapterId == null) {
+            return;
+        }
+
+        questionsModel.setRowCount(0);
+        if (businessFacade == null) {
+            return;
+        }
+
+        List<QuestionDTO> questions = businessFacade.getPersianTypingQuestions(currentChapterId);
+        if (questions != null) {
+            for (QuestionDTO q : questions) {
+                int altsCount = 0;
+                if (q.getAlternativePersianTypings() != null) {
+                    altsCount = q.getAlternativePersianTypings().size();
+                }
+                questionsModel.addRow(new Object[]{
+                        q.getQuestionId(),
+                        q.getDisplayOrder(),
+                        q.getPrompt(),
+                        q.getModelAnswer(),
+                        altsCount
+                });
+            }
+        }
+        restoreSelection();
+    }
+
+    private void restoreSelection() {
+        if (editingQuestionId == null || questionsModel == null) {
+            screenState.ready();
+            applyScreenState();
+            return;
+        }
+        for (int i = 0; i < questionsModel.getRowCount(); i++) {
+            if (editingQuestionId.equals(questionsModel.getValueAt(i, 0))) {
+                questionsTable.setRowSelectionInterval(i, i);
+                return;
+            }
+        }
+        screenState.ready();
+        applyScreenState();
     }
 
     // UC-09: update button states using Noor state pattern ScreenContext
@@ -387,50 +437,286 @@ public class PersianTypingView implements Observer {
         btnAltDown.setEnabled(screenState.canMoveChildDown());
     }
 
-    // UC-09: prototype for row selection and form population
+    // row selection
     private void onQuestionSelected() {
-        // TODO: UC-09 load question details into promptField modelAnswerField and alternativesTable
+        int row = -1;
+        if (questionsTable != null) {
+            row = questionsTable.getSelectedRow();
+        }
+        if (row < 0 || row >= questionsModel.getRowCount()) {
+            screenState.ready();
+            applyScreenState();
+            return;
+        }
+        screenState.select(row, questionsModel.getRowCount());
+
+        String qId = (String) questionsModel.getValueAt(row, 0);
+        editingQuestionId = qId;
+
+        if (businessFacade == null) {
+            return;
+        }
+        PersianTypingQuestion q = businessFacade.getPersianTypingQuestion(qId);
+        if (q != null) {
+            promptField.setText(q.getPrompt());
+            modelAnswerField.setText(q.getModelAnswer());
+
+            alternativesModel.setRowCount(0);
+            List<AlternativePersianTyping> alts = q.getAlternatives();
+            if (alts != null) {
+                for (AlternativePersianTyping a : alts) {
+                    alternativesModel.addRow(new Object[]{
+                            a.getOrderIndex() + 1,
+                            a.getAlternativeText()
+                    });
+                }
+            }
+            if (statusLabel != null) {
+                statusLabel.setText("Editing Question #" + q.getDisplayOrder());
+            }
+        }
+        applyScreenState();
     }
 
-    // UC-09: prototype to read text and add alternative answer
+  
     public void addAlternativeFromField() {
-        // TODO: UC-09 read newAltField and add row into alternativesModel
+        String text = null;
+        if (newAltField != null) {
+            text = newAltField.getText();
+        }
+        if (text == null || text.trim().isEmpty()) {
+            showError("Alternative answer cannot be blank.");
+            return;
+        }
+        boolean added = addAlternative(text.trim());
+        if (added && newAltField != null) {
+            newAltField.setText("");
+        }
     }
 
-    public void addAlternative(String alternativeText) {
-        // TODO: UC-09 add alternative to model and call applyScreenState
+    public boolean addAlternative(String alternativeText) {
+        if (alternativesModel == null || alternativeText == null) {
+            return false;
+        }
+        String trimmed = alternativeText.trim();
+        if (trimmed.isEmpty()) {
+            showError("Alternative answer cannot be blank.");
+            return false;
+        }
+
+        String normalized = TextNormalizer.normalize(trimmed);
+        if (normalized.isEmpty()) {
+            showError("Alternative answer contains only ignorable characters.");
+            return false;
+        }
+
+        if (modelAnswerField != null) {
+            String model = modelAnswerField.getText();
+            if (model != null && !model.trim().isEmpty()) {
+                String normalizedModel = TextNormalizer.normalize(model.trim());
+                if (normalized.equals(normalizedModel)) {
+                    showError("Alternative answer \"" + trimmed + "\" is equivalent to the model Persian answer.");
+                    return false;
+                }
+            }
+        }
+
+        for (int i = 0; i < alternativesModel.getRowCount(); i++) {
+            String existing = (String) alternativesModel.getValueAt(i, 1);
+            if (existing != null) {
+                String normalizedExisting = TextNormalizer.normalize(existing.trim());
+                if (normalized.equals(normalizedExisting)) {
+                    showError("Duplicate alternative answer found: \"" + trimmed + "\".");
+                    return false;
+                }
+            }
+        }
+
+        int nextOrder = alternativesModel.getRowCount() + 1;
+        alternativesModel.addRow(new Object[]{nextOrder, trimmed});
+        applyScreenState();
+        return true;
     }
 
     public void removeAlternative(int row) {
-        // TODO: UC-09 remove alternative at given row index
+        if (alternativesModel != null && row >= 0 && row < alternativesModel.getRowCount()) {
+            alternativesModel.removeRow(row);
+            renumberAlternatives();
+            applyScreenState();
+        }
     }
 
     public void moveAlternativeUp(int row) {
-        // TODO: UC-09 swap alternative with previous row
+        if (alternativesModel != null && row > 0 && row < alternativesModel.getRowCount()) {
+            Object text1 = alternativesModel.getValueAt(row, 1);
+            Object text2 = alternativesModel.getValueAt(row - 1, 1);
+
+            alternativesModel.setValueAt(text1, row - 1, 1);
+            alternativesModel.setValueAt(text2, row, 1);
+            alternativesTable.setRowSelectionInterval(row - 1, row - 1);
+            renumberAlternatives();
+        }
     }
 
     public void moveAlternativeDown(int row) {
-        // TODO: UC-09 swap alternative with next row
+        if (alternativesModel != null && row >= 0 && row < alternativesModel.getRowCount() - 1) {
+            Object text1 = alternativesModel.getValueAt(row, 1);
+            Object text2 = alternativesModel.getValueAt(row + 1, 1);
+
+            alternativesModel.setValueAt(text2, row, 1);
+            alternativesModel.setValueAt(text1, row + 1, 1);
+            alternativesTable.setRowSelectionInterval(row + 1, row + 1);
+            renumberAlternatives();
+        }
     }
 
-    // UC-09: prototype to save created or edited question
+    private void renumberAlternatives() {
+        if (alternativesModel != null) {
+            for (int i = 0; i < alternativesModel.getRowCount(); i++) {
+                alternativesModel.setValueAt(i + 1, i, 0);
+            }
+        }
+    }
+
+    
     public void saveQuestion() {
-        // TODO: UC-09 gather fields call createPersianTypingQuestion or updatePersianTypingQuestion
+        if (currentChapterId == null) {
+            showError("No active chapter selected.");
+            return;
+        }
+
+        String prompt = "";
+        if (promptField != null) {
+            prompt = promptField.getText();
+        }
+        String modelAnswer = "";
+        if (modelAnswerField != null) {
+            modelAnswer = modelAnswerField.getText();
+        }
+
+        List<AlternativePersianTyping> alts = new ArrayList<>();
+        if (alternativesModel != null) {
+            for (int i = 0; i < alternativesModel.getRowCount(); i++) {
+                String text = (String) alternativesModel.getValueAt(i, 1);
+                alts.add(new AlternativePersianTyping(null, editingQuestionId, text, i));
+            }
+        }
+
+        ValidationResult result;
+        try {
+            if (editingQuestionId == null) {
+                result = businessFacade.createPersianTypingQuestion(currentChapterId, prompt, modelAnswer, alts);
+            } else {
+                result = businessFacade.updatePersianTypingQuestion(editingQuestionId, prompt, modelAnswer, alts);
+            }
+        } catch (RuntimeException failure) {
+            showError(failure.getMessage());
+            return;
+        }
+
+        if (result.isValid()) {
+            if (statusLabel != null) {
+                statusLabel.setText("Question saved successfully.");
+            }
+            clearForm();
+            loadQuestions();
+        } else {
+            showError(result.getMessage());
+        }
     }
 
-    // UC-09: prototype to delete question after confirmation
+  
     public void deleteQuestion() {
-        // TODO: UC-09 show confirmation dialog and call businessFacade.deletePersianTypingQuestion
+        int row = -1;
+        if (questionsTable != null) {
+            row = questionsTable.getSelectedRow();
+        }
+        if (row < 0 || row >= questionsModel.getRowCount()) {
+            showError("Please select a question from the list to delete.");
+            return;
+        }
+
+        String qId = (String) questionsModel.getValueAt(row, 0);
+        String warning = "Are you sure you want to delete this Persian-typing question?";
+        if (businessFacade != null) {
+            warning = businessFacade.getPersianTypingDeleteWarning(qId);
+        }
+
+        int choice = JOptionPane.showConfirmDialog(
+                frame,
+                warning,
+                "Confirm Question Deletion",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        if (choice == JOptionPane.YES_OPTION) {
+            ValidationResult res;
+            try {
+                res = businessFacade.deletePersianTypingQuestion(qId, true);
+            } catch (RuntimeException failure) {
+                showError(failure.getMessage());
+                return;
+            }
+            if (res.isValid()) {
+                clearForm();
+                loadQuestions();
+                if (statusLabel != null) {
+                    statusLabel.setText("Question deleted successfully.");
+                }
+            } else {
+                showError(res.getMessage());
+            }
+        }
     }
 
-    // UC-09: prototype to move question up in chapter order
+    // UC-09: move question up in chapter order
     public void moveQuestionUp() {
-        // TODO: UC-09 call businessFacade.movePersianTypingQuestionUp
+        int row = -1;
+        if (questionsTable != null) {
+            row = questionsTable.getSelectedRow();
+        }
+        if (row <= 0 || row >= questionsModel.getRowCount()) {
+            return;
+        }
+
+        String qId = (String) questionsModel.getValueAt(row, 0);
+        if (businessFacade != null) {
+            boolean moved = businessFacade.movePersianTypingQuestionUp(currentChapterId, qId);
+            if (moved) {
+                loadQuestions();
+                questionsTable.setRowSelectionInterval(row - 1, row - 1);
+            }
+        }
     }
 
-    // UC-09: prototype to move question down in chapter order
+
     public void moveQuestionDown() {
-        // TODO: UC-09 call businessFacade.movePersianTypingQuestionDown
+        int row = -1;
+        if (questionsTable != null) {
+            row = questionsTable.getSelectedRow();
+        }
+        if (row < 0 || row >= questionsModel.getRowCount() - 1) {
+            return;
+        }
+
+        String qId = (String) questionsModel.getValueAt(row, 0);
+        if (businessFacade != null) {
+            boolean moved = businessFacade.movePersianTypingQuestionDown(currentChapterId, qId);
+            if (moved) {
+                loadQuestions();
+                questionsTable.setRowSelectionInterval(row + 1, row + 1);
+            }
+        }
+    }
+
+    private void showError(String message) {
+        if (!GraphicsEnvironment.isHeadless()) {
+            JOptionPane.showMessageDialog(frame, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
+        }
+        if (statusLabel != null) {
+            statusLabel.setText("Error: " + message);
+        }
     }
 
     public void clearForm() {
@@ -466,7 +752,7 @@ public class PersianTypingView implements Observer {
         }
     }
 
-    // Programmatic getters for tests
+
     public JTextField getPromptField() { return promptField; }
     public JTextField getModelAnswerField() { return modelAnswerField; }
     public JTextField getNewAltField() { return newAltField; }
