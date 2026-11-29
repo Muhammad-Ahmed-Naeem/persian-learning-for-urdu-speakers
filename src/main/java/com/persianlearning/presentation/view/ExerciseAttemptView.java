@@ -17,6 +17,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
+import com.persianlearning.business.exception.EmptyAttemptException;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.dto.ActiveAttemptDTO;
@@ -378,21 +379,21 @@ public class ExerciseAttemptView implements Observer {
 
     // UC-11: start attempt and open exercise window
     public void startAttemptForChapter(String chapterId, String chapterTitle) {
-        this.currentChapterId = chapterId;
-        this.currentChapterTitle = chapterTitle;
-
-        if (businessFacade != null) {
-            try {
-                ActiveAttemptDTO attempt = businessFacade.startExerciseAttempt(chapterId);
-                this.currentQuestions = businessFacade.getActiveExerciseQuestions();
-            } catch (Exception e) {
-                if (statusLabel != null) {
-                    statusLabel.setText("Error: " + e.getMessage());
-                }
-                return;
-            }
+        if (businessFacade == null) {
+            throw new IllegalStateException("The exercise business facade is unavailable.");
+        }
+        ActiveAttemptDTO attempt = businessFacade.startExerciseAttempt(chapterId);
+        if (attempt == null) {
+            throw new IllegalStateException("Starting the exercise returned no attempt.");
+        }
+        List<Question> questions = businessFacade.getActiveExerciseQuestions();
+        if (questions == null || questions.isEmpty()) {
+            throw new EmptyAttemptException("chapterId", "No configured questions are available for this chapter.");
         }
 
+        this.currentChapterId = chapterId;
+        this.currentChapterTitle = chapterTitle;
+        this.currentQuestions = questions;
         this.currentQuestionIndex = 0;
 
         if (chapterTitleLabel != null) {
@@ -400,10 +401,8 @@ public class ExerciseAttemptView implements Observer {
         }
 
         loadCurrentQuestion();
-
-        if (frame != null) {
-            frame.setVisible(true);
-        }
+        statusLabel.setText("");
+        setVisible(true);
     }
 
     public void setVisible(boolean visible) {

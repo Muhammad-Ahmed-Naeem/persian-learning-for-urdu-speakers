@@ -40,10 +40,13 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 // UC-10 View: Browse, select, and read a chapter
 public class LearnerChapterView implements Observer {
 
+    private static final Logger LOGGER = Logger.getLogger(LearnerChapterView.class.getName());
     private static final String SELECT_CHAPTER = "براہ کرم مطالعہ کے لیے سبق منتخب کریں";
     private static final String NO_CHAPTERS = "ابھی کوئی سبق دستیاب نہیں ہے۔";
     private static final String LOAD_ERROR = "اسباق لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔";
@@ -57,6 +60,7 @@ public class LearnerChapterView implements Observer {
     private static final String EXERCISE_LOADING = "مشق کی دستیابی جانچی جا رہی ہے…";
     private static final String EXERCISE_UNAVAILABLE = "اس سبق کی مشق ابھی دستیاب نہیں ہے۔";
     private static final String EXERCISE_ERROR = "مشق کی دستیابی معلوم نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
+    private static final String EXERCISE_START_ERROR = "مشق شروع نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
 
     private IBusinessFacade businessFacade;
     private JFrame frame;
@@ -641,10 +645,18 @@ public class LearnerChapterView implements Observer {
     }
 
     public void proceedToExercises() {
-        if (portalOpen && btnProceedToExercise.isEnabled() && selectedChapterId != null
-                && onProceedToExercise != null) {
-            onProceedToExercise.run();
+        if (!portalOpen || !btnProceedToExercise.isEnabled() || selectedChapterId == null
+                || onProceedToExercise == null) {
+            return;
         }
+        try {
+            onProceedToExercise.run();
+        } catch (RuntimeException failure) {
+            LOGGER.log(Level.WARNING, "Could not open the selected chapter exercise.", failure);
+            exerciseStatusLabel.setText(EXERCISE_START_ERROR);
+            return;
+        }
+        setVisible(false);
     }
 
     private void goBack() {

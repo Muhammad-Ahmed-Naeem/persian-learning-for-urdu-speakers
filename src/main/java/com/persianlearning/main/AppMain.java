@@ -151,13 +151,10 @@ public class AppMain {
             persianTypingView.setOnBack(returnToExerciseManagement);
 
             // Learner flow navigation callbacks
-            learnerChapterView.setOnProceedToExercise(() -> {
-                learnerChapterView.setVisible(false);
-                exerciseAttemptView.startAttemptForChapter(
-                        learnerChapterView.getSelectedChapterId(),
-                        learnerChapterView.getSelectedChapterTitle()
-                );
-            });
+            learnerChapterView.setOnProceedToExercise(() -> exerciseAttemptView.startAttemptForChapter(
+                    learnerChapterView.getSelectedChapterId(),
+                    learnerChapterView.getSelectedChapterTitle()
+            ));
 
             exerciseAttemptView.setOnBackToChapter(() -> {
                 exerciseAttemptView.setVisible(false);
