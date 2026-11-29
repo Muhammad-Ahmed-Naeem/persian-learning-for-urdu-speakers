@@ -1,7 +1,6 @@
 package com.persianlearning.presentation.view;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -12,14 +11,15 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
+import javax.swing.DefaultListModel;
+import javax.swing.JList;
+import javax.swing.ListSelectionModel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.table.DefaultTableModel;
+
 
 import com.persianlearning.business.exception.EmptyAttemptException;
 import com.persianlearning.business.facade.IBusinessFacade;
-import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.dto.ActiveAttemptDTO;
 import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
@@ -33,7 +33,6 @@ import com.persianlearning.patterns.observer.Observer;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
@@ -77,8 +76,6 @@ public class ExerciseAttemptView implements Observer {
 
     // 2. Matching
     private JPanel matchingPanel;
-    private DefaultTableModel matchingTableModel;
-    private JTable matchingTable;
     private List<MatchingPair> currentConfiguredPairs;
     private List<JComboBox<String>> matchingCombos;
 
@@ -103,15 +100,16 @@ public class ExerciseAttemptView implements Observer {
     private JButton btnCancel;
     private JLabel statusLabel;
 
-    private String currentChapterId;
-    private String currentChapterTitle;
     private List<Question> currentQuestions;
     private int currentQuestionIndex;
 
     private Runnable onBackToChapter;
     private Runnable onSubmissionSuccess;
 
-    private final ScreenContext screenState = new ScreenContext();
+    private final DefaultListModel<Question> questionModel = new DefaultListModel<>();
+    private final JList<Question> questionList = new JList<>(questionModel);
+    private final ActiveIndexRenderer indexRenderer = new ActiveIndexRenderer();
+    private ActiveAttemptDTO attemptForIndex;
 
     public ExerciseAttemptView() {
         initUI();
@@ -134,56 +132,34 @@ public class ExerciseAttemptView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(AppTheme.cardPadding());
 
-        // Header
-        JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
+        JLabel brand = AppTheme.headingLabel("فارسی کی پہلی کتاب");
+        header.add(brand, BorderLayout.EAST);
+        header.add(AppTheme.subheadingLabel("مطالعہ گاہ"), BorderLayout.WEST);
+        mainPanel.add(header, BorderLayout.NORTH);
 
-        btnCancel = AppTheme.secondaryButton("← واپس سبق پر (Exit)");
-        btnCancel.addActionListener(e -> exitExercise());
-
-        chapterTitleLabel = AppTheme.headingLabel("حل مشق (Chapter Exercise)");
-        chapterTitleLabel.setForeground(AppTheme.ACCENT);
-        questionIndexLabel = AppTheme.captionLabel("سوال ۰ از ۰");
-
-        JPanel headerTitles = new JPanel(new GridLayout(2, 1, 0, 2));
-        headerTitles.setOpaque(false);
-        headerTitles.add(chapterTitleLabel);
-        headerTitles.add(questionIndexLabel);
-
-        headerPanel.add(btnCancel, BorderLayout.WEST);
-        headerPanel.add(headerTitles, BorderLayout.CENTER);
-        mainPanel.add(headerPanel, BorderLayout.NORTH);
-
-        // Center Question Area
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 10));
+        JPanel centerPanel = new JPanel(new BorderLayout(0, 12));
         centerPanel.setOpaque(false);
-        centerPanel.setBorder(BorderFactory.createCompoundBorder(
-                AppTheme.panelBorder(),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
+        chapterTitleLabel = AppTheme.headingLabel("مشق");
+        chapterTitleLabel.setHorizontalAlignment(JLabel.RIGHT);
+        questionIndexLabel = AppTheme.captionLabel("سوال ۰ از ۰");
+        questionIndexLabel.setHorizontalAlignment(JLabel.RIGHT);
+        questionTypeLabel = AppTheme.headingLabel("سوال");
+        questionTypeLabel.setHorizontalAlignment(JLabel.RIGHT);
 
-        // Question Info Box
-        JPanel questionHeaderBox = new JPanel(new BorderLayout(0, 6));
+        JPanel title = new JPanel(new BorderLayout(12, 4));
+        title.setOpaque(false);
+        title.add(chapterTitleLabel, BorderLayout.EAST);
+        title.add(questionIndexLabel, BorderLayout.WEST);
+        JPanel questionHeaderBox = new JPanel(new BorderLayout(0, 8));
         questionHeaderBox.setOpaque(false);
-
-        questionTypeLabel = AppTheme.subheadingLabel("مشق کی قسم (Exercise Type)");
-        questionTypeLabel.setForeground(AppTheme.ACCENT);
-        questionHeaderBox.add(questionTypeLabel, BorderLayout.NORTH);
-
-        promptArea = new JTextArea();
-        promptArea.setFont(AppTheme.FONT_RTL);
-        promptArea.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        promptArea.setLineWrap(true);
-        promptArea.setWrapStyleWord(true);
-        promptArea.setEditable(false);
-        promptArea.setBackground(AppTheme.BG_PAGE);
-        promptArea.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
-        questionHeaderBox.add(promptArea, BorderLayout.CENTER);
-
+        questionHeaderBox.add(title, BorderLayout.NORTH);
+        questionHeaderBox.add(questionTypeLabel, BorderLayout.CENTER);
+        promptArea = readingArea("سوال", 3);
+        promptArea.setFont(AppTheme.FONT_RTL.deriveFont(23f));
+        questionHeaderBox.add(scrollText(promptArea), BorderLayout.SOUTH);
         centerPanel.add(questionHeaderBox, BorderLayout.NORTH);
 
         // Card layout container for different question type inputs
@@ -197,40 +173,38 @@ public class ExerciseAttemptView implements Observer {
         initTranslationPanel();
         initTypingPanel();
 
-        inputCardPanel.add(mcqPanel, ExerciseType.MULTIPLE_CHOICE.name());
+        inputCardPanel.add(new JScrollPane(mcqPanel), ExerciseType.MULTIPLE_CHOICE.name());
         inputCardPanel.add(matchingPanel, ExerciseType.VOCABULARY_MATCHING.name());
         inputCardPanel.add(completionPanel, ExerciseType.SENTENCE_COMPLETION.name());
         inputCardPanel.add(translationPanel, ExerciseType.TRANSLATION.name());
         inputCardPanel.add(typingPanel, ExerciseType.PERSIAN_TYPING.name());
 
         centerPanel.add(inputCardPanel, BorderLayout.CENTER);
+        mainPanel.add(buildQuestionIndex(), BorderLayout.WEST);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
-        // Footer Navigation Controls
-        JPanel footerPanel = new JPanel(new BorderLayout(10, 0));
-        footerPanel.setOpaque(false);
-
+        JPanel footer = new JPanel(new BorderLayout(10, 4));
+        footer.setOpaque(false);
+        footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_LIGHT));
         statusLabel = AppTheme.captionLabel("");
-        footerPanel.add(statusLabel, BorderLayout.WEST);
-
-        JPanel navButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        navButtons.setOpaque(false);
-
-        btnPrev = AppTheme.secondaryButton("← پچھلا سوال (Previous)");
-        btnPrev.addActionListener(e -> navigatePrevious());
-
-        btnNext = AppTheme.secondaryButton("اگلا سوال (Next) →");
-        btnNext.addActionListener(e -> navigateNext());
-
-        btnSubmit = AppTheme.primaryButton("جمع کروائیں (Submit Exercise)");
+        statusLabel.setHorizontalAlignment(JLabel.RIGHT);
+        footer.add(statusLabel, BorderLayout.NORTH);
+        JPanel nav = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        nav.setOpaque(false);
+        btnSubmit = AppTheme.primaryButton("مشق جمع کریں");
         btnSubmit.addActionListener(e -> promptSubmitConfirmation());
-
-        navButtons.add(btnPrev);
-        navButtons.add(btnNext);
-        navButtons.add(btnSubmit);
-
-        footerPanel.add(navButtons, BorderLayout.EAST);
-        mainPanel.add(footerPanel, BorderLayout.SOUTH);
+        btnNext = AppTheme.secondaryButton("اگلا سوال");
+        btnNext.addActionListener(e -> navigateNext());
+        btnPrev = AppTheme.secondaryButton("پچھلا سوال");
+        btnPrev.addActionListener(e -> navigatePrevious());
+        nav.add(btnSubmit);
+        nav.add(btnNext);
+        nav.add(btnPrev);
+        footer.add(nav, BorderLayout.WEST);
+        btnCancel = AppTheme.secondaryButton("سبق پر واپس جائیں");
+        btnCancel.addActionListener(e -> exitExercise());
+        footer.add(btnCancel, BorderLayout.EAST);
+        mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("مشق حل کریں - Persian Language Learning");
@@ -243,144 +217,153 @@ public class ExerciseAttemptView implements Observer {
             });
             frame.setContentPane(mainPanel);
             frame.setMinimumSize(new Dimension(800, 600));
-            frame.pack();
+            frame.setSize(1020, 680);
             frame.setLocationRelativeTo(null);
         }
+    }
+
+    private JPanel buildQuestionIndex() {
+        JPanel index = new JPanel(new BorderLayout(0, 10));
+        index.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
+        index.setBackground(AppTheme.ACCENT);
+        JLabel heading = AppTheme.subheadingLabel("سوالات");
+        heading.setForeground(AppTheme.TEXT_ON_ACCENT);
+        heading.setHorizontalAlignment(JLabel.RIGHT);
+        index.add(heading, BorderLayout.NORTH);
+        questionList.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        questionList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        questionList.setBackground(AppTheme.ACCENT);
+        questionList.setCellRenderer(indexRenderer);
+        questionList.setFixedCellHeight(62);
+        questionList.getAccessibleContext().setAccessibleName("سوالات");
+        questionList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) navigateTo(questionList.getSelectedIndex());
+        });
+        JScrollPane scroll = new JScrollPane(questionList);
+        scroll.setBorder(null);
+        scroll.setPreferredSize(new Dimension(204, 240));
+        index.add(scroll, BorderLayout.CENTER);
+        return index;
+    }
+
+    private final class ActiveIndexRenderer extends JPanel implements javax.swing.ListCellRenderer<Question> {
+        private final JLabel title = new JLabel("", JLabel.RIGHT);
+        private final JLabel state = new JLabel("", JLabel.RIGHT);
+
+        ActiveIndexRenderer() {
+            super(new GridLayout(2, 1));
+            title.setFont(AppTheme.FONT_RTL.deriveFont(java.awt.Font.BOLD));
+            state.setFont(AppTheme.FONT_RTL.deriveFont(14f));
+            title.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            add(title);
+            add(state);
+        }
+
+        @Override public Component getListCellRendererComponent(JList<? extends Question> list, Question q,
+                int index, boolean selected, boolean focus) {
+            LearnerResponseDTO response = attemptForIndex.getResponseFor(q.getQuestionId());
+            title.setText((index + 1) + "   " + typeLabel(q.getExerciseType()));
+            state.setText(response != null && response.isAnswered() ? "حل شدہ" : "جواب باقی");
+            if (selected) state.setText("موجودہ سوال");
+            setBackground(selected ? AppTheme.SELECTION_BG : AppTheme.ACCENT);
+            title.setForeground(selected ? AppTheme.TEXT_PRIMARY : AppTheme.TEXT_ON_ACCENT);
+            state.setForeground(selected ? AppTheme.TEXT_SECONDARY : AppTheme.TEXT_ON_ACCENT);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(focus ? AppTheme.BORDER_FOCUS : getBackground()),
+                    BorderFactory.createEmptyBorder(2, 8, 2, 8)));
+            return this;
+        }
+    }
+
+    private static String typeLabel(ExerciseType type) {
+        switch (type) {
+            case MULTIPLE_CHOICE: return "کثیر الانتخاب";
+            case VOCABULARY_MATCHING: return "جوڑی ملانا";
+            case SENTENCE_COMPLETION: return "جملہ مکمل کریں";
+            case TRANSLATION: return "ترجمہ";
+            case PERSIAN_TYPING: return "فارسی ٹائپنگ";
+            default: throw new IllegalArgumentException("Unknown exercise type: " + type);
+        }
+    }
+
+    private static JTextArea readingArea(String name, int rows) {
+        JTextArea area = new JTextArea(rows, 18);
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setFont(AppTheme.FONT_RTL);
+        area.setBackground(AppTheme.BG_PAGE);
+        area.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        area.getAccessibleContext().setAccessibleName(name);
+        return area;
+    }
+
+    private static JScrollPane scrollText(JTextArea area) {
+        JScrollPane scroll = new JScrollPane(area, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(null);
+        return scroll;
     }
 
     private void initMcqPanel() {
         mcqPanel = new JPanel();
         mcqPanel.setLayout(new BoxLayout(mcqPanel, BoxLayout.Y_AXIS));
-        mcqPanel.setOpaque(false);
-        mcqPanel.setBorder(BorderFactory.createTitledBorder("درست جواب منتخب کریں (Select Correct Option)"));
-        mcqGroup = new ButtonGroup();
+        mcqPanel.setBackground(AppTheme.BG_PANEL);
         mcqRadioButtons = new ArrayList<>();
     }
 
     private void initMatchingPanel() {
-        matchingPanel = new JPanel(new BorderLayout(0, 6));
+        matchingPanel = new JPanel(new BorderLayout());
         matchingPanel.setOpaque(false);
-        matchingPanel.setBorder(BorderFactory.createTitledBorder("الفاظ کو معانی سے ملائیں (Vocabulary Matching)"));
-
-        matchingTableModel = new DefaultTableModel(new String[]{"فارسی لفظ (Persian)", "اردو معنی (Urdu Meaning)"}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int col) {
-                return false;
-            }
-        };
-        matchingTable = new JTable(matchingTableModel);
-        matchingTable.setFont(AppTheme.FONT_RTL);
-        matchingTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        matchingTable.setRowHeight(26);
-
-        JScrollPane scroll = new JScrollPane(matchingTable);
-        matchingPanel.add(scroll, BorderLayout.CENTER);
         matchingCombos = new ArrayList<>();
     }
 
-    private void initCompletionPanel() {
-        completionPanel = new JPanel();
-        completionPanel.setLayout(new BoxLayout(completionPanel, BoxLayout.Y_AXIS));
-        completionPanel.setOpaque(false);
-        completionPanel.setBorder(BorderFactory.createTitledBorder("خالی جگہ پر کریں (Sentence Completion)"));
+    private static JTextField answerField() {
+        JTextField field = AppTheme.styledTextField();
+        field.setFont(AppTheme.FONT_RTL.deriveFont(22f));
+        field.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        field.getAccessibleContext().setAccessibleName("آپ کا جواب");
+        return field;
+    }
 
-        incompleteSentenceArea = new JTextArea(2, 40);
-        incompleteSentenceArea.setFont(AppTheme.FONT_RTL);
-        incompleteSentenceArea.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        incompleteSentenceArea.setLineWrap(true);
-        incompleteSentenceArea.setWrapStyleWord(true);
-        incompleteSentenceArea.setEditable(false);
-        incompleteSentenceArea.setBackground(AppTheme.BG_PAGE);
-        incompleteSentenceArea.setAlignmentX(Component.LEFT_ALIGNMENT);
-        incompleteSentenceArea.getAccessibleContext().setAccessibleName("ادھورا جملہ");
-        completionPanel.add(incompleteSentenceArea);
-        completionPanel.add(Box.createVerticalStrut(8));
-
-        JLabel lblInstruction = new JLabel("خالی جگہ کے لیے مناسب فارسی لفظ یا فقرہ درج کریں:");
-        if (AppTheme.FONT_RTL != null) {
-            lblInstruction.setFont(AppTheme.FONT_RTL);
-        } else {
-            lblInstruction.setFont(AppTheme.FONT_BODY);
+    private JPanel textQuestion(JTextArea source, String sourceTitle, JTextField field) {
+        JPanel form = new JPanel(new BorderLayout(0, 10));
+        form.setOpaque(false);
+        JPanel fields = new JPanel(new BorderLayout(0, 8));
+        fields.setOpaque(false);
+        if (source != null) {
+            JPanel context = new JPanel(new BorderLayout(0, 4));
+            context.setOpaque(false);
+            JLabel label = AppTheme.subheadingLabel(sourceTitle);
+            label.setHorizontalAlignment(JLabel.RIGHT);
+            context.add(label, BorderLayout.NORTH);
+            context.add(scrollText(source), BorderLayout.CENTER);
+            fields.add(context, BorderLayout.NORTH);
         }
-        lblInstruction.setAlignmentX(Component.LEFT_ALIGNMENT);
-        completionPanel.add(lblInstruction);
-        completionPanel.add(Box.createVerticalStrut(8));
+        JLabel answer = AppTheme.subheadingLabel("آپ کا جواب");
+        answer.setHorizontalAlignment(JLabel.RIGHT);
+        answer.setLabelFor(field);
+        fields.add(answer, BorderLayout.CENTER);
+        fields.add(field, BorderLayout.SOUTH);
+        form.add(fields, BorderLayout.NORTH);
+        return form;
+    }
 
-        completionTextField = new JTextField();
-        completionTextField.setFont(AppTheme.FONT_RTL);
-        completionTextField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        completionTextField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
-        completionTextField.setAlignmentX(Component.LEFT_ALIGNMENT);
-        completionPanel.add(completionTextField);
+    private void initCompletionPanel() {
+        incompleteSentenceArea = readingArea("ادھورا جملہ", 2);
+        completionTextField = answerField();
+        completionPanel = textQuestion(incompleteSentenceArea, "ادھورا جملہ", completionTextField);
     }
 
     private void initTranslationPanel() {
-        translationPanel = new JPanel();
-        translationPanel.setLayout(new BoxLayout(translationPanel, BoxLayout.Y_AXIS));
-        translationPanel.setOpaque(false);
-        translationPanel.setBorder(BorderFactory.createTitledBorder("جملے کا ترجمہ کریں (Translation)"));
-
-        JLabel lblSource = new JLabel("اصل عبارت (Source Text):");
-        if (AppTheme.FONT_RTL != null) {
-            lblSource.setFont(AppTheme.FONT_RTL);
-        } else {
-            lblSource.setFont(AppTheme.FONT_BODY);
-        }
-        lblSource.setAlignmentX(Component.LEFT_ALIGNMENT);
-        translationPanel.add(lblSource);
-        translationPanel.add(Box.createVerticalStrut(4));
-
-        translationSourceArea = new JTextArea(2, 40);
-        translationSourceArea.setFont(AppTheme.FONT_RTL);
-        translationSourceArea.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        translationSourceArea.setLineWrap(true);
-        translationSourceArea.setWrapStyleWord(true);
-        translationSourceArea.setEditable(false);
-        translationSourceArea.setBackground(AppTheme.BG_PAGE);
-        translationSourceArea.setAlignmentX(Component.LEFT_ALIGNMENT);
-        translationPanel.add(translationSourceArea);
-        translationPanel.add(Box.createVerticalStrut(8));
-
-        JLabel lblInstruction = new JLabel("اردو ترجمہ درج کریں:");
-        if (AppTheme.FONT_RTL != null) {
-            lblInstruction.setFont(AppTheme.FONT_RTL);
-        } else {
-            lblInstruction.setFont(AppTheme.FONT_BODY);
-        }
-        lblInstruction.setAlignmentX(Component.LEFT_ALIGNMENT);
-        translationPanel.add(lblInstruction);
-        translationPanel.add(Box.createVerticalStrut(4));
-
-        translationTextField = new JTextField();
-        translationTextField.setFont(AppTheme.FONT_RTL);
-        translationTextField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        translationTextField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
-        translationTextField.setAlignmentX(Component.LEFT_ALIGNMENT);
-        translationPanel.add(translationTextField);
+        translationSourceArea = readingArea("اصل عبارت", 2);
+        translationTextField = answerField();
+        translationPanel = textQuestion(translationSourceArea, "اصل عبارت", translationTextField);
     }
 
     private void initTypingPanel() {
-        typingPanel = new JPanel();
-        typingPanel.setLayout(new BoxLayout(typingPanel, BoxLayout.Y_AXIS));
-        typingPanel.setOpaque(false);
-        typingPanel.setBorder(BorderFactory.createTitledBorder("فارسی ٹائپنگ مشق (Persian Typing)"));
-
-        JLabel lblInstruction = new JLabel("دی گئی عبارت کو درست املا کے ساتھ فارسی میں ٹائپ کریں:");
-        if (AppTheme.FONT_RTL != null) {
-            lblInstruction.setFont(AppTheme.FONT_RTL);
-        } else {
-            lblInstruction.setFont(AppTheme.FONT_BODY);
-        }
-        lblInstruction.setAlignmentX(Component.LEFT_ALIGNMENT);
-        typingPanel.add(lblInstruction);
-        typingPanel.add(Box.createVerticalStrut(8));
-
-        typingTextField = new JTextField();
-        typingTextField.setFont(AppTheme.FONT_RTL);
-        typingTextField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        typingTextField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
-        typingTextField.setAlignmentX(Component.LEFT_ALIGNMENT);
-        typingPanel.add(typingTextField);
+        typingTextField = answerField();
+        typingPanel = textQuestion(null, null, typingTextField);
     }
 
     // UC-11: start attempt and open exercise window
@@ -397,10 +380,12 @@ public class ExerciseAttemptView implements Observer {
             throw new EmptyAttemptException("chapterId", "No configured questions are available for this chapter.");
         }
 
-        this.currentChapterId = chapterId;
-        this.currentChapterTitle = chapterTitle;
+        attemptForIndex = attempt;
+        questionModel.clear();
+        for (Question question : questions) questionModel.addElement(question);
         this.currentQuestions = questions;
         this.currentQuestionIndex = 0;
+        questionList.setSelectedIndex(0);
 
         if (chapterTitleLabel != null) {
             chapterTitleLabel.setText("مشق: " + ((chapterTitle != null) ? chapterTitle : ""));
@@ -482,10 +467,11 @@ public class ExerciseAttemptView implements Observer {
             questionIndexLabel.setText("سوال " + (currentQuestionIndex + 1) + " از " + total);
         }
         if (questionTypeLabel != null) {
-            questionTypeLabel.setText("نوعیت: " + ((type != null) ? type.getDisplayName() : ""));
+            questionTypeLabel.setText(typeLabel(type));
         }
         if (promptArea != null) {
             promptArea.setText(q.getPrompt());
+            promptArea.setCaretPosition(0);
         }
 
         // buttons enable / disable
@@ -503,6 +489,8 @@ public class ExerciseAttemptView implements Observer {
             for (McqOptionDTO opt : options) {
                 JRadioButton rb = new JRadioButton(opt.getOptionText());
                 rb.setFont(AppTheme.FONT_RTL);
+                rb.setBackground(AppTheme.BG_PANEL);
+                rb.setAlignmentX(Component.RIGHT_ALIGNMENT);
                 rb.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
                 rb.putClientProperty("optionId", opt.getOptionId());
                 if (savedResp != null && opt.getOptionId().equals(savedResp.getSelectedOptionId())) {
@@ -525,6 +513,7 @@ public class ExerciseAttemptView implements Observer {
 
             matchingPanel.removeAll();
             JPanel grid = new JPanel(new GridLayout(pairs.size(), 2, 8, 8));
+            grid.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
             grid.setOpaque(false);
 
             List<String> rightOptions = new ArrayList<>();
@@ -536,6 +525,7 @@ public class ExerciseAttemptView implements Observer {
             for (MatchingPairDTO p : pairs) {
                 JLabel lblLeft = new JLabel(p.getLeftItem());
                 lblLeft.setFont(AppTheme.FONT_RTL);
+                lblLeft.setHorizontalAlignment(JLabel.RIGHT);
                 grid.add(lblLeft);
 
                 JComboBox<String> combo = new JComboBox<>(rightOptions.toArray(new String[0]));
@@ -563,6 +553,7 @@ public class ExerciseAttemptView implements Observer {
         } else if (type == ExerciseType.TRANSLATION) {
             if (translationSourceArea != null) {
                 translationSourceArea.setText(q.getSourceText());
+                translationSourceArea.setCaretPosition(0);
             }
             if (translationTextField != null) {
                 translationTextField.setText((savedResp != null && savedResp.getTypedAnswer() != null) ? savedResp.getTypedAnswer() : "");
@@ -577,19 +568,21 @@ public class ExerciseAttemptView implements Observer {
     }
 
     public void navigateNext() {
-        saveCurrentResponse();
-        if (currentQuestions != null && currentQuestionIndex < currentQuestions.size() - 1) {
-            currentQuestionIndex++;
-            loadCurrentQuestion();
-        }
+        navigateTo(currentQuestionIndex + 1);
     }
 
     public void navigatePrevious() {
+        navigateTo(currentQuestionIndex - 1);
+    }
+
+    private void navigateTo(int index) {
+        if (currentQuestions == null || index < 0 || index >= currentQuestions.size()
+                || index == currentQuestionIndex) return;
         saveCurrentResponse();
-        if (currentQuestionIndex > 0) {
-            currentQuestionIndex--;
-            loadCurrentQuestion();
-        }
+        currentQuestionIndex = index;
+        questionList.setSelectedIndex(index);
+        questionList.ensureIndexIsVisible(index);
+        loadCurrentQuestion();
     }
 
     // UC-11: FR-EA-08, FR-EA-09 submission confirmation and unanswered warning
@@ -637,8 +630,9 @@ public class ExerciseAttemptView implements Observer {
             content = new JScrollPane(warning, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                     JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         }
-        return JOptionPane.showConfirmDialog(frame, content, "تصدیق برائے جمع آوری (Confirm Submission)",
-                JOptionPane.YES_NO_OPTION, messageType);
+        String[] options = {"جمع کریں", "واپس مشق پر جائیں"};
+        return JOptionPane.showOptionDialog(frame, content, "مشق جمع کریں؟", JOptionPane.YES_NO_OPTION,
+                messageType, null, options, options[1]);
     }
 
     private void submitAttempt() {
@@ -668,6 +662,9 @@ public class ExerciseAttemptView implements Observer {
             onBackToChapter.run();
         }
     }
+
+    JRadioButton getMcqOption(int index) { return mcqRadioButtons.get(index); }
+    JList<Question> getQuestionList() { return questionList; }
 
     // Getters for tests
     public int getCurrentQuestionIndex() { return currentQuestionIndex; }
