@@ -8,6 +8,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
@@ -18,8 +19,13 @@ import javax.swing.table.DefaultTableModel;
 
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
+import com.persianlearning.dto.ActiveAttemptDTO;
+import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
+import com.persianlearning.dto.LearnerResponseDTO;
 import com.persianlearning.dto.MatchingPair;
+import com.persianlearning.dto.MatchingPairDTO;
+import com.persianlearning.dto.McqOptionDTO;
 import com.persianlearning.dto.Question;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
@@ -36,9 +42,12 @@ import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-// UC-11 View: Attempt a Chapter Exercise UI Skeleton
+// UC-11 View: Attempt a Chapter Exercise UI
 public class ExerciseAttemptView implements Observer {
 
     private IBusinessFacade businessFacade;
@@ -160,18 +169,16 @@ public class ExerciseAttemptView implements Observer {
         promptArea = new JTextArea();
         promptArea.setFont(AppTheme.FONT_RTL);
         promptArea.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        promptArea.setEditable(false);
         promptArea.setLineWrap(true);
         promptArea.setWrapStyleWord(true);
-        promptArea.setBackground(new Color(248, 250, 252));
-        promptArea.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(226, 232, 240)),
-                BorderFactory.createEmptyBorder(8, 10, 8, 10)
-        ));
+        promptArea.setEditable(false);
+        promptArea.setBackground(AppTheme.BG_PAGE);
+        promptArea.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         questionHeaderBox.add(promptArea, BorderLayout.CENTER);
+
         centerPanel.add(questionHeaderBox, BorderLayout.NORTH);
 
-        // Input Card Panel
+        // Card layout container for different question type inputs
         inputCardLayout = new CardLayout();
         inputCardPanel = new JPanel(inputCardLayout);
         inputCardPanel.setOpaque(false);
@@ -182,53 +189,54 @@ public class ExerciseAttemptView implements Observer {
         initTranslationPanel();
         initTypingPanel();
 
-        inputCardPanel.add(mcqPanel, "MCQ");
-        inputCardPanel.add(matchingPanel, "MATCHING");
-        inputCardPanel.add(completionPanel, "COMPLETION");
-        inputCardPanel.add(translationPanel, "TRANSLATION");
-        inputCardPanel.add(typingPanel, "TYPING");
+        inputCardPanel.add(mcqPanel, ExerciseType.MULTIPLE_CHOICE.name());
+        inputCardPanel.add(matchingPanel, ExerciseType.VOCABULARY_MATCHING.name());
+        inputCardPanel.add(completionPanel, ExerciseType.SENTENCE_COMPLETION.name());
+        inputCardPanel.add(translationPanel, ExerciseType.TRANSLATION.name());
+        inputCardPanel.add(typingPanel, ExerciseType.PERSIAN_TYPING.name());
 
         centerPanel.add(inputCardPanel, BorderLayout.CENTER);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
-        // Bottom Navigation Bar
-        JPanel bottomBar = new JPanel(new BorderLayout());
-        bottomBar.setOpaque(false);
+        // Footer Navigation Controls
+        JPanel footerPanel = new JPanel(new BorderLayout(10, 0));
+        footerPanel.setOpaque(false);
 
-        statusLabel = AppTheme.captionLabel("تمام سوالات کے جوابات دیں اور مکمل ہونے پر مشق جمع کرائیں");
-        bottomBar.add(statusLabel, BorderLayout.WEST);
+        statusLabel = AppTheme.captionLabel("");
+        footerPanel.add(statusLabel, BorderLayout.WEST);
 
-        JPanel navControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        navControls.setOpaque(false);
+        JPanel navButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        navButtons.setOpaque(false);
 
-        btnPrev = AppTheme.secondaryButton("◄ پچھلا سوال (Previous)");
+        btnPrev = AppTheme.secondaryButton("← پچھلا سوال (Previous)");
         btnPrev.addActionListener(e -> navigatePrevious());
 
-        btnNext = AppTheme.secondaryButton("اگلا سوال ► (Next)");
+        btnNext = AppTheme.secondaryButton("اگلا سوال (Next) →");
         btnNext.addActionListener(e -> navigateNext());
 
-        btnSubmit = AppTheme.primaryButton("مشق جمع کرائیں (Submit Exercise)");
+        btnSubmit = AppTheme.primaryButton("جمع کروائیں (Submit Exercise)");
         btnSubmit.addActionListener(e -> promptSubmitConfirmation());
 
-        navControls.add(btnPrev);
-        navControls.add(btnNext);
-        navControls.add(btnSubmit);
-        bottomBar.add(navControls, BorderLayout.EAST);
+        navButtons.add(btnPrev);
+        navButtons.add(btnNext);
+        navButtons.add(btnSubmit);
 
-        mainPanel.add(bottomBar, BorderLayout.SOUTH);
+        footerPanel.add(navButtons, BorderLayout.EAST);
+        mainPanel.add(footerPanel, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("فارسی کی پہلی کتاب - حل مشق (Exercise Attempt)");
+            frame = new JFrame("مشق حل کریں - Persian Language Learning");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-            frame.setSize(860, 620);
-            frame.setLocationRelativeTo(null);
-            frame.setContentPane(mainPanel);
             frame.addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowClosing(WindowEvent e) {
                     exitExercise();
                 }
             });
+            frame.setContentPane(mainPanel);
+            frame.setMinimumSize(new Dimension(800, 600));
+            frame.pack();
+            frame.setLocationRelativeTo(null);
         }
     }
 
@@ -236,7 +244,7 @@ public class ExerciseAttemptView implements Observer {
         mcqPanel = new JPanel();
         mcqPanel.setLayout(new BoxLayout(mcqPanel, BoxLayout.Y_AXIS));
         mcqPanel.setOpaque(false);
-        mcqPanel.setBorder(BorderFactory.createTitledBorder("درست جواب کا انتخاب کریں (Multiple Choice)"));
+        mcqPanel.setBorder(BorderFactory.createTitledBorder("درست جواب منتخب کریں (Select Correct Option)"));
         mcqGroup = new ButtonGroup();
         mcqRadioButtons = new ArrayList<>();
     }
@@ -302,26 +310,25 @@ public class ExerciseAttemptView implements Observer {
         translationPanel.add(lblSource);
         translationPanel.add(Box.createVerticalStrut(4));
 
-        translationSourceArea = new JTextArea();
+        translationSourceArea = new JTextArea(2, 40);
         translationSourceArea.setFont(AppTheme.FONT_RTL);
         translationSourceArea.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        translationSourceArea.setEditable(false);
         translationSourceArea.setLineWrap(true);
         translationSourceArea.setWrapStyleWord(true);
-        translationSourceArea.setBackground(new Color(241, 245, 249));
-        translationSourceArea.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
+        translationSourceArea.setEditable(false);
+        translationSourceArea.setBackground(AppTheme.BG_PAGE);
         translationSourceArea.setAlignmentX(Component.LEFT_ALIGNMENT);
         translationPanel.add(translationSourceArea);
-        translationPanel.add(Box.createVerticalStrut(10));
+        translationPanel.add(Box.createVerticalStrut(8));
 
-        JLabel lblYourTranslation = new JLabel("آپ کا ترجمہ (Your Translation):");
+        JLabel lblInstruction = new JLabel("اردو ترجمہ درج کریں:");
         if (AppTheme.FONT_RTL != null) {
-            lblYourTranslation.setFont(AppTheme.FONT_RTL);
+            lblInstruction.setFont(AppTheme.FONT_RTL);
         } else {
-            lblYourTranslation.setFont(AppTheme.FONT_BODY);
+            lblInstruction.setFont(AppTheme.FONT_BODY);
         }
-        lblYourTranslation.setAlignmentX(Component.LEFT_ALIGNMENT);
-        translationPanel.add(lblYourTranslation);
+        lblInstruction.setAlignmentX(Component.LEFT_ALIGNMENT);
+        translationPanel.add(lblInstruction);
         translationPanel.add(Box.createVerticalStrut(4));
 
         translationTextField = new JTextField();
@@ -336,7 +343,7 @@ public class ExerciseAttemptView implements Observer {
         typingPanel = new JPanel();
         typingPanel.setLayout(new BoxLayout(typingPanel, BoxLayout.Y_AXIS));
         typingPanel.setOpaque(false);
-        typingPanel.setBorder(BorderFactory.createTitledBorder("فارسی عبارت ٹائپ کریں (Persian Typing)"));
+        typingPanel.setBorder(BorderFactory.createTitledBorder("فارسی ٹائپنگ مشق (Persian Typing)"));
 
         JLabel lblInstruction = new JLabel("دی گئی عبارت کو درست املا کے ساتھ فارسی میں ٹائپ کریں:");
         if (AppTheme.FONT_RTL != null) {
@@ -356,11 +363,31 @@ public class ExerciseAttemptView implements Observer {
         typingPanel.add(typingTextField);
     }
 
-    // UC-11: prototype to start attempt and open exercise window
+    // UC-11: start attempt and open exercise window
     public void startAttemptForChapter(String chapterId, String chapterTitle) {
-        // TODO: UC-11 call businessFacade.startExerciseAttempt and load first question
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
+
+        if (businessFacade != null) {
+            try {
+                ActiveAttemptDTO attempt = businessFacade.startExerciseAttempt(chapterId);
+                this.currentQuestions = businessFacade.getActiveExerciseQuestions();
+            } catch (Exception e) {
+                if (statusLabel != null) {
+                    statusLabel.setText("Error: " + e.getMessage());
+                }
+                return;
+            }
+        }
+
+        this.currentQuestionIndex = 0;
+
+        if (chapterTitleLabel != null) {
+            chapterTitleLabel.setText("مشق: " + ((chapterTitle != null) ? chapterTitle : ""));
+        }
+
+        loadCurrentQuestion();
+
         if (frame != null) {
             frame.setVisible(true);
         }
@@ -372,36 +399,228 @@ public class ExerciseAttemptView implements Observer {
         }
     }
 
-    // UC-11: FR-EA-06 prototype to preserve current answer in active attempt
+    // UC-11: FR-EA-06 preserve current answer in active attempt
     public void saveCurrentResponse() {
-        // TODO: UC-11 extract answer from active card and call businessFacade.recordLearnerResponse
+        if (currentQuestions == null || currentQuestions.isEmpty() || currentQuestionIndex < 0 || currentQuestionIndex >= currentQuestions.size()) {
+            return;
+        }
+
+        Question q = currentQuestions.get(currentQuestionIndex);
+        String qId = q.getQuestionId();
+        ExerciseType type = q.getExerciseType();
+        LearnerResponseDTO resp = new LearnerResponseDTO(qId, type);
+
+        if (type == ExerciseType.MULTIPLE_CHOICE) {
+            for (JRadioButton rb : mcqRadioButtons) {
+                if (rb.isSelected()) {
+                    resp.setSelectedOptionId((String) rb.getClientProperty("optionId"));
+                    break;
+                }
+            }
+        } else if (type == ExerciseType.VOCABULARY_MATCHING) {
+            Map<String, String> pairs = new HashMap<>();
+            if (matchingCombos != null && currentConfiguredPairs != null) {
+                for (int i = 0; i < currentConfiguredPairs.size() && i < matchingCombos.size(); i++) {
+                    String left = currentConfiguredPairs.get(i).getLeftItem();
+                    String right = (String) matchingCombos.get(i).getSelectedItem();
+                    if (right != null && !right.trim().isEmpty()) {
+                        pairs.put(left, right);
+                    }
+                }
+            }
+            resp.setMatchingPairs(pairs);
+        } else if (type == ExerciseType.SENTENCE_COMPLETION) {
+            if (completionTextField != null) {
+                resp.setTypedAnswer(completionTextField.getText());
+            }
+        } else if (type == ExerciseType.TRANSLATION) {
+            if (translationTextField != null) {
+                resp.setTypedAnswer(translationTextField.getText());
+            }
+        } else if (type == ExerciseType.PERSIAN_TYPING) {
+            if (typingTextField != null) {
+                resp.setTypedAnswer(typingTextField.getText());
+            }
+        }
+
+        if (businessFacade != null) {
+            businessFacade.recordLearnerResponse(qId, resp);
+        }
     }
 
-    // UC-11: prototype to render current question card based on exercise type
+    // UC-11: render current question card based on exercise type
     private void loadCurrentQuestion() {
-        // TODO: UC-11 switch input card to MCQ MATCHING COMPLETION TRANSLATION or TYPING
+        if (currentQuestions == null || currentQuestions.isEmpty()) {
+            if (questionIndexLabel != null) questionIndexLabel.setText("سوال ۰ از ۰");
+            if (promptArea != null) promptArea.setText("کوئی سوال دستیاب نہیں ہے۔");
+            return;
+        }
+
+        int total = currentQuestions.size();
+        Question q = currentQuestions.get(currentQuestionIndex);
+        ExerciseType type = q.getExerciseType();
+
+        if (questionIndexLabel != null) {
+            questionIndexLabel.setText("سوال " + (currentQuestionIndex + 1) + " از " + total);
+        }
+        if (questionTypeLabel != null) {
+            questionTypeLabel.setText("نوعیت: " + ((type != null) ? type.getDisplayName() : ""));
+        }
+        if (promptArea != null) {
+            promptArea.setText(q.getPrompt());
+        }
+
+        // buttons enable / disable
+        if (btnPrev != null) btnPrev.setEnabled(currentQuestionIndex > 0);
+        if (btnNext != null) btnNext.setEnabled(currentQuestionIndex < total - 1);
+
+        LearnerResponseDTO savedResp = (businessFacade != null) ? businessFacade.getLearnerResponse(q.getQuestionId()) : null;
+
+        if (type == ExerciseType.MULTIPLE_CHOICE) {
+            mcqPanel.removeAll();
+            mcqRadioButtons.clear();
+            mcqGroup = new ButtonGroup();
+
+            List<McqOptionDTO> options = (businessFacade != null) ? businessFacade.getMcqOptions(q.getQuestionId()) : Collections.emptyList();
+            for (McqOptionDTO opt : options) {
+                JRadioButton rb = new JRadioButton(opt.getOptionText());
+                rb.setFont(AppTheme.FONT_RTL);
+                rb.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                rb.putClientProperty("optionId", opt.getOptionId());
+                if (savedResp != null && opt.getOptionId().equals(savedResp.getSelectedOptionId())) {
+                    rb.setSelected(true);
+                }
+                mcqGroup.add(rb);
+                mcqRadioButtons.add(rb);
+                mcqPanel.add(rb);
+            }
+            mcqPanel.revalidate();
+            mcqPanel.repaint();
+            inputCardLayout.show(inputCardPanel, ExerciseType.MULTIPLE_CHOICE.name());
+        } else if (type == ExerciseType.VOCABULARY_MATCHING) {
+            matchingCombos.clear();
+            List<MatchingPairDTO> pairs = (businessFacade != null) ? businessFacade.getMatchingPairs(q.getQuestionId()) : Collections.emptyList();
+            this.currentConfiguredPairs = new ArrayList<>();
+            for (MatchingPairDTO p : pairs) {
+                this.currentConfiguredPairs.add(new MatchingPair(p.getPairId(), q.getQuestionId(), p.getLeftItem(), p.getRightItem(), p.getOrderIndex()));
+            }
+
+            matchingPanel.removeAll();
+            JPanel grid = new JPanel(new GridLayout(pairs.size(), 2, 8, 8));
+            grid.setOpaque(false);
+
+            List<String> rightOptions = new ArrayList<>();
+            for (MatchingPairDTO p : pairs) {
+                rightOptions.add(p.getRightItem());
+            }
+
+            for (MatchingPairDTO p : pairs) {
+                JLabel lblLeft = new JLabel(p.getLeftItem());
+                lblLeft.setFont(AppTheme.FONT_RTL);
+                grid.add(lblLeft);
+
+                JComboBox<String> combo = new JComboBox<>(rightOptions.toArray(new String[0]));
+                combo.setFont(AppTheme.FONT_RTL);
+                if (savedResp != null && savedResp.getMatchingPairs() != null) {
+                    String selected = savedResp.getMatchingPairs().get(p.getLeftItem());
+                    if (selected != null) {
+                        combo.setSelectedItem(selected);
+                    }
+                }
+                matchingCombos.add(combo);
+                grid.add(combo);
+            }
+            matchingPanel.add(new JScrollPane(grid), BorderLayout.CENTER);
+            matchingPanel.revalidate();
+            matchingPanel.repaint();
+            inputCardLayout.show(inputCardPanel, ExerciseType.VOCABULARY_MATCHING.name());
+        } else if (type == ExerciseType.SENTENCE_COMPLETION) {
+            if (completionTextField != null) {
+                completionTextField.setText((savedResp != null && savedResp.getTypedAnswer() != null) ? savedResp.getTypedAnswer() : "");
+            }
+            inputCardLayout.show(inputCardPanel, ExerciseType.SENTENCE_COMPLETION.name());
+        } else if (type == ExerciseType.TRANSLATION) {
+            if (translationSourceArea != null) {
+                translationSourceArea.setText(q.getSourceText());
+            }
+            if (translationTextField != null) {
+                translationTextField.setText((savedResp != null && savedResp.getTypedAnswer() != null) ? savedResp.getTypedAnswer() : "");
+            }
+            inputCardLayout.show(inputCardPanel, ExerciseType.TRANSLATION.name());
+        } else if (type == ExerciseType.PERSIAN_TYPING) {
+            if (typingTextField != null) {
+                typingTextField.setText((savedResp != null && savedResp.getTypedAnswer() != null) ? savedResp.getTypedAnswer() : "");
+            }
+            inputCardLayout.show(inputCardPanel, ExerciseType.PERSIAN_TYPING.name());
+        }
     }
 
     public void navigateNext() {
-        // TODO: UC-11 save response and advance question index
+        saveCurrentResponse();
+        if (currentQuestions != null && currentQuestionIndex < currentQuestions.size() - 1) {
+            currentQuestionIndex++;
+            loadCurrentQuestion();
+        }
     }
 
     public void navigatePrevious() {
-        // TODO: UC-11 save response and move to previous question index
+        saveCurrentResponse();
+        if (currentQuestionIndex > 0) {
+            currentQuestionIndex--;
+            loadCurrentQuestion();
+        }
     }
 
-    // UC-11: FR-EA-08, FR-EA-09 prototype for submission confirmation and unanswered warning
+    // UC-11: FR-EA-08, FR-EA-09 submission confirmation and unanswered warning
     public void promptSubmitConfirmation() {
-        // TODO: UC-11 check unanswered questions via businessFacade.getUnansweredQuestions
-        // Display warning dialog before proceeding to submitAttempt
+        saveCurrentResponse();
+
+        boolean hasUnanswered = (businessFacade != null) && businessFacade.hasUnansweredQuestions();
+        String message;
+        if (hasUnanswered) {
+            List<String> unans = businessFacade.getUnansweredQuestions();
+            message = "توجہ فرمائیں: آپ کے " + unans.size() + " سوالات ابھی غیر حل شدہ ہیں۔\nکیا آپ واقعی مشق جمع کروانا چاہتے ہیں؟\n(Unanswered questions will receive 0 score)";
+        } else {
+            message = "کیا آپ مشق جمع کروانا چاہتے ہیں؟ (Confirm Exercise Submission)";
+        }
+
+        int choice = JOptionPane.showConfirmDialog(
+                frame,
+                message,
+                "تصدیق برائے جمع آوری (Confirm Submission)",
+                JOptionPane.YES_NO_OPTION,
+                hasUnanswered ? JOptionPane.WARNING_MESSAGE : JOptionPane.QUESTION_MESSAGE
+        );
+
+        if (choice == JOptionPane.YES_OPTION) {
+            submitAttempt();
+        } else {
+            if (businessFacade != null) {
+                businessFacade.cancelExerciseSubmission();
+            }
+        }
     }
 
     private void submitAttempt() {
-        // TODO: UC-11 call businessFacade.confirmAndSubmitExercise and trigger onSubmissionSuccess
+        if (businessFacade != null) {
+            try {
+                ExerciseResultDTO result = businessFacade.confirmAndSubmitExercise();
+                if (frame != null) {
+                    frame.setVisible(false);
+                }
+                if (onSubmissionSuccess != null) {
+                    onSubmissionSuccess.run();
+                }
+            } catch (Exception e) {
+                if (statusLabel != null) {
+                    statusLabel.setText("Submission error: " + e.getMessage());
+                }
+            }
+        }
     }
 
     private void exitExercise() {
-        // TODO: UC-11 cancel or preserve responses and return to chapter reading
+        saveCurrentResponse();
         if (frame != null) {
             frame.setVisible(false);
         }

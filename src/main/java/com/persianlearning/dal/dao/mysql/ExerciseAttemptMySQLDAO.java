@@ -8,17 +8,42 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
 import com.persianlearning.dal.dao.IExerciseAttemptDAO;
+import com.persianlearning.dal.dao.IMatchingPairDAO;
+import com.persianlearning.dal.dao.IMcqOptionDAO;
+import com.persianlearning.dal.dao.IQuestionDAO;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.AlternativeCompletion;
 import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
+import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.MatchingPair;
 import com.persianlearning.dto.McqOption;
 import com.persianlearning.dto.Question;
 
 // UC-11 DAO: Exercise Attempt Question Loading
 public class ExerciseAttemptMySQLDAO implements IExerciseAttemptDAO {
+
+    private final IQuestionDAO questionDAO;
+    private final IMcqOptionDAO mcqOptionDAO;
+    private final IMatchingPairDAO matchingPairDAO;
+    private final IAlternativeAnswerDAO alternativeAnswerDAO;
+
+    public ExerciseAttemptMySQLDAO() {
+        this.questionDAO = new QuestionMySQLDAO();
+        this.mcqOptionDAO = new McqOptionMySQLDAO();
+        this.matchingPairDAO = new MatchingPairMySQLDAO();
+        this.alternativeAnswerDAO = new AlternativeAnswerMySQLDAO();
+    }
+
+    public ExerciseAttemptMySQLDAO(IQuestionDAO questionDAO, IMcqOptionDAO mcqOptionDAO,
+                                   IMatchingPairDAO matchingPairDAO, IAlternativeAnswerDAO alternativeAnswerDAO) {
+        this.questionDAO = questionDAO;
+        this.mcqOptionDAO = mcqOptionDAO;
+        this.matchingPairDAO = matchingPairDAO;
+        this.alternativeAnswerDAO = alternativeAnswerDAO;
+    }
 
     @Override
     public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
@@ -52,31 +77,41 @@ public class ExerciseAttemptMySQLDAO implements IExerciseAttemptDAO {
 
     @Override
     public List<McqOption> loadMcqOptions(String questionId) {
-        // TODO: UC-11 implement SQL query to load options for MCQ evaluation
+        if (mcqOptionDAO != null) {
+            return mcqOptionDAO.getOptionsByQuestionId(questionId);
+        }
         return Collections.emptyList();
     }
 
     @Override
     public List<MatchingPair> loadMatchingPairs(String questionId) {
-        // TODO: UC-11 implement SQL query to load pairs for matching evaluation
+        if (matchingPairDAO != null) {
+            return matchingPairDAO.getPairsByQuestionId(questionId);
+        }
         return Collections.emptyList();
     }
 
     @Override
     public List<AlternativeCompletion> loadCompletionAlternatives(String questionId) {
-        // TODO: UC-11 implement SQL query to load accepted completions
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.getCompletionsByQuestionId(questionId);
+        }
         return Collections.emptyList();
     }
 
     @Override
     public List<AlternativeTranslation> loadTranslationAlternatives(String questionId) {
-        // TODO: UC-11 implement SQL query to load accepted translations
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.getTranslationsByQuestionId(questionId);
+        }
         return Collections.emptyList();
     }
 
     @Override
     public List<AlternativePersianTyping> loadPersianTypingAlternatives(String questionId) {
-        // TODO: UC-11 implement SQL query to load accepted Persian typings
+        if (alternativeAnswerDAO != null) {
+            return alternativeAnswerDAO.getPersianTypingsByQuestionId(questionId);
+        }
         return Collections.emptyList();
     }
 }
