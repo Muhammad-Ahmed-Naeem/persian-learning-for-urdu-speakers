@@ -1,6 +1,9 @@
 package com.persianlearning.presentation.view;
 
 import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.business.bo.ChapterContentBO;
+import com.persianlearning.dto.ComponentType;
+import javax.swing.JTabbedPane;
 import com.persianlearning.business.bo.ChapterStructureBO;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterDTO;
@@ -109,6 +112,57 @@ public class UC02NavigationTest {
         });
         open();
         assertTrue(onEdt(() -> named(structure.getEditorPanel(), "structure.chapterChooser", JComboBox.class).isVisible()));
+    }
+
+    @Test public void contentTabProtectsDraftAndSavesToSelectedChapterBeforeSwitching() throws Exception {
+        for (String id : new String[]{"chapter-1", "chapter-2"}) {
+            facade.saveStructure(id, java.util.Arrays.asList(
+                    new ChapterComponent(id + "-note", id, ComponentType.GRAMMAR_NOTE, 0, "Original"),
+                    new ChapterComponent(id + "-words", id, ComponentType.GLOSSARY, 1, null)));
+        }
+        CountDownLatch loaded = new CountDownLatch(1);
+        ChapterContentView content = onEdt(() -> new ChapterContentView() {
+            @Override public void displayConfiguredComponents(List<ChapterComponent> components) {
+                super.displayConfiguredComponents(components);
+                if (!components.isEmpty()) loaded.countDown();
+            }
+            @Override protected boolean confirmDiscardChanges() { return false; }
+        });
+        JPanel panel = chapters.getChapterPanel();
+        onEdt(() -> {
+            new ChapterContentController(new ChapterContentBO(facade), content);
+            dashboard.setContentView(content);
+            JTabbedPane tabs = named(panel, "chapter.tabs", JTabbedPane.class);
+            assertFalse(tabs.isEnabledAt(2));
+            named(panel, "chapter.list", JList.class).setSelectedIndex(1);
+            tabs.setSelectedIndex(2);
+            return null;
+        });
+        assertTrue(loaded.await(8, TimeUnit.SECONDS));
+        onEdt(() -> {
+            JTabbedPane tabs = named(panel, "chapter.tabs", JTabbedPane.class);
+            named(panel, "content.componentList", JList.class).setSelectedValue("Grammar Note (done)", true);
+            named(panel, "content.editor", JTextArea.class).setText("Updated");
+            tabs.setSelectedIndex(1);
+            assertEquals(2, tabs.getSelectedIndex());
+            named(panel, "content.save", JButton.class).doClick(0);
+            assertEquals("Original", facade.getComponentById("chapter-1-note").getContent());
+            assertEquals("Updated", facade.getComponentById("chapter-2-note").getContent());
+            tabs.setSelectedIndex(1);
+            assertEquals(1, tabs.getSelectedIndex());
+            assertEquals("chapter-2", structure.openedId);
+            return null;
+        });
+        awaitEditor(structure);
+        click(panel, "structure.cancel");
+        onEdt(() -> {
+            assertEquals(0, named(panel, "chapter.tabs", JTabbedPane.class).getSelectedIndex());
+            dashboard.openContentView();
+            assertTrue(named(content.getContentPanel(), "content.chapterChooser", JComboBox.class).getParent().isVisible());
+            assertEquals(0, named(content.getContentPanel(), "content.componentList", JList.class).getModel().getSize());
+            content.setVisible(false);
+            return null;
+        });
     }
 
     @Test public void duplicateTitlesOpenTheChosenChapterByItsId() throws Exception {

@@ -21,6 +21,7 @@ import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ComponentType;
 import com.persianlearning.patterns.observer.Observable;
@@ -58,6 +59,9 @@ public class ChapterContentView implements Observer {
     private String chapterId;
     private String chapterTitle;
     private Runnable onBack;
+    private Runnable onWorkspaceClose;
+    private JPanel chooserRow;
+    private int loadVersion;
 
     public ChapterContentView() {
         initUI();
@@ -75,10 +79,7 @@ public class ChapterContentView implements Observer {
         ));
         closeButton = AppTheme.backButton();
         closeButton.setName("content.close");
-        closeButton.addActionListener(e -> {
-            if (frame != null) frame.setVisible(false);
-            if (onBack != null) onBack.run();
-        });
+        closeButton.addActionListener(e -> closeEditor());
         chapterLabel = new JLabel("No chapter selected");
         chapterLabel.setFont(AppTheme.FONT_TITLE);
         chapterLabel.setForeground(AppTheme.ACCENT);
@@ -108,7 +109,7 @@ public class ChapterContentView implements Observer {
                 openForChapter(selected.getChapterId(), selected.getTitle());
             }
         });
-        JPanel chooserRow = new JPanel(new BorderLayout(8, 0));
+        chooserRow = new JPanel(new BorderLayout(8, 0));
         chooserRow.setBackground(AppTheme.BG_PAGE);
         chooserRow.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
         chooserRow.add(AppTheme.captionLabel("Chapter"), BorderLayout.WEST);
@@ -160,7 +161,7 @@ public class ChapterContentView implements Observer {
 
         contentArea = new JTextArea();
         contentArea.setName("content.editor");
-        contentArea.setFont(AppTheme.FONT_BODY);
+        contentArea.setFont(AppTheme.FONT_RTL);
         contentArea.setForeground(AppTheme.TEXT_PRIMARY);
         contentArea.setBackground(AppTheme.BG_INPUT);
         contentArea.setCaretColor(AppTheme.ACCENT);
@@ -209,7 +210,7 @@ public class ChapterContentView implements Observer {
                 if (result.isValid()) {
                     displayMessage("Content saved successfully.");
                 } else {
-                    displayMessage(result.getMessage());
+                    statusLabel.setText(result.getMessage());
                 }
             } else if (controller != null && selectedComponentId != null) {
                 controller.saveContent(selectedComponentId, contentArea.getText());
@@ -217,7 +218,7 @@ public class ChapterContentView implements Observer {
         });
         removeButton.addActionListener(e -> {
             if (selectedComponentId != null) {
-                int choice = JOptionPane.showConfirmDialog(frame,
+                int choice = JOptionPane.showConfirmDialog(mainPanel,
                     "Remove content for this component?",
                     "Confirm Remove", JOptionPane.YES_NO_OPTION);
                 if (choice == JOptionPane.YES_OPTION) {
@@ -226,7 +227,7 @@ public class ChapterContentView implements Observer {
                         if (result.isValid()) {
                             displayMessage("Content removed.");
                         } else {
-                            displayMessage(result.getMessage());
+                            statusLabel.setText(result.getMessage());
                         }
                     } else if (controller != null) {
                         controller.removeContent(selectedComponentId);
@@ -273,8 +274,45 @@ public class ChapterContentView implements Observer {
         this.onBack = onBack;
     }
 
+    void openInWorkspace(ChapterDTO chapter, Runnable onClose) {
+        onWorkspaceClose = onClose;
+        chooserRow.setVisible(false);
+        openForChapter(chapter.getChapterId(), chapter.getTitle());
+    }
+
+    protected boolean confirmDiscardChanges() {
+        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(mainPanel,
+                "Discard unsaved content changes?", "Unsaved changes",
+                JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+    }
+
+    void closeEditor() {
+        if (onWorkspaceClose != null) {
+            int index = componentList.getSelectedIndex();
+            if (index >= 0 && contentArea.isEnabled()) {
+                String saved = currentComponents.get(index).getContent();
+                if (!contentArea.getText().equals(saved == null ? "" : saved) && !confirmDiscardChanges()) return;
+            }
+            loadVersion++;
+            chapterId = null;
+            chapterTitle = null;
+            displayConfiguredComponents(Collections.emptyList());
+            chapterLabel.setText("No chapter selected");
+            statusLabel.setText("Select a chapter to edit its content.");
+            chapterChooser.setSelectedIndex(-1);
+            chooserRow.setVisible(true);
+            Runnable close = onWorkspaceClose;
+            onWorkspaceClose = null;
+            close.run();
+        } else {
+            if (frame != null) frame.setVisible(false);
+            if (onBack != null) onBack.run();
+        }
+    }
+
     public void showView() {
-        if (frame != null) {
+        if (frame != null && onWorkspaceClose == null) {
+            if (mainPanel.getParent() != frame.getLayeredPane()) frame.setContentPane(mainPanel);
             frame.setVisible(true);
             frame.toFront();
         }
@@ -296,43 +334,14 @@ public class ChapterContentView implements Observer {
         }
         chapterLabel.setText(displayTitle);
 
-        contentArea.setText("");
-        selectedComponentId = null;
-        contentState.clear();
-        applyContentState();
+        displayConfiguredComponents(Collections.emptyList());
         statusLabel.setText("Loading components...");
-
-        if (frame != null) {
-            frame.setVisible(true);
-            frame.toFront();
-        }
-
+        showView();
         if (businessFacade == null && controller == null) {
             statusLabel.setText("Business facade is not connected.");
             return;
         }
-
-        new SwingWorker<List<ChapterComponent>, Void>() {
-            @Override
-            protected List<ChapterComponent> doInBackground() {
-                if (businessFacade != null) {
-                    return businessFacade.getConfiguredComponents(chapterId);
-                }
-                return controller.loadConfiguredComponents(chapterId);
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    displayConfiguredComponents(get());
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    displayMessage("Loading content was interrupted.");
-                } catch (ExecutionException exception) {
-                    displayMessage("Could not load chapter content.");
-                }
-            }
-        }.execute();
+        loadComponents(null);
     }
 
     public void displayConfiguredComponents(List<ChapterComponent> components) {
@@ -375,6 +384,12 @@ public class ChapterContentView implements Observer {
     public void displayMessage(String message) {
         statusLabel.setText(message);
 
+        loadComponents(message);
+    }
+
+    private void loadComponents(String message) {
+        final int version = ++loadVersion;
+        final String requestedId = chapterId;
         if ((businessFacade == null && controller == null) || chapterId == null) {
             return;
         }
@@ -383,22 +398,23 @@ public class ChapterContentView implements Observer {
             @Override
             protected List<ChapterComponent> doInBackground() {
                 if (businessFacade != null) {
-                    return businessFacade.getConfiguredComponents(chapterId);
+                    return businessFacade.getConfiguredComponents(requestedId);
                 }
-                return controller.loadConfiguredComponents(chapterId);
+                return controller.loadConfiguredComponents(requestedId);
             }
 
             @Override
             protected void done() {
+                if (version != loadVersion || !requestedId.equals(chapterId)) return;
                 try {
                     displayConfiguredComponents(get());
-                    statusLabel.setText(message);
+                    if (message != null) statusLabel.setText(message);
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
                     statusLabel.setText("Refresh was interrupted.");
                 } catch (ExecutionException exception) {
                     statusLabel.setText(
-                            message + " Refresh failed; reopen the chapter to reload it."
+                            message == null ? "Could not load chapter content." : message + " Refresh failed; reopen the chapter to reload it."
                     );
                 }
             }
@@ -444,7 +460,7 @@ public class ChapterContentView implements Observer {
                 return;
             }
             if (chapterId != null && businessFacade != null) {
-                openForChapter(chapterId, chapterTitle == null ? "" : chapterTitle);
+                loadComponents(null);
             }
         });
     }
@@ -469,6 +485,8 @@ public class ChapterContentView implements Observer {
         } else if (keep != null) {
             chapterId = null;
             chapterTitle = null;
+            loadVersion++;
+            displayConfiguredComponents(Collections.emptyList());
             chapterLabel.setText("No chapter selected");
             contentState.clear();
             applyContentState();

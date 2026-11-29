@@ -47,6 +47,9 @@ public class ChapterView implements Observer {
     private final JPanel structureTab = new JPanel(new BorderLayout());
     private ChapterStructureView structureEditor;
     private boolean structureOpen;
+    private final JPanel contentTab = new JPanel(new BorderLayout());
+    private ChapterContentView contentEditor;
+    private boolean contentOpen;
     private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
@@ -200,6 +203,8 @@ public class ChapterView implements Observer {
         tabs.setName("chapter.tabs");
         tabs.addTab("Overview", overview);
         tabs.addTab("Structure", structureTab);
+        tabs.addTab("Content", contentTab);
+        tabs.setEnabledAt(2, false);
         tabs.setEnabledAt(1, false);
         tabs.addChangeListener(e -> changeTab());
         JPanel detail = new JPanel(new BorderLayout());
@@ -233,42 +238,66 @@ public class ChapterView implements Observer {
         applyChapterState();
     }
 
+    void setContentEditor(ChapterContentView editor) {
+        contentEditor = editor;
+        applyChapterState();
+    }
+
     private void changeTab() {
-        if (tabs.getSelectedComponent() == structureTab) {
-            if (structureOpen) return;
-            int index = chapterList.getSelectedIndex();
-            if (structureEditor == null || index < 0) {
-                tabs.setSelectedIndex(0);
+        java.awt.Component target = tabs.getSelectedComponent();
+        if (structureOpen && target != structureTab) {
+            structureEditor.closeEditor();
+            if (structureOpen) {
+                tabs.setSelectedComponent(structureTab);
                 return;
             }
-            ChapterDTO chapter = currentChapters.get(index);
+        }
+        if (contentOpen && target != contentTab) {
+            contentEditor.closeEditor();
+            if (contentOpen) {
+                tabs.setSelectedComponent(contentTab);
+                return;
+            }
+        }
+        if (structureOpen || contentOpen || (target != structureTab && target != contentTab)) return;
+        int index = chapterList.getSelectedIndex();
+        if (index < 0) {
+            tabs.setSelectedIndex(0);
+            return;
+        }
+        ChapterDTO chapter = currentChapters.get(index);
+        chapterList.setEnabled(false);
+        if (target == structureTab) {
             structureOpen = true;
-            chapterList.setEnabled(false);
             structureTab.add(structureEditor.getEditorPanel(), BorderLayout.CENTER);
-            structureEditor.openInWorkspace(chapter, () -> {
-                structureOpen = false;
-                structureTab.removeAll();
-                chapterList.setEnabled(true);
-                tabs.setSelectedIndex(0);
-                applyChapterState();
-            });
-        } else if (structureOpen) {
-            structureEditor.closeEditor();
-            if (structureOpen) tabs.setSelectedComponent(structureTab);
+            structureEditor.openInWorkspace(chapter, () -> finishTab(structureTab));
+        } else {
+            contentOpen = true;
+            contentTab.add(contentEditor.getContentPanel(), BorderLayout.CENTER);
+            contentEditor.openInWorkspace(chapter, () -> finishTab(contentTab));
         }
     }
 
+    private void finishTab(JPanel tab) {
+        if (tab == structureTab) structureOpen = false;
+        if (tab == contentTab) contentOpen = false;
+        tab.removeAll();
+        chapterList.setEnabled(true);
+        if (tabs.getSelectedComponent() == tab) tabs.setSelectedIndex(0);
+        applyChapterState();
+    }
+
     private void leaveWorkspace() {
-        if (structureOpen) {
-            structureEditor.closeEditor();
-            if (structureOpen) return;
-        }
+        if (structureOpen) structureEditor.closeEditor();
+        if (contentOpen) contentEditor.closeEditor();
+        if (structureOpen || contentOpen) return;
         if (frame != null) frame.setVisible(false);
         if (onBack != null) onBack.run();
     }
 
     private void applyChapterState() {
-        if (tabs.getTabCount() > 1) {
+        if (tabs.getTabCount() > 2) {
+            tabs.setEnabledAt(2, contentOpen || (contentEditor != null && selectedChapterId != null));
             tabs.setEnabledAt(1, structureOpen || (structureEditor != null && selectedChapterId != null));
         }
         if (createButton != null) {
