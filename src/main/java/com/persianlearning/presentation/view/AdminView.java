@@ -136,6 +136,7 @@ public class AdminView implements Observer {
 
     public void setChapterView(ChapterView chapterView) {
         this.chapterView = chapterView;
+        if (chapterView != null) chapterView.setExerciseEditor(exerciseManagementView);
         if (chapterView != null) chapterView.setGlossaryEditor(glossaryView);
         if (chapterView != null) chapterView.setContentEditor(contentView);
         if (chapterView != null) chapterView.setStructureEditor(structureView);
@@ -160,6 +161,7 @@ public class AdminView implements Observer {
 
     public void setExerciseManagementView(ExerciseManagementView exerciseManagementView) {
         this.exerciseManagementView = exerciseManagementView;
+        if (chapterView != null) chapterView.setExerciseEditor(exerciseManagementView);
     }
 
     public void setLearnerChapterView(LearnerChapterView learnerChapterView) {

@@ -98,6 +98,55 @@ class ExerciseManagementViewTest {
         });
     }
 
+    @Test
+    void workspaceReturnsFromQuestionEditorToSameChapterAndProtectsDraft() throws Exception {
+        onEdt(() -> {
+            ExerciseManagementView editor = new ExerciseManagementView() {
+                @Override protected boolean confirmDiscardChanges() { return false; }
+            };
+            editor.setBusinessFacade(facade);
+            editor.setSentenceCompletionView(sentenceView);
+            ChapterView chapters = new ChapterView();
+            AdminView dashboard = new AdminView();
+            dashboard.setExerciseManagementView(editor);
+            dashboard.setChapterView(chapters);
+            chapters.displayChapterList(Arrays.asList(
+                    new com.persianlearning.dto.ChapterDTO("chapter-1", "Same title"),
+                    new com.persianlearning.dto.ChapterDTO("chapter-2", "Same title")));
+            javax.swing.JPanel panel = chapters.getChapterPanel();
+            javax.swing.JTabbedPane tabs = named(panel, "chapter.tabs", javax.swing.JTabbedPane.class);
+            int exercises = tabs.indexOfTab("Exercises");
+            assertFalse(tabs.isEnabledAt(exercises));
+            dashboard.openChapterView();
+            named(panel, "chapter.list", javax.swing.JList.class).setSelectedIndex(1);
+            tabs.setSelectedIndex(exercises);
+            javax.swing.JComboBox<?> chooser = named(panel, "exercises.chapterChooser", javax.swing.JComboBox.class);
+            assertFalse(chooser.getParent().isVisible());
+            named(panel, "exercises.openSentenceCompletion", JButton.class).doClick(0);
+            assertEquals("chapter-2", sentenceView.openedChapter);
+            java.awt.Window workspace = javax.swing.SwingUtilities.getWindowAncestor(panel);
+            if (workspace != null) assertFalse(workspace.isVisible());
+            editor.setVisible(true);
+            if (workspace != null) assertTrue(workspace.isVisible());
+            assertEquals(exercises, tabs.getSelectedIndex());
+            JCheckBox setting = named(panel, "exercises.enableSentenceCompletion", JCheckBox.class);
+            setting.setSelected(false);
+            tabs.setSelectedIndex(0);
+            assertEquals(exercises, tabs.getSelectedIndex());
+            setting.setSelected(true);
+            named(panel, "exercises.back", JButton.class).doClick(0);
+            assertEquals(0, tabs.getSelectedIndex());
+            assertEquals(1, named(panel, "chapter.list", javax.swing.JList.class).getSelectedIndex());
+            chapters.setVisible(false);
+            dashboard.openExerciseManagementView();
+            assertTrue(chooser.getParent().isVisible());
+            assertEquals(-1, chooser.getSelectedIndex());
+            assertFalse(named(editor.getContentPanel(), "exercises.openSentenceCompletion", JButton.class).isEnabled());
+            editor.setVisible(false);
+            return null;
+        });
+    }
+
     private JButton button(String name) {
         return named(manager.getContentPanel(), "exercises." + name, JButton.class);
     }

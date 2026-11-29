@@ -15,6 +15,7 @@ import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.TypeGate;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
@@ -62,6 +63,9 @@ public class ExerciseManagementView implements Observer {
     private String currentChapterId;
     private String currentChapterTitle;
     private Runnable onBack;
+    private JPanel chooserRow;
+    private Runnable onWorkspaceClose;
+    private List<ExerciseType> savedTypes = Collections.emptyList();
 
     public ExerciseManagementView() {
         initUI();
@@ -109,6 +113,7 @@ public class ExerciseManagementView implements Observer {
         ));
 
         JButton backButton = AppTheme.backButton();
+        backButton.setName("exercises.back");
         backButton.addActionListener(e -> goBack());
 
         JLabel titleLabel = AppTheme.headingLabel("Chapter Exercises Management");
@@ -146,7 +151,7 @@ public class ExerciseManagementView implements Observer {
                 openForChapter(selected.getChapterId(), selected.getTitle());
             }
         });
-        JPanel chooserRow = new JPanel(new BorderLayout(8, 0));
+        chooserRow = new JPanel(new BorderLayout(8, 0));
         chooserRow.setOpaque(false);
         chooserRow.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
         chooserRow.add(AppTheme.captionLabel("Chapter"), BorderLayout.WEST);
@@ -260,6 +265,12 @@ public class ExerciseManagementView implements Observer {
         }
     }
 
+    void openInWorkspace(ChapterDTO chapter, Runnable onClose) {
+        onWorkspaceClose = onClose;
+        chooserRow.setVisible(false);
+        openForChapter(chapter.getChapterId(), chapter.getTitle());
+    }
+
     public void openForChapter(String chapterId, String chapterTitle) {
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
@@ -274,14 +285,15 @@ public class ExerciseManagementView implements Observer {
 
         loadConfiguration();
 
-        if (frame != null) {
-            frame.setVisible(true);
-            frame.toFront();
-        }
+        if (onWorkspaceClose == null) setVisible(true);
     }
 
     public void setVisible(boolean visible) {
-        if (frame != null) {
+        if (onWorkspaceClose != null) {
+            java.awt.Window workspace = javax.swing.SwingUtilities.getWindowAncestor(mainPanel);
+            if (workspace != null) workspace.setVisible(visible);
+        } else if (frame != null) {
+            if (visible && mainPanel.getParent() != frame.getLayeredPane()) frame.setContentPane(mainPanel);
             frame.setVisible(visible);
         }
     }
@@ -304,6 +316,7 @@ public class ExerciseManagementView implements Observer {
             activeTypes = Collections.emptyList();
         }
 
+        savedTypes = new ArrayList<>(activeTypes);
         // Buttons sirf save ki hui settings se enable hon.
         mcqCheckBox.setSelected(activeTypes.contains(ExerciseType.MULTIPLE_CHOICE));
         matchingCheckBox.setSelected(activeTypes.contains(ExerciseType.VOCABULARY_MATCHING));
@@ -318,17 +331,21 @@ public class ExerciseManagementView implements Observer {
         btnPersianTyping.setEnabled(typeGate(persianTypingCheckBox.isSelected()).allowsOpen());
     }
 
-    private void saveConfiguration() {
-        if (businessFacade == null || currentChapterId == null) {
-            return;
-        }
+    private List<ExerciseType> selectedTypes() {
         List<ExerciseType> types = new ArrayList<>();
         if (mcqCheckBox.isSelected()) types.add(ExerciseType.MULTIPLE_CHOICE);
         if (matchingCheckBox.isSelected()) types.add(ExerciseType.VOCABULARY_MATCHING);
         if (sentenceCompletionCheckBox.isSelected()) types.add(ExerciseType.SENTENCE_COMPLETION);
         if (translationCheckBox.isSelected()) types.add(ExerciseType.TRANSLATION);
         if (persianTypingCheckBox.isSelected()) types.add(ExerciseType.PERSIAN_TYPING);
+        return types;
+    }
 
+    private void saveConfiguration() {
+        if (businessFacade == null || currentChapterId == null) {
+            return;
+        }
+        List<ExerciseType> types = selectedTypes();
         ValidationResult result = businessFacade.saveConfiguredExerciseTypes(currentChapterId, types);
         if (result != null && result.isValid()) {
             applySavedConfiguration(types);
@@ -345,41 +362,41 @@ public class ExerciseManagementView implements Observer {
 
     private void showConfigurationMessage(String message, String title, int messageType) {
         if (frame != null) {
-            JOptionPane.showMessageDialog(frame, message, title, messageType);
+            JOptionPane.showMessageDialog(mainPanel, message, title, messageType);
         }
     }
 
     private void openMcqView() {
         if (mcqView != null && currentChapterId != null) {
-            if (frame != null) frame.setVisible(false);
+            setVisible(false);
             mcqView.openForChapter(currentChapterId, currentChapterTitle);
         }
     }
 
     private void openMatchingView() {
         if (matchingView != null && currentChapterId != null) {
-            if (frame != null) frame.setVisible(false);
+            setVisible(false);
             matchingView.openForChapter(currentChapterId, currentChapterTitle);
         }
     }
 
     private void openSentenceCompletionView() {
         if (sentenceCompletionView != null && currentChapterId != null) {
-            if (frame != null) frame.setVisible(false);
+            setVisible(false);
             sentenceCompletionView.openForChapter(currentChapterId, currentChapterTitle);
         }
     }
 
     private void openTranslationView() {
         if (translationView != null && currentChapterId != null) {
-            if (frame != null) frame.setVisible(false);
+            setVisible(false);
             translationView.openForChapter(currentChapterId, currentChapterTitle);
         }
     }
 
     private void openPersianTypingView() {
         if (persianTypingView != null && currentChapterId != null) {
-            if (frame != null) frame.setVisible(false);
+            setVisible(false);
             persianTypingView.openForChapter(currentChapterId, currentChapterTitle);
         }
     }
@@ -395,7 +412,27 @@ public class ExerciseManagementView implements Observer {
         return mainPanel;
     }
 
-    private void goBack() {
+    protected boolean confirmDiscardChanges() {
+        return !GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(mainPanel,
+                "Discard unsaved exercise configuration changes?", "Unsaved changes",
+                JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+    }
+
+    void goBack() {
+        if (onWorkspaceClose != null) {
+            List<ExerciseType> draft = selectedTypes();
+            if (!(draft.containsAll(savedTypes) && savedTypes.containsAll(draft)) && !confirmDiscardChanges()) return;
+            currentChapterId = null;
+            currentChapterTitle = null;
+            chapterChooser.setSelectedIndex(-1);
+            currentChapterLabel.setText("No chapter selected");
+            applySavedConfiguration(Collections.emptyList());
+            chooserRow.setVisible(true);
+            Runnable close = onWorkspaceClose;
+            onWorkspaceClose = null;
+            close.run();
+            return;
+        }
         if (frame != null) {
             frame.setVisible(false);
         }
@@ -436,7 +473,8 @@ public class ExerciseManagementView implements Observer {
             if (currentChapterLabel != null) {
                 currentChapterLabel.setText("Selected Chapter: " + match.getTitle());
             }
-        } else if (keep != null) {
+        } else {
+            chapterChooser.setSelectedIndex(-1);
             currentChapterId = null;
             currentChapterTitle = null;
             if (currentChapterLabel != null) {
