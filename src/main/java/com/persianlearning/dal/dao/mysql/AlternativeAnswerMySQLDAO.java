@@ -9,20 +9,35 @@ import java.util.Collections;
 import java.util.List;
 
 import com.persianlearning.dal.dao.IAlternativeAnswerDAO;
+import com.persianlearning.dal.dao.IQuestionDAO;
 import com.persianlearning.dto.AlternativeCompletion;
 import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
+import com.persianlearning.dto.SentenceCompletionQuestion;
 
 // DAO for tables alternative_completion (UC-07) and alternative_translation (UC-08)
 // Prototypes only - Member 3 and Member 4 will implement their respective methods
 public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
 
+    private final IQuestionDAO questionDAO;
+
+    public AlternativeAnswerMySQLDAO() {
+        this(new QuestionMySQLDAO());
+    }
+
+    AlternativeAnswerMySQLDAO(IQuestionDAO questionDAO) {
+        this.questionDAO = questionDAO;
+    }
+
     // UC-07: Sentence completion alternatives (Member 3)
 
     @Override
     public List<AlternativeCompletion> getCompletionsByQuestionId(String questionId) {
-        // TODO: Member 3 implement query from alternative_completion table by questionId
-        return Collections.emptyList();
+        SentenceCompletionQuestion question = questionDAO.getSentenceCompletionById(questionId);
+        if (question == null) {
+            return Collections.emptyList();
+        }
+        return question.getAlternatives();
     }
 
     @Override

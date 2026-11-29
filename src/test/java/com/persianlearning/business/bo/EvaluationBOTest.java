@@ -145,9 +145,9 @@ public class EvaluationBOTest {
     public void testEvaluateSentenceCompletionAlternativeMatch() {
         String qId = "sc-1";
         Question q = new Question(qId, CH_ID, ExerciseType.SENTENCE_COMPLETION, "خالی جگہ", 1);
-        q.setModelAnswer("می‌روم");
+        q.setModelAnswer("رفتم");
         dalFacade.addQuestion(q);
-        dalFacade.addCompletion(new AlternativeCompletion("alt-1", qId, "می روم", 0));
+        dalFacade.addCompletion(new AlternativeCompletion("alt-1", qId, "مي روم", 0));
 
         LearnerResponseDTO resp = new LearnerResponseDTO(qId, ExerciseType.SENTENCE_COMPLETION);
         resp.setTypedAnswer("می روم"); // matches alternative
@@ -155,6 +155,7 @@ public class EvaluationBOTest {
         QuestionResultDTO res = evaluationBO.evaluateSentenceCompletion(q, resp);
         assertEquals(100.0, res.getScore(), 0.001);
         assertEquals(QuestionStatus.CORRECT, res.getStatus());
+        assertEquals("رفتم", res.getModelAnswer());
     }
 
     // ====================================================
