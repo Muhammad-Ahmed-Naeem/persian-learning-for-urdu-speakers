@@ -1,6 +1,14 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.GlossaryBO;
+import com.persianlearning.business.facade.BusinessFacade;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
+import org.junit.jupiter.api.extension.ExtendWith;
+import java.lang.reflect.Method;
+import java.util.concurrent.atomic.AtomicReference;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.stubs.InMemoryDALFacade;
@@ -32,7 +40,41 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(GlossaryViewTest.SwingThread.class)
 public class GlossaryViewTest {
+    static class SwingThread implements InvocationInterceptor {
+        @Override
+        public void interceptTestMethod(Invocation<Void> run, ReflectiveInvocationContext<Method> method,
+                                        ExtensionContext context) throws Throwable {
+            onEdt(run);
+        }
+
+        @Override
+        public void interceptBeforeEachMethod(Invocation<Void> run, ReflectiveInvocationContext<Method> method,
+                                              ExtensionContext context) throws Throwable {
+            onEdt(run);
+        }
+
+        @Override
+        public void interceptAfterEachMethod(Invocation<Void> run, ReflectiveInvocationContext<Method> method,
+                                             ExtensionContext context) throws Throwable {
+            onEdt(run);
+        }
+
+        private void onEdt(Invocation<Void> run) throws Throwable {
+            AtomicReference<Throwable> failure = new AtomicReference<>();
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    run.proceed();
+                } catch (Throwable thrown) {
+                    failure.set(thrown);
+                }
+            });
+            if (failure.get() != null) {
+                throw failure.get();
+            }
+        }
+    }
 
     private static final String CH1 = "chapter-1";
     private static final String CH2 = "chapter-2";
@@ -44,47 +86,39 @@ public class GlossaryViewTest {
     private List<GlossaryView> extraViews;
     private DialogCloser closer;
 
-    // ye wala helper thread closes  pop up  dialogs automatically taake tests hang na hon.
-    private static class DialogCloser extends Thread {
+    // ye wala helper closes  pop up  dialogs automatically taake tests hang na hon.
+    private static class DialogCloser {
         private final int answer;
         private final List<Window> seen = new ArrayList<Window>();
-        private final List<String> messages = Collections.synchronizedList(new ArrayList<String>());
-        private volatile boolean stopped = false;
+        private final List<String> messages = new ArrayList<String>();
+        private final javax.swing.Timer timer;
 
         DialogCloser(int answer) {
             this.answer = answer;
-            setDaemon(true);
+            timer = new javax.swing.Timer(25, event -> closeDialogs());
+        }
+
+        void start() {
+            timer.start();
         }
 
         void stopNow() {
-            stopped = true;
+            timer.stop();
         }
 
         List<String> getMessages() {
             return messages;
         }
 
-        @Override
-        public void run() {
-            while (!stopped) {
-                for (Window window : Window.getWindows()) {
-                    if (window instanceof JDialog && window.isShowing() && !seen.contains(window)) {
-                        final JOptionPane pane = findPane(window);
-                        if (pane != null) {
-                            seen.add(window);
-                            messages.add(String.valueOf(pane.getMessage()));
-                            SwingUtilities.invokeLater(new Runnable() {
-                                public void run() {
-                                    pane.setValue(Integer.valueOf(answer));
-                                }
-                            });
-                        }
+        private void closeDialogs() {
+            for (Window window : Window.getWindows()) {
+                if (window instanceof JDialog && window.isShowing() && !seen.contains(window)) {
+                    JOptionPane pane = findPane(window);
+                    if (pane != null) {
+                        seen.add(window);
+                        messages.add(String.valueOf(pane.getMessage()));
+                        pane.setValue(answer);
                     }
-                }
-                try {
-                    Thread.sleep(30);
-                } catch (InterruptedException e) {
-                    return;
                 }
             }
         }
@@ -127,7 +161,11 @@ public class GlossaryViewTest {
         dalFacade.addChapter(new Chapter(CH2, "Chapter Two"));
         glossaryBO = new GlossaryBO(dalFacade);
         view = new GlossaryView();
-        new GlossaryController(glossaryBO, view);
+        view.setBusinessFacade(new BusinessFacade(new ChapterBO(dalFacade), null, null, glossaryBO));
+        glossaryBO.addObserver(view);
+        AdminView dashboard = new AdminView();
+        dashboard.setGlossaryView(view);
+        dashboard.openGlossaryView();
         extraViews = new ArrayList<GlossaryView>();
         closer = null;
     }
@@ -222,8 +260,27 @@ public class GlossaryViewTest {
         dalFacade.addEntry(new GlossaryEntry(id, chapterId, persian, urdu));
     }
 
-    private void showChapters() {
+    private void showChapters() throws Exception {
         view.displayChapters(glossaryBO.getChapters());
+        combo(view).setSelectedIndex(0);
+    }
+
+    @Test
+    public void dashboardCanOpenAfterStartupPublishesChapters() throws Exception {
+        GlossaryView fresh = newViewWithoutController();
+        fresh.setBusinessFacade(new BusinessFacade(new ChapterBO(dalFacade), null, null, glossaryBO));
+        fresh.displayChapters(glossaryBO.getChapters());
+        assertNull(getField(fresh, "frame"));
+
+        AdminView dashboard = new AdminView();
+        dashboard.setGlossaryView(fresh);
+        dashboard.openGlossaryView();
+
+        assertEquals(2, combo(fresh).getItemCount());
+        assertEquals(-1, combo(fresh).getSelectedIndex());
+        assertFalse(button(fresh, "Add").isEnabled());
+        combo(fresh).setSelectedIndex(0);
+        assertTrue(button(fresh, "Add").isEnabled());
     }
 
     private DialogCloser startCloser(int answer) {
@@ -254,7 +311,8 @@ public class GlossaryViewTest {
     }
 
     @Test
-    public void testSetVisibleTrueLoadsChapters() throws Exception {
+    public void testShowingWindowPreservesPublishedChapters() throws Exception {
+        view.displayChapters(glossaryBO.getChapters());
         view.setVisible(true);
 
         assertTrue(((JFrame) getField(view, "frame")).isVisible());
@@ -292,12 +350,14 @@ public class GlossaryViewTest {
 
         view.displayChapters(Collections.singletonList(new Chapter(CH1, "Chapter One")));
 
+        assertEquals(-1, combo(view).getSelectedIndex());
+        combo(view).setSelectedIndex(0);
         assertEquals(1, combo(view).getItemCount());
         assertEquals(1, tableModel(view).getRowCount());
     }
 
     @Test
-    public void testDisplayChaptersTwoChaptersSelectsFirst() throws Exception {
+    public void testChoosingFirstOfTwoChaptersLoadsItsEntries() throws Exception {
         addEntry("e1", CH1, "سلام", "ہیلو");
         addEntry("e2", CH2, "کتاب", "کتاب");
 
@@ -322,6 +382,7 @@ public class GlossaryViewTest {
         addEntry("e1", CH1, "سلام", "ہیلو");
         GlossaryView plain = newViewWithoutController();
 
+        plain.showView();
         plain.displayChapters(glossaryBO.getChapters());
 
         assertEquals(2, combo(plain).getItemCount());
@@ -407,9 +468,12 @@ public class GlossaryViewTest {
     }
 
     @Test
-    public void testSelectedChapterIdWhenIndexIsBeyondChapterList() throws Exception {
+    public void testRemovedChapterClearsSelectionAndEntries() throws Exception {
         showChapters();
-        setField(view, "currentChapters", new ArrayList<Chapter>());
+        view.displayChapters(Collections.singletonList(new Chapter(CH2, "Chapter Two")));
+        assertEquals(-1, combo(view).getSelectedIndex());
+        assertEquals(0, tableModel(view).getRowCount());
+        assertFalse(button(view, "Add").isEnabled());
 
         assertNull(callPrivate(view, "getSelectedChapterId"));
     }
@@ -454,13 +518,14 @@ public class GlossaryViewTest {
     }
 
     @Test
-    public void testComboChangeIsIgnoredWhileChaptersAreLoading() throws Exception {
+    public void testChapterRefreshPreservesSelectionAndDraft() throws Exception {
         addEntry("e1", CH1, "سلام", "ہیلو");
         addEntry("e2", CH2, "کتاب", "کتاب");
         showChapters();
-        setField(view, "loadingChapters", Boolean.TRUE);
-
-        combo(view).setSelectedIndex(1);
+        persianField(view).setText("درود");
+        view.displayChapters(java.util.Arrays.asList(new Chapter(CH2, "Chapter Two"), new Chapter(CH1, "Renamed")));
+        assertEquals(1, combo(view).getSelectedIndex());
+        assertEquals("درود", persianField(view).getText());
 
         assertEquals("سلام", tableModel(view).getValueAt(0, 0));
     }
@@ -469,6 +534,7 @@ public class GlossaryViewTest {
     public void testComboChangeWithoutControllerDoesNothing() throws Exception {
         addEntry("e1", CH1, "سلام", "ہیلو");
         GlossaryView plain = newViewWithoutController();
+        plain.showView();
         plain.displayChapters(glossaryBO.getChapters());
 
         combo(plain).setSelectedIndex(1);
@@ -477,13 +543,13 @@ public class GlossaryViewTest {
     }
 
     @Test
-    public void testComboWithNoSelectionDoesNothing() throws Exception {
+    public void testClearingChapterSelectionClearsEntries() throws Exception {
         addEntry("e1", CH1, "سلام", "ہیلو");
         showChapters();
 
         combo(view).setSelectedIndex(-1);
 
-        assertEquals(1, tableModel(view).getRowCount());
+        assertEquals(0, tableModel(view).getRowCount());
     }
 
     @Test
@@ -546,14 +612,9 @@ public class GlossaryViewTest {
     }
 
     @Test
-    public void testAddButtonWithoutChapterShowsMessage() throws Exception {
+    public void testAddButtonWithoutChapterIsDisabled() throws Exception {
         view.displayChapters(new ArrayList<Chapter>());
-        startCloser(JOptionPane.OK_OPTION);
-
-        button(view, "Add").doClick();
-
-        closer.stopNow();
-        assertTrue(closer.getMessages().contains("Please select a chapter first."));
+        assertFalse(button(view, "Add").isEnabled());
     }
 
     @Test
@@ -577,21 +638,16 @@ public class GlossaryViewTest {
         plain.displayEntry(null);
         startCloser(JOptionPane.OK_OPTION);
 
-        button(plain, "Save changes").doClick();
+        button(plain, "Save Changes").doClick();
 
         closer.stopNow();
         assertTrue(closer.getMessages().isEmpty());
     }
 
     @Test
-    public void testSaveButtonWithoutSelectedEntryShowsMessage() throws Exception {
+    public void testSaveButtonWithoutSelectedEntryIsDisabled() throws Exception {
         showChapters();
-        startCloser(JOptionPane.OK_OPTION);
-
-        button(view, "Save changes").doClick();
-
-        closer.stopNow();
-        assertTrue(closer.getMessages().contains("Please select a glossary entry from the table to edit."));
+        assertFalse(button(view, "Save Changes").isEnabled());
     }
 
     @Test
@@ -603,7 +659,7 @@ public class GlossaryViewTest {
         urduField(view).setText("آداب");
         startCloser(JOptionPane.OK_OPTION);
 
-        button(view, "Save changes").doClick();
+        button(view, "Save Changes").doClick();
 
         closer.stopNow();
         assertEquals("درود", dalFacade.getEntryById("e1").getPersianWord());
@@ -624,14 +680,9 @@ public class GlossaryViewTest {
     }
 
     @Test
-    public void testDeleteButtonWithoutSelectedEntryShowsMessage() throws Exception {
+    public void testDeleteButtonWithoutSelectedEntryIsDisabled() throws Exception {
         showChapters();
-        startCloser(JOptionPane.OK_OPTION);
-
-        button(view, "Delete").doClick();
-
-        closer.stopNow();
-        assertTrue(closer.getMessages().contains("Please select a glossary entry to delete."));
+        assertFalse(button(view, "Delete").isEnabled());
     }
 
     @Test

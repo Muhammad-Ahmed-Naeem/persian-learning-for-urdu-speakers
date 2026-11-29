@@ -330,6 +330,8 @@ public class TranslationView implements Observer {
         applyTranslationState();
     }
 
+    JPanel getContentPanel() { return mainPanel; }
+
     public void openForChapter(String chapterId, String chapterTitle) {
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
@@ -342,7 +344,7 @@ public class TranslationView implements Observer {
         }
         clearForm();
         loadQuestions();
-        if (frame != null) {
+        if (frame != null && javax.swing.SwingUtilities.getWindowAncestor(mainPanel) == frame) {
             frame.setVisible(true);
             frame.toFront();
         }
@@ -447,6 +449,8 @@ public class TranslationView implements Observer {
                     });
                 }
             }
+            newAltField.setText("");
+            savedForm = formValues();
             if (statusLabel != null) {
                 statusLabel.setText("Editing Question #" + q.getDisplayOrder());
             }
@@ -629,6 +633,23 @@ public class TranslationView implements Observer {
         }
     }
 
+    private java.util.List<String> savedForm;
+
+    boolean hasUnsavedChanges() {
+        return savedForm != null && (!savedForm.equals(formValues()) || !newAltField.getText().isEmpty());
+    }
+
+    private java.util.List<String> formValues() {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        values.add(promptField.getText());
+        values.add(sourceTextField.getText());
+        values.add(modelTranslationField.getText());
+        for (int i = 0; i < alternativesModel.getRowCount(); i++) {
+            values.add((String) alternativesModel.getValueAt(i, 1));
+        }
+        return values;
+    }
+
     public void clearForm() {
         editingQuestionId = null;
         if (promptField != null) promptField.setText("");
@@ -639,12 +660,13 @@ public class TranslationView implements Observer {
         if (questionsTable != null) questionsTable.clearSelection();
         if (statusLabel != null) statusLabel.setText("Ready");
         translationState.ready();
+        savedForm = formValues();
         applyTranslationState();
     }
 
     private void showError(String message) {
         if (!GraphicsEnvironment.isHeadless() && frame != null) {
-            JOptionPane.showMessageDialog(frame, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
         }
         if (statusLabel != null) {
             statusLabel.setText("Error: " + message);

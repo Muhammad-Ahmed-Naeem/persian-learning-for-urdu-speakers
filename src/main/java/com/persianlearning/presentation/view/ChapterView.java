@@ -10,6 +10,13 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import java.awt.KeyboardFocusManager;
+import java.awt.Component;
+import java.awt.Rectangle;
+import java.beans.PropertyChangeListener;
+import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 import javax.swing.ListSelectionModel;
 
 import com.persianlearning.business.bo.ChapterBO;
@@ -24,6 +31,7 @@ import com.persianlearning.presentation.view.ChapterController;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +47,21 @@ public class ChapterView implements Observer {
     private DefaultListModel<String> listModel;
     private JList<String> chapterList;
     private JTextField titleField;
+    private JLabel chapterHeading;
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final JPanel structureTab = new JPanel(new BorderLayout());
+    private ChapterStructureView structureEditor;
+    private boolean structureOpen;
+    private boolean syncingChapterList;
+    private final JPanel contentTab = new JPanel(new BorderLayout());
+    private ChapterContentView contentEditor;
+    private boolean contentOpen;
+    private final JPanel glossaryTab = new JPanel(new BorderLayout());
+    private GlossaryView glossaryEditor;
+    private boolean glossaryOpen;
+    private final JPanel exercisesTab = new JPanel(new BorderLayout());
+    private ExerciseManagementView exerciseEditor;
+    private boolean exercisesOpen;
     private List<ChapterDTO> currentChapters;
     private String selectedChapterId;
     private Runnable onBack;
@@ -61,11 +84,8 @@ public class ChapterView implements Observer {
             BorderFactory.createEmptyBorder(10, 16, 10, 16)
         ));
         JButton backBtn = AppTheme.backButton();
-        backBtn.addActionListener(e -> {
-            if (frame != null) frame.setVisible(false);
-            if (onBack != null) onBack.run();
-        });
-        JLabel title = AppTheme.headingLabel("Manage Chapters");
+        backBtn.addActionListener(e -> leaveWorkspace());
+        JLabel title = AppTheme.headingLabel("Chapter workspace");
         title.setForeground(AppTheme.ACCENT);
         topBar.add(backBtn, BorderLayout.WEST);
         topBar.add(title,   BorderLayout.CENTER);
@@ -135,7 +155,9 @@ public class ChapterView implements Observer {
         JPanel inputPanel = new JPanel(new BorderLayout(8, 8));
         inputPanel.setOpaque(false);
         inputPanel.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
-        inputPanel.add(AppTheme.captionLabel("CHAPTER TITLE"), BorderLayout.NORTH);
+        JLabel fieldLabel = AppTheme.captionLabel("Chapter title");
+        fieldLabel.setLabelFor(titleField);
+        inputPanel.add(fieldLabel, BorderLayout.NORTH);
         inputPanel.add(titleField, BorderLayout.CENTER);
 
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -153,18 +175,18 @@ public class ChapterView implements Observer {
         AppTheme.styleList(chapterList);
         chapterList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chapterList.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && !syncingChapterList) {
                 int index = chapterList.getSelectedIndex();
-                if (index >= 0 && currentChapters != null && index < currentChapters.size()) {
-                    ChapterDTO selected = currentChapters.get(index);
-                    selectedChapterId = selected.getChapterId();
-                    titleField.setText(selected.getTitle());
-                    chapterState.select(index, currentChapters.size());
-                } else {
-                    selectedChapterId = null;
-                    chapterState.clear();
+                if (!canSwitchTo(index)) {
+                    syncingChapterList = true;
+                    try {
+                        chapterList.setSelectedIndex(indexOfChapter(selectedChapterId));
+                    } finally {
+                        syncingChapterList = false;
+                    }
+                    return;
                 }
-                applyChapterState();
+                showChapterSelection(index);
             }
         });
 
@@ -174,26 +196,240 @@ public class ChapterView implements Observer {
         JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
         centerPanel.setOpaque(false);
         centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
-        centerPanel.add(AppTheme.captionLabel("ALL CHAPTERS"), BorderLayout.NORTH);
+        JLabel chaptersLabel = AppTheme.captionLabel("All chapters");
+        chaptersLabel.setLabelFor(chapterList);
+        chaptersLabel.setDisplayedMnemonic('L');
+        centerPanel.add(chaptersLabel, BorderLayout.NORTH);
         centerPanel.add(listScroll, BorderLayout.CENTER);
 
-        JPanel northStack = new JPanel(new BorderLayout(0, 0));
-        northStack.setOpaque(false);
-        northStack.add(topBar, BorderLayout.NORTH);
-        northStack.add(inputPanel, BorderLayout.CENTER);
-        mainPanel.add(northStack, BorderLayout.NORTH);
-        mainPanel.add(centerPanel, BorderLayout.CENTER);
+        chapterList.getAccessibleContext().setAccessibleName("Chapters");
+        centerPanel.setPreferredSize(new Dimension(250, 320));
+        centerPanel.setMinimumSize(new Dimension(130, 160));
+
+        chapterHeading = AppTheme.headingLabel("Chapter overview");
+        chapterHeading.setFont(AppTheme.FONT_RTL.deriveFont(java.awt.Font.BOLD, 24f));
+        chapterHeading.setBorder(BorderFactory.createEmptyBorder(12, 16, 8, 16));
+        JPanel overview = new JPanel(new BorderLayout());
+        overview.setBackground(AppTheme.BG_PANEL);
+        overview.add(inputPanel, BorderLayout.NORTH);
+        tabs.setName("chapter.tabs");
+        AppTheme.styleWorkspaceTabs(tabs);
+        tabs.addTab("Overview", overview);
+        tabs.addTab("Structure", structureTab);
+        tabs.addTab("Content", contentTab);
+        tabs.addTab("Glossary", glossaryTab);
+        tabs.addTab("Exercises", exercisesTab);
+        tabs.setMnemonicAt(0, 'O');
+        tabs.setMnemonicAt(1, 'S');
+        tabs.setMnemonicAt(2, 'C');
+        tabs.setMnemonicAt(3, 'G');
+        tabs.setMnemonicAt(4, 'E');
+        tabs.getAccessibleContext().setAccessibleName("Chapter workspace sections");
+        tabs.setEnabledAt(4, false);
+        tabs.setEnabledAt(3, false);
+        tabs.setEnabledAt(2, false);
+        tabs.setEnabledAt(1, false);
+        tabs.addChangeListener(e -> changeTab());
+        JPanel detail = new JPanel(new BorderLayout());
+        detail.setOpaque(false);
+        detail.add(chapterHeading, BorderLayout.NORTH);
+        detail.add(tabs, BorderLayout.CENTER);
+        JSplitPane workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
+        workspace.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 16));
+        workspace.setResizeWeight(0.25);
+        workspace.setContinuousLayout(true);
+        mainPanel.add(topBar, BorderLayout.NORTH);
+        mainPanel.add(workspace, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("Manage Chapters - Persian Learning App");
-            frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            frame.setSize(640, 520);
+            frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+            frame.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override public void windowClosing(java.awt.event.WindowEvent event) {
+                    leaveWorkspace();
+                }
+            });
+            frame.setMinimumSize(new Dimension(760, 440));
+            frame.setSize(1000, 620);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }
     }
 
+    private boolean canSwitchTo(int index) {
+        boolean editorOpen = structureOpen || contentOpen || glossaryOpen || exercisesOpen;
+        if (index < 0 && editorOpen) return false;
+        ChapterDTO next = index < 0 ? null : currentChapters.get(index);
+        if (next != null && next.getChapterId().equals(selectedChapterId)) return true;
+
+        if (hasTitleDraft() && !confirmDiscardTitleChanges()) return false;
+        if (!editorOpen) return true;
+        if (exercisesOpen) return exerciseEditor.switchWorkspaceChapter(next);
+        if (contentOpen) return contentEditor.switchWorkspaceChapter(next);
+        if (glossaryOpen) return glossaryEditor.switchWorkspaceChapter(next);
+        return structureEditor.switchWorkspaceChapter(next);
+    }
+
+    private boolean hasTitleDraft() {
+        int index = indexOfChapter(selectedChapterId);
+        return index >= 0 && !titleField.getText().equals(currentChapters.get(index).getTitle());
+    }
+
+    protected boolean confirmDiscardTitleChanges() {
+        if (GraphicsEnvironment.isHeadless()) return false;
+        Object[] options = {"Discard changes", "Cancel"};
+        return JOptionPane.showOptionDialog(mainPanel, "Discard your unsaved chapter title?",
+                "Unsaved chapter title", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, options, options[1]) == 0;
+    }
+
+    private int indexOfChapter(String id) {
+        if (id != null && currentChapters != null) {
+            for (int i = 0; i < currentChapters.size(); i++) {
+                if (id.equals(currentChapters.get(i).getChapterId())) return i;
+            }
+        }
+        return -1;
+    }
+
+    private void showChapterSelection(int index) {
+        if (index >= 0) {
+            ChapterDTO chapter = currentChapters.get(index);
+            selectedChapterId = chapter.getChapterId();
+            chapterHeading.setText(chapter.getTitle());
+            titleField.setText(chapter.getTitle());
+            chapterState.select(index, currentChapters.size());
+        } else {
+            selectedChapterId = null;
+            titleField.setText("");
+            chapterHeading.setText("Chapter overview");
+            chapterState.clear();
+        }
+        applyChapterState();
+    }
+
+    public void setStructureEditor(ChapterStructureView editor) {
+        structureEditor = editor;
+        applyChapterState();
+    }
+
+    public void setContentEditor(ChapterContentView editor) {
+        contentEditor = editor;
+        applyChapterState();
+    }
+
+    public void setGlossaryEditor(GlossaryView editor) {
+        glossaryEditor = editor;
+        applyChapterState();
+    }
+
+    public void setExerciseEditor(ExerciseManagementView editor) {
+        exerciseEditor = editor;
+        applyChapterState();
+    }
+
+    private void changeTab() {
+        java.awt.Component target = tabs.getSelectedComponent();
+        if (structureOpen && target != structureTab) {
+            structureEditor.closeEditor();
+            if (structureOpen) {
+                tabs.setSelectedComponent(structureTab);
+                return;
+            }
+        }
+        if (contentOpen && target != contentTab) {
+            contentEditor.closeEditor();
+            if (contentOpen) {
+                tabs.setSelectedComponent(contentTab);
+                return;
+            }
+        }
+        if (glossaryOpen && target != glossaryTab) {
+            glossaryEditor.goBack();
+            if (glossaryOpen) {
+                tabs.setSelectedComponent(glossaryTab);
+                return;
+            }
+        }
+        if (exercisesOpen && target != exercisesTab) {
+            exerciseEditor.goBack();
+            if (exercisesOpen) {
+                tabs.setSelectedComponent(exercisesTab);
+                return;
+            }
+        }
+        if (structureOpen || contentOpen || glossaryOpen || exercisesOpen || tabs.getSelectedIndex() == 0) return;
+        int index = chapterList.getSelectedIndex();
+        if (index < 0) {
+            tabs.setSelectedIndex(0);
+            return;
+        }
+        ChapterDTO chapter = currentChapters.get(index);
+        if (target == structureTab) {
+            structureOpen = true;
+            structureTab.add(scrollableEditor(structureEditor.getEditorPanel()), BorderLayout.CENTER);
+            structureEditor.openInWorkspace(chapter, () -> finishTab(structureTab));
+        } else if (target == contentTab) {
+            contentOpen = true;
+            contentTab.add(contentEditor.getContentPanel(), BorderLayout.CENTER);
+            contentEditor.openInWorkspace(chapter, () -> finishTab(contentTab));
+        } else if (target == glossaryTab) {
+            glossaryOpen = true;
+            glossaryTab.add(glossaryEditor.getGlossaryPanel(), BorderLayout.CENTER);
+            glossaryEditor.openInWorkspace(chapter, () -> finishTab(glossaryTab));
+        } else if (target == exercisesTab) {
+            exercisesOpen = true;
+            exercisesTab.add(exerciseEditor.getContentPanel(), BorderLayout.CENTER);
+            exerciseEditor.openInWorkspace(chapter, () -> finishTab(exercisesTab));
+        }
+    }
+
+    static JScrollPane scrollableEditor(JPanel editor) {
+        JScrollPane scroll = new JScrollPane(editor);
+        scroll.setBorder(null);
+        KeyboardFocusManager keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        PropertyChangeListener revealFocus = event -> {
+            Component focus = (Component) event.getNewValue();
+            if (focus == null || !SwingUtilities.isDescendingFrom(focus, editor)) return;
+            Rectangle bounds = SwingUtilities.convertRectangle(focus.getParent(), focus.getBounds(), editor);
+            editor.scrollRectToVisible(bounds);
+        };
+        scroll.addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED) == 0) return;
+            if (scroll.isDisplayable()) keyboard.addPropertyChangeListener("focusOwner", revealFocus);
+            else keyboard.removePropertyChangeListener("focusOwner", revealFocus);
+        });
+        return scroll;
+    }
+
+    private void finishTab(JPanel tab) {
+        if (tab == structureTab) structureOpen = false;
+        if (tab == contentTab) contentOpen = false;
+        if (tab == glossaryTab) glossaryOpen = false;
+        if (tab == exercisesTab) exercisesOpen = false;
+        tab.removeAll();
+        chapterList.setEnabled(true);
+        if (tabs.getSelectedComponent() == tab) tabs.setSelectedIndex(0);
+        applyChapterState();
+    }
+
+    private void leaveWorkspace() {
+        if (structureOpen) structureEditor.closeEditor();
+        if (contentOpen) contentEditor.closeEditor();
+        if (glossaryOpen) glossaryEditor.goBack();
+        if (exercisesOpen) exerciseEditor.goBack();
+        if (structureOpen || contentOpen || glossaryOpen || exercisesOpen) return;
+        if (frame != null) frame.setVisible(false);
+        if (onBack != null) onBack.run();
+    }
+
     private void applyChapterState() {
+        if (tabs.getTabCount() > 4) {
+            tabs.setEnabledAt(4, exercisesOpen || (exerciseEditor != null && selectedChapterId != null));
+            tabs.setEnabledAt(3, glossaryOpen || (glossaryEditor != null && selectedChapterId != null));
+            tabs.setEnabledAt(2, contentOpen || (contentEditor != null && selectedChapterId != null));
+            tabs.setEnabledAt(1, structureOpen || (structureEditor != null && selectedChapterId != null));
+        }
         if (createButton != null) {
             createButton.setEnabled(chapterState.canCreate());
         }
@@ -231,13 +467,20 @@ public class ChapterView implements Observer {
 
     // Display list using ChapterDTO (Presentation Layer decouples from Chapter domain model)
     public void displayChapterList(List<ChapterDTO> chapters) {
-        this.currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
-        listModel.clear();
-        selectedChapterId = null;
-        chapterState.clear();
-        applyChapterState();
-        for (ChapterDTO c : currentChapters) {
-            listModel.addElement(c.getTitle());
+        String previousId = selectedChapterId;
+        String draft = titleField.getText();
+        boolean editingTitle = hasTitleDraft();
+        syncingChapterList = true;
+        try {
+            currentChapters = chapters == null ? Collections.emptyList() : new ArrayList<>(chapters);
+            listModel.clear();
+            for (ChapterDTO chapter : currentChapters) listModel.addElement(chapter.getTitle());
+            int index = indexOfChapter(previousId);
+            chapterList.setSelectedIndex(index);
+            showChapterSelection(index);
+            if ((editingTitle && index >= 0) || previousId == null) titleField.setText(draft);
+        } finally {
+            syncingChapterList = false;
         }
     }
 
@@ -254,16 +497,11 @@ public class ChapterView implements Observer {
 
     public void displayChapter(ChapterDTO chapter) {
         if (chapter != null) {
-            int selectedIndex = -1;
-            if (currentChapters != null) {
-                for (int index = 0; index < currentChapters.size(); index++) {
-                    if (chapter.getChapterId().equals(currentChapters.get(index).getChapterId())) {
-                        selectedIndex = index;
-                        break;
-                    }
-                }
-            }
+            int selectedIndex = indexOfChapter(chapter.getChapterId());
+            if (chapter.getChapterId().equals(selectedChapterId) && hasTitleDraft()) return;
             chapterList.setSelectedIndex(selectedIndex);
+            if (selectedIndex >= 0 && !chapter.getChapterId().equals(selectedChapterId)) return;
+            if (selectedIndex < 0 && (structureOpen || contentOpen || glossaryOpen || exercisesOpen || hasTitleDraft())) return;
             this.selectedChapterId = chapter.getChapterId();
             titleField.setText(chapter.getTitle());
         }

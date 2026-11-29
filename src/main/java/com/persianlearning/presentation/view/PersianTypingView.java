@@ -339,6 +339,8 @@ public class PersianTypingView implements Observer {
         applyScreenState();
     }
 
+    JPanel getContentPanel() { return mainPanel; }
+
     public void openForChapter(String chapterId, String chapterTitle) {
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
@@ -351,7 +353,7 @@ public class PersianTypingView implements Observer {
         }
         clearForm();
         loadQuestions();
-        if (frame != null) {
+        if (frame != null && javax.swing.SwingUtilities.getWindowAncestor(mainPanel) == frame) {
             frame.setVisible(true);
         }
     }
@@ -471,6 +473,8 @@ public class PersianTypingView implements Observer {
                     });
                 }
             }
+            newAltField.setText("");
+            savedForm = formValues();
             if (statusLabel != null) {
                 statusLabel.setText("Editing Question #" + q.getDisplayOrder());
             }
@@ -712,11 +716,27 @@ public class PersianTypingView implements Observer {
 
     private void showError(String message) {
         if (!GraphicsEnvironment.isHeadless()) {
-            JOptionPane.showMessageDialog(frame, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
         }
         if (statusLabel != null) {
             statusLabel.setText("Error: " + message);
         }
+    }
+
+    private java.util.List<String> savedForm;
+
+    boolean hasUnsavedChanges() {
+        return savedForm != null && (!savedForm.equals(formValues()) || !newAltField.getText().isEmpty());
+    }
+
+    private java.util.List<String> formValues() {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        values.add(promptField.getText());
+        values.add(modelAnswerField.getText());
+        for (int i = 0; i < alternativesModel.getRowCount(); i++) {
+            values.add((String) alternativesModel.getValueAt(i, 1));
+        }
+        return values;
     }
 
     public void clearForm() {
@@ -740,6 +760,7 @@ public class PersianTypingView implements Observer {
             statusLabel.setText("Ready");
         }
         screenState.ready();
+        savedForm = formValues();
         applyScreenState();
     }
 

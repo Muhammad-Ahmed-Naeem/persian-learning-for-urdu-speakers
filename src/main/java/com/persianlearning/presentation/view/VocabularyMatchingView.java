@@ -259,6 +259,8 @@ public class VocabularyMatchingView implements Observer {
         applyMatchingState();
     }
 
+    JPanel getContentPanel() { return mainPanel; }
+
     public void openForChapter(String chapterId, String chapterTitle) {
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
@@ -269,7 +271,7 @@ public class VocabularyMatchingView implements Observer {
         clearForm();
         loadGlossary();
         loadQuestions();
-        if (frame != null) {
+        if (frame != null && javax.swing.SwingUtilities.getWindowAncestor(mainPanel) == frame) {
             frame.setVisible(true);
             frame.toFront();
         }
@@ -322,6 +324,7 @@ public class VocabularyMatchingView implements Observer {
                 result = businessFacade.updateMatchingQuestion(selectedQuestionId, promptField.getText(), draftPairs);
             }
             if (result != null && result.isValid()) {
+                savedForm = formValues();
                 show(selectedQuestionId == null ? "Question saved successfully." : "Question updated successfully.");
                 loadQuestions();
             } else if (result != null) {
@@ -373,6 +376,30 @@ public class VocabularyMatchingView implements Observer {
         moveQuestion(false);
     }
 
+    private java.util.List<String> savedForm;
+
+    boolean hasUnsavedChanges() {
+        return savedForm != null && (!savedForm.equals(formValues()) || hasPendingPair());
+    }
+
+    private java.util.List<String> formValues() {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        values.add(promptField.getText());
+        for (MatchingPair pair : draftPairs) {
+            values.add(pair.getLeftItem());
+            values.add(pair.getRightItem());
+            values.add(pair.getGlossaryEntryId());
+        }
+        return values;
+    }
+
+    private boolean hasPendingPair() {
+        int index = pairList.getSelectedIndex();
+        MatchingPair selected = index < 0 ? null : draftPairs.get(index);
+        return !leftField.getText().equals(selected == null ? "" : selected.getLeftItem())
+                || !rightField.getText().equals(selected == null ? "" : selected.getRightItem());
+    }
+
     public void clearForm() {
         selectedQuestionId = null;
         draftPairs.clear();
@@ -391,6 +418,7 @@ public class VocabularyMatchingView implements Observer {
             suppressSelection = false;
         }
         showPairs();
+        savedForm = formValues();
         questionState.ready();
         applyMatchingState();
     }
@@ -452,8 +480,11 @@ public class VocabularyMatchingView implements Observer {
             if (question.getPairs() != null) {
                 draftPairs.addAll(question.getPairs());
             }
+            leftField.setText("");
+            rightField.setText("");
             questionState.select(index, questions.size());
             showPairs();
+            savedForm = formValues();
             applyMatchingState();
         } catch (RuntimeException exception) {
             showFailure(exception);
@@ -501,7 +532,7 @@ public class VocabularyMatchingView implements Observer {
         }
         MatchingPair pair = draftPairs.get(index);
         if (frame != null) {
-            int choice = JOptionPane.showConfirmDialog(frame,
+            int choice = JOptionPane.showConfirmDialog(mainPanel,
                     "Remove this pair?\n" + pair.getLeftItem() + " = " + pair.getRightItem()
                             + "\nIt is removed from the saved question only after you click Save question.",
                     "Remove pair", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);

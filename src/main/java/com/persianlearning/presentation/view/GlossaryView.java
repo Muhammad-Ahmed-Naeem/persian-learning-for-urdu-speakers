@@ -19,6 +19,7 @@ import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
@@ -39,6 +40,9 @@ public class GlossaryView implements Observer {
     private GlossaryController controller;
 
     private JFrame frame;
+    private JPanel mainPanel;
+    private JPanel chooserRow;
+    private Runnable onWorkspaceClose;
     private JTable table;
     private DefaultTableModel tableModel;
     private JTextField persianField;
@@ -79,6 +83,7 @@ public class GlossaryView implements Observer {
             throw new IllegalArgumentException("Chapter ID is required.");
         }
 
+        clearChapterSelection();
         this.selectedChapterId = id.trim();
 
         currentChapterLabel.setText(
@@ -90,10 +95,7 @@ public class GlossaryView implements Observer {
         persianField.setText("");
         urduField.setText("");
 
-        if (frame != null) {
-            frame.setVisible(true);
-            frame.toFront();
-        }
+        showView();
 
         if (businessFacade != null) {
             displayGlossary(businessFacade.getGlossaryEntries(selectedChapterId));
@@ -104,21 +106,24 @@ public class GlossaryView implements Observer {
 
     public void showView() {
         createWindowIfNeeded();
-        frame.setVisible(true);
-        frame.toFront();
+        if (frame != null && onWorkspaceClose == null) {
+            if (mainPanel.getParent() != frame.getLayeredPane()) frame.setContentPane(mainPanel);
+            frame.setVisible(true);
+            frame.toFront();
+        }
     }
 
     public void setVisible(boolean visible) {
         createWindowIfNeeded();
-        frame.setVisible(visible);
+        if (visible) showView();
+        else if (frame != null) frame.setVisible(false);
     }
 
     public void displayChapters(List<Chapter> chapters) {
         if (chapterCombo == null) {
             return;
         }
-        Chapter selected = (Chapter) chapterCombo.getSelectedItem();
-        String keep = selected == null ? selectedChapterId : selected.getChapterId();
+        String keep = selectedChapterId;
         suppressChapterChoice = true;
         chapterCombo.removeAllItems();
         Chapter match = null;
@@ -137,16 +142,24 @@ public class GlossaryView implements Observer {
             if (currentChapterLabel != null) {
                 currentChapterLabel.setText("Glossary for: " + match.getTitle());
             }
-        } else if (keep != null) {
-            selectedChapterId = null;
-            if (tableModel != null) {
-                tableModel.setRowCount(0);
-            }
-            if (currentChapterLabel != null) {
-                currentChapterLabel.setText("No chapter selected");
-            }
+        } else {
+            chapterCombo.setSelectedIndex(-1);
+            clearChapterSelection();
         }
         suppressChapterChoice = false;
+        applyGlossaryState();
+    }
+
+    private void clearChapterSelection() {
+        selectedChapterId = null;
+        currentEntries = new ArrayList<>();
+        if (tableModel != null) {
+            tableModel.setRowCount(0);
+            currentChapterLabel.setText("No chapter selected");
+            persianField.setText("");
+            urduField.setText("");
+        }
+        entryState.unavailable();
         applyGlossaryState();
     }
 
@@ -182,12 +195,12 @@ public class GlossaryView implements Observer {
 
     public void displayMessage(String message) {
         createWindowIfNeeded();
-        JOptionPane.showMessageDialog(frame, message);
+        JOptionPane.showMessageDialog(mainPanel, message);
     }
 
     // the window is created only when needed, so tests can run without a screen
     private void createWindowIfNeeded() {
-        if (frame == null) {
+        if (mainPanel == null) {
             initUI();
         }
     }
@@ -200,7 +213,7 @@ public class GlossaryView implements Observer {
         if (addButton == null) {
             return;
         }
-        addButton.setEnabled(entryState.canCreate());
+        addButton.setEnabled(selectedChapterId != null && entryState.canCreate());
         editButton.setEnabled(entryState.canEdit());
         deleteButton.setEnabled(entryState.canDelete());
         closeButton.setEnabled(entryState.canGoBack());
@@ -214,7 +227,50 @@ public class GlossaryView implements Observer {
         return null;
     }
 
-    private void goBack() {
+    JPanel getGlossaryPanel() {
+        createWindowIfNeeded();
+        return mainPanel;
+    }
+
+    void openInWorkspace(ChapterDTO chapter, Runnable onClose) {
+        onWorkspaceClose = onClose;
+        chooserRow.setVisible(false);
+        openForChapter(chapter.getChapterId(), chapter.getTitle());
+    }
+
+    private boolean hasUnsavedChanges() {
+        int row = table.getSelectedRow();
+        GlossaryEntry entry = row >= 0 && row < currentEntries.size() ? currentEntries.get(row) : null;
+        String word = entry == null ? "" : entry.getPersianWord();
+        String meaning = entry == null ? "" : entry.getUrduMeaning();
+        return !persianField.getText().equals(word) || !urduField.getText().equals(meaning);
+    }
+
+    boolean switchWorkspaceChapter(ChapterDTO next) {
+        if (hasUnsavedChanges() && !confirmDiscardChanges()) return false;
+        openForChapter(next.getChapterId(), next.getTitle());
+        return true;
+    }
+
+    protected boolean confirmDiscardChanges() {
+        if (java.awt.GraphicsEnvironment.isHeadless()) return false;
+        Object[] choices = {"Discard changes", "Cancel"};
+        return JOptionPane.showOptionDialog(mainPanel, "Discard unsaved glossary changes?",
+                "Unsaved changes", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, choices, choices[1]) == 0;
+    }
+
+    void goBack() {
+        if (onWorkspaceClose != null) {
+            if (hasUnsavedChanges() && !confirmDiscardChanges()) return;
+            clearChapterSelection();
+            chapterCombo.setSelectedIndex(-1);
+            chooserRow.setVisible(true);
+            Runnable close = onWorkspaceClose;
+            onWorkspaceClose = null;
+            close.run();
+            return;
+        }
         if (frame != null) {
             frame.setVisible(false);
         }
@@ -226,21 +282,18 @@ public class GlossaryView implements Observer {
     private void initUI() {
         Font rtlFont = AppTheme.FONT_RTL;
 
-        frame = new JFrame("Manage Chapter Glossary - Persian Learning App");
-        // Hide on close, consistent with content view; X also returns to the dashboard
-        frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
-        frame.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowClosing(WindowEvent e) {
-                if (onBack != null) {
-                    onBack.run();
-                }
-            }
-        });
-        frame.setSize(740, 580);
-        frame.setLocationRelativeTo(null);
-        frame.getContentPane().setBackground(AppTheme.BG_PAGE);
-        frame.getContentPane().setLayout(new BorderLayout(0, 0));
+        mainPanel = new JPanel(new BorderLayout());
+        mainPanel.setBackground(AppTheme.BG_PAGE);
+        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            frame = new JFrame("Manage Chapter Glossary - Persian Learning App");
+            frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+            frame.addWindowListener(new WindowAdapter() {
+                @Override public void windowClosing(WindowEvent e) { goBack(); }
+            });
+            frame.setSize(740, 580);
+            frame.setLocationRelativeTo(null);
+            frame.setContentPane(mainPanel);
+        }
 
         // ---- Top bar: back button + heading + current chapter ----
         JPanel topBar = new JPanel(new BorderLayout(12, 0));
@@ -285,9 +338,11 @@ public class GlossaryView implements Observer {
             Chapter selected = (Chapter) chapterCombo.getSelectedItem();
             if (selected != null) {
                 openForChapter(selected.getChapterId(), selected.getTitle());
+            } else {
+                clearChapterSelection();
             }
         });
-        JPanel chooserRow = new JPanel(new BorderLayout(8, 0));
+        chooserRow = new JPanel(new BorderLayout(8, 0));
         chooserRow.setBackground(AppTheme.BG_PAGE);
         chooserRow.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
         chooserRow.add(AppTheme.captionLabel("Chapter"), BorderLayout.WEST);
@@ -297,11 +352,12 @@ public class GlossaryView implements Observer {
         north.setOpaque(false);
         north.add(topBar, BorderLayout.NORTH);
         north.add(chooserRow, BorderLayout.SOUTH);
-        frame.getContentPane().add(north, BorderLayout.NORTH);
+        mainPanel.add(north, BorderLayout.NORTH);
 
         // ---- Words / meanings table ----
         tableModel = new DefaultTableModel(new Object[]{"Persian word", "Urdu meaning"}, 0);
         table = new JTable(tableModel);
+        table.setName("glossary.entries");
         table.setDefaultEditor(Object.class, null);
         AppTheme.styleTable(table);
         table.setRowHeight(32);
@@ -333,10 +389,11 @@ public class GlossaryView implements Observer {
         JScrollPane tableScroll = new JScrollPane(table);
         AppTheme.styleScrollPane(tableScroll);
         tableScroll.setBorder(BorderFactory.createEmptyBorder());
-        frame.getContentPane().add(tableScroll, BorderLayout.CENTER);
+        mainPanel.add(tableScroll, BorderLayout.CENTER);
 
         // ---- Input fields ----
         persianField = new JTextField();
+        persianField.setName("glossary.word");
         persianField.setFont(rtlFont);
         persianField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         persianField.setBackground(AppTheme.BG_INPUT);
@@ -344,6 +401,7 @@ public class GlossaryView implements Observer {
         persianField.setBorder(AppTheme.inputBorder());
 
         urduField = new JTextField();
+        urduField.setName("glossary.meaning");
         urduField.setFont(rtlFont);
         urduField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         urduField.setBackground(AppTheme.BG_INPUT);
@@ -352,6 +410,7 @@ public class GlossaryView implements Observer {
 
         // ---- Buttons ----
         addButton    = AppTheme.primaryButton("Add");
+        addButton.setName("glossary.add");
         editButton   = AppTheme.secondaryButton("Save Changes");
         deleteButton = AppTheme.dangerButton("Delete");
         closeButton  = AppTheme.secondaryButton("Close");
@@ -365,7 +424,6 @@ public class GlossaryView implements Observer {
                 ValidationResult result = businessFacade.addGlossaryEntry(chapterId, persianField.getText(), urduField.getText());
                 if (result.isValid()) {
                     displayMessage("Glossary entry added successfully.");
-                    displayGlossary(businessFacade.getGlossaryEntries(chapterId));
                 } else {
                     displayMessage(result.getMessage());
                 }
@@ -380,9 +438,6 @@ public class GlossaryView implements Observer {
                 ValidationResult result = businessFacade.updateGlossaryEntry(entryId, persianField.getText(), urduField.getText());
                 if (result.isValid()) {
                     displayMessage("Glossary entry updated successfully.");
-                    if (getSelectedChapterId() != null) {
-                        displayGlossary(businessFacade.getGlossaryEntries(getSelectedChapterId()));
-                    }
                 } else {
                     displayMessage(result.getMessage());
                 }
@@ -395,19 +450,16 @@ public class GlossaryView implements Observer {
             if (entryId == null) { displayMessage("Please select a glossary entry to delete."); return; }
             if (businessFacade != null) {
                 String warning = businessFacade.getGlossaryDeleteWarning(entryId);
-                int choice = JOptionPane.showConfirmDialog(frame, warning,
+                int choice = JOptionPane.showConfirmDialog(mainPanel, warning,
                         "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
                 ValidationResult result = businessFacade.deleteGlossaryEntry(entryId, choice == JOptionPane.YES_OPTION);
                 if (result.isValid()) {
                     displayMessage("Glossary entry deleted successfully.");
-                    if (getSelectedChapterId() != null) {
-                        displayGlossary(businessFacade.getGlossaryEntries(getSelectedChapterId()));
-                    }
                 } else {
                     displayMessage(result.getMessage());
                 }
             } else if (controller != null) {
-                int choice = JOptionPane.showConfirmDialog(frame, controller.getDeleteWarning(entryId),
+                int choice = JOptionPane.showConfirmDialog(mainPanel, controller.getDeleteWarning(entryId),
                         "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
                 controller.deleteEntry(entryId, choice == JOptionPane.YES_OPTION);
             }
@@ -431,22 +483,22 @@ public class GlossaryView implements Observer {
         bottomPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
         bottomPanel.add(fieldsPanel, BorderLayout.CENTER);
         bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
-        frame.getContentPane().add(bottomPanel, BorderLayout.SOUTH);
+        mainPanel.add(bottomPanel, BorderLayout.SOUTH);
     }
 
     @Override
     public void update(Observable subject) {
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            if (subject instanceof ChapterBO) {
-                displayChapters(((ChapterBO) subject).currentChapters());
-                return;
-            }
-            String chapterId = getSelectedChapterId();
-            if (chapterId == null || businessFacade == null) {
-                return;
-            }
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            javax.swing.SwingUtilities.invokeLater(() -> update(subject));
+            return;
+        }
+        if (subject instanceof ChapterBO) {
+            displayChapters(((ChapterBO) subject).currentChapters());
+            return;
+        }
+        String chapterId = getSelectedChapterId();
+        if (chapterId != null && businessFacade != null) {
             displayGlossary(businessFacade.getGlossaryEntries(chapterId));
-            displayMessage("Glossary updated.");
-        });
+        }
     }
 }

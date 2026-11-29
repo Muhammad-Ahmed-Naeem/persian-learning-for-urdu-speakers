@@ -336,7 +336,7 @@ public class McqView implements Observer {
 
     private void addOptionRow() {
         if (optionRows.size() >= 8) {
-            JOptionPane.showMessageDialog(frame, "Maximum 8 options allowed per question.", "Option Limit", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, "Maximum 8 options allowed per question.", "Option Limit", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         int nextNum = optionRows.size() + 1;
@@ -351,7 +351,7 @@ public class McqView implements Observer {
 
     private void removeOptionRow() {
         if (optionRows.size() <= 2) {
-            JOptionPane.showMessageDialog(frame, "An MCQ question must have at least 2 options.", "Minimum Options", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, "An MCQ question must have at least 2 options.", "Minimum Options", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -416,6 +416,22 @@ public class McqView implements Observer {
         }
     }
 
+    private java.util.List<String> savedForm;
+
+    boolean hasUnsavedChanges() {
+        return savedForm != null && !savedForm.equals(formValues());
+    }
+
+    private java.util.List<String> formValues() {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        values.add(promptArea.getText());
+        for (OptionRow row : optionRows) {
+            values.add(row.textField.getText());
+            values.add(Boolean.toString(row.correctRadio.isSelected()));
+        }
+        return values;
+    }
+
     private void loadQuestionIntoForm(QuestionDTO dto) {
         if (dto == null) {
             return;
@@ -448,7 +464,10 @@ public class McqView implements Observer {
                 row.correctRadio.setSelected(optDto.isCorrect());
             }
         }
+        savedForm = formValues();
     }
+
+    JPanel getContentPanel() { return mainPanel; }
 
     public void openForChapter(String chapterId, String chapterTitle) {
         this.currentChapterId = chapterId;
@@ -462,10 +481,12 @@ public class McqView implements Observer {
             }
         }
 
+        while (optionRows.size() > 4) removeOptionRow();
+        while (optionRows.size() < 4) addOptionRow();
         clearForm();
         loadQuestions();
 
-        if (frame != null) {
+        if (frame != null && javax.swing.SwingUtilities.getWindowAncestor(mainPanel) == frame) {
             frame.setVisible(true);
             frame.toFront();
         }
@@ -510,7 +531,7 @@ public class McqView implements Observer {
                 }
             }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(frame, "Error loading questions: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, "Error loading questions: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -539,7 +560,7 @@ public class McqView implements Observer {
         }
 
         if (result != null && result.isValid()) {
-            JOptionPane.showMessageDialog(frame, "Question saved successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, "Question saved successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
             loadQuestions();
             clearForm();
         } else {
@@ -547,7 +568,7 @@ public class McqView implements Observer {
             if (result != null && result.getMessage() != null) {
                 errorMsg = result.getMessage();
             }
-            JOptionPane.showMessageDialog(frame, errorMsg, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, errorMsg, "Validation Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -568,7 +589,7 @@ public class McqView implements Observer {
         if (choice == JOptionPane.YES_OPTION) {
             ValidationResult result = businessFacade.deleteMcq(selectedQuestionId, true);
             if (result != null && result.isValid()) {
-                JOptionPane.showMessageDialog(frame, "Question deleted successfully.", "Deleted", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(mainPanel, "Question deleted successfully.", "Deleted", JOptionPane.INFORMATION_MESSAGE);
                 loadQuestions();
                 clearForm();
             } else {
@@ -576,7 +597,7 @@ public class McqView implements Observer {
                 if (result != null && result.getMessage() != null) {
                     errorMsg = result.getMessage();
                 }
-                JOptionPane.showMessageDialog(frame, errorMsg, "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(mainPanel, errorMsg, "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
@@ -590,7 +611,7 @@ public class McqView implements Observer {
             loadQuestions();
             highlightQuestionById(selectedQuestionId);
         } else if (result != null && !result.isValid()) {
-            JOptionPane.showMessageDialog(frame, result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -603,7 +624,7 @@ public class McqView implements Observer {
             loadQuestions();
             highlightQuestionById(selectedQuestionId);
         } else if (result != null && !result.isValid()) {
-            JOptionPane.showMessageDialog(frame, result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -632,6 +653,7 @@ public class McqView implements Observer {
 
         questionState.clear();
         applyMcqState();
+        savedForm = formValues();
     }
 
     private void goBack() {

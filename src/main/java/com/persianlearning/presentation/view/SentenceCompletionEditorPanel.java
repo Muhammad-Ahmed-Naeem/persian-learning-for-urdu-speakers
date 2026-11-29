@@ -159,6 +159,21 @@ final class SentenceCompletionEditorPanel extends JPanel {
         return panel;
     }
 
+    private java.util.List<String> savedForm;
+
+    boolean hasUnsavedChanges() {
+        return savedForm != null && (!savedForm.equals(formValues()) || hasUnappliedAlternative());
+    }
+
+    private java.util.List<String> formValues() {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        values.add(getPrompt());
+        values.add(getSentence());
+        values.add(getModelAnswer());
+        for (int i = 0; i < alternatives.size(); i++) values.add(alternatives.get(i));
+        return values;
+    }
+
     void open(SentenceCompletionQuestion question) {
         alternativeList.clearSelection();
         alternatives.clear();
@@ -178,6 +193,7 @@ final class SentenceCompletionEditorPanel extends JPanel {
                 alternatives.addElement(alternative.getAlternativeText());
             }
         }
+        savedForm = formValues();
         prompt.setCaretPosition(0);
         sentence.setCaretPosition(0);
         modelAnswer.setCaretPosition(0);

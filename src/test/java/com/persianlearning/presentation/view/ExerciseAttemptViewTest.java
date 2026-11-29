@@ -124,6 +124,32 @@ public class ExerciseAttemptViewTest {
     }
 
     @Test
+    void jumpingBetweenQuestionsPreservesTheSelectedOptionAndPersianDraft() throws Exception {
+        dalFacade.saveConfiguredTypes(CH_ID, Arrays.asList(ExerciseType.MULTIPLE_CHOICE,
+                ExerciseType.TRANSLATION, ExerciseType.PERSIAN_TYPING));
+        dalFacade.addQuestion(new Question("mcq", CH_ID, ExerciseType.MULTIPLE_CHOICE, "درست جواب چنیں", 1));
+        dalFacade.addOption(new McqOption("water", "mcq", "آب", true, 0));
+        dalFacade.addOption(new McqOption("book", "mcq", "کتاب", false, 1));
+        dalFacade.addQuestion(new Question("translation", CH_ID, ExerciseType.TRANSLATION, "ترجمہ کریں", 2));
+        dalFacade.addQuestion(new Question("typing", CH_ID, ExerciseType.PERSIAN_TYPING, "فارسی میں لکھیں", 3));
+        onEdt(() -> {
+            view.startAttemptForChapter(CH_ID, CH_TITLE);
+            view.getMcqOption(1).doClick(0);
+            view.getQuestionList().setSelectedIndex(2);
+            assertEquals("book", businessFacade.getLearnerResponse("mcq").getSelectedOptionId());
+            view.getTypingTextField().setText("آب");
+            view.getQuestionList().setSelectedIndex(0);
+            assertTrue(view.getMcqOption(1).isSelected());
+            view.getNextButton().doClick(0);
+            assertEquals(1, view.getQuestionList().getSelectedIndex());
+            view.getNextButton().doClick(0);
+            assertEquals("آب", view.getTypingTextField().getText());
+            view.setVisible(false);
+            return null;
+        });
+    }
+
+    @Test
     void untouchedMatchingQuestionIsUnansweredAndScoresZero() throws Exception {
         addMatchingQuestion();
 

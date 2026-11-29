@@ -75,8 +75,17 @@ class LearnerChapterReadingTest {
             JTextPane readingPane = view.getReadingPane();
             assertEquals("reading", view.getSelectedChapterId());
             assertEquals("مطالعہ", view.getSelectedChapterTitle());
-            assertEquals("اردو وضاحت\n" + TRANSLATION + "\n\nفارسی متن\n" + READING + "\n\n",
+            assertEquals("اردو وضاحت\n" + TRANSLATION + "\n\n",
                     readingPane.getText());
+            assertEquals("فارسی متن\n" + READING + "\n\n", view.getFollowingSections().getText());
+            java.awt.Container sections = readingPane.getParent();
+            javax.swing.text.StyledDocument lesson = readingPane.getStyledDocument();
+            assertEquals(AppTheme.FONT_URDU_READING, lesson.getFont(
+                    lesson.getCharacterElement(readingPane.getText().indexOf(TRANSLATION)).getAttributes()));
+            assertEquals(0, sections.getComponentZOrder(readingPane));
+            assertTrue(javax.swing.SwingUtilities.isDescendingFrom(view.getGlossaryTable(),
+                    sections.getComponent(1)));
+            assertEquals(2, sections.getComponentZOrder(view.getFollowingSections()));
             assertFalse(readingPane.isEditable());
             assertFalse(readingPane.getComponentOrientation().isLeftToRight());
             assertEquals(StyleConstants.ALIGN_RIGHT, StyleConstants.getAlignment(
@@ -84,6 +93,27 @@ class LearnerChapterReadingTest {
             return null;
         });
         assertFalse(storage.readOnEventThread);
+    }
+
+    @Test
+    void backFromReaderKeepsChapterSelectedAndAllowsReopening() throws Exception {
+        actAndAwaitStatus(() -> selectChapter("reading"), READING_READY);
+        onEdt(() -> {
+            java.util.concurrent.atomic.AtomicInteger exits = new java.util.concurrent.atomic.AtomicInteger();
+            view.setOnBack(exits::incrementAndGet);
+            view.getOpenChapterButton().doClick();
+            assertTrue(view.getProceedButton().isVisible());
+            view.getBackButton().doClick();
+            assertEquals(0, exits.get());
+            assertTrue(view.getOpenChapterButton().isVisible());
+            assertEquals("reading", view.getChaptersList().getSelectedValue().getChapterId());
+            view.getOpenChapterButton().doClick();
+            assertTrue(view.getProceedButton().isVisible());
+            view.getBackButton().doClick();
+            view.getBackButton().doClick();
+            assertEquals(1, exits.get());
+            return null;
+        });
     }
 
     @Test
@@ -116,7 +146,8 @@ class LearnerChapterReadingTest {
 
         onEdt(() -> {
             assertEquals("reading", view.getSelectedChapterId());
-            assertTrue(view.getReadingPane().getText().contains(READING));
+            assertTrue(view.getFollowingSections().getText().contains(READING));
+            assertFalse(view.getFollowingSections().getText().contains(OLD_READING));
             assertFalse(view.getReadingPane().getText().contains(OLD_READING));
             return null;
         });

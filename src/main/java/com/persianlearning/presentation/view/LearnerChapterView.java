@@ -9,7 +9,19 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
+import javax.swing.BoxLayout;
+import javax.swing.AbstractAction;
+import javax.swing.KeyStroke;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.ImageIcon;
+import javax.swing.Scrollable;
+import java.awt.CardLayout;
+import java.awt.Rectangle;
+import java.awt.Graphics;
+import java.awt.Image;
+import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import javax.swing.JTable;
 import javax.swing.JTextPane;
 import javax.swing.ListSelectionModel;
@@ -35,7 +47,7 @@ import java.awt.BorderLayout;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
-import java.awt.GridLayout;
+import java.awt.FlowLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
@@ -72,6 +84,16 @@ public class LearnerChapterView implements Observer {
 
     private JLabel selectedChapterLabel;
     private JTextPane readingPane;
+    private JTextPane followingSections;
+    private JPanel sections;
+    private JPanel glossaryPanel;
+    private JScrollPane pageScroll;
+    private final CardLayout pages = new CardLayout();
+    private final JPanel pageContainer = new JPanel(pages);
+    private JButton openChapter;
+    private boolean reading;
+    private static final String LIBRARY = "library";
+    private static final String READER = "reader";
 
     private DefaultTableModel glossaryModel;
     private JTable glossaryTable;
@@ -114,183 +136,49 @@ public class LearnerChapterView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(AppTheme.cardPadding());
 
-        // Header
-        JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
+        JLabel brand = AppTheme.headingLabel("فارسی کی پہلی کتاب");
+        brand.setHorizontalAlignment(SwingConstants.RIGHT);
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(brand, BorderLayout.EAST);
+        header.add(AppTheme.subheadingLabel("مطالعہ گاہ"), BorderLayout.WEST);
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
+        mainPanel.add(header, BorderLayout.NORTH);
 
-        btnBack = AppTheme.secondaryButton("← واپسی (صفحہ انتخاب)");
+        java.net.URL resource = LearnerChapterView.class.getResource("/images/chapter-courtyard.jpg");
+        Image artwork = resource == null ? null : new ImageIcon(resource).getImage();
+        pageContainer.add(buildLibrary(artwork), LIBRARY);
+        pageContainer.add(buildReader(artwork), READER);
+        mainPanel.add(pageContainer, BorderLayout.CENTER);
+
+        chapterListStatusLabel = statusLabel(SELECT_CHAPTER);
+        chapterListStatusLabel.addPropertyChangeListener("text", e ->
+                chapterListStatusLabel.setVisible(!reading || LOAD_ERROR.equals(e.getNewValue())));
+        exerciseStatusLabel = statusLabel(" ");
+        JPanel notices = new JPanel(new BorderLayout());
+        notices.setOpaque(false);
+        notices.add(chapterListStatusLabel, BorderLayout.NORTH);
+        notices.add(exerciseStatusLabel, BorderLayout.SOUTH);
+        btnBack = AppTheme.secondaryButton("صفحۂ انتخاب پر واپس جائیں");
         btnBack.addActionListener(e -> goBack());
-
-        JLabel titleLabel = AppTheme.headingLabel("مطالعہ اسباق (شعبہ زبان آموز)");
-        titleLabel.setForeground(AppTheme.ACCENT);
-        selectedChapterLabel = AppTheme.captionLabel(SELECT_CHAPTER);
-        selectedChapterLabel.setFont(AppTheme.FONT_RTL);
-        selectedChapterLabel.setHorizontalAlignment(JLabel.RIGHT);
-        selectedChapterLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-
-        JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 2));
-        titleBlock.setOpaque(false);
-        titleBlock.add(titleLabel);
-        titleBlock.add(selectedChapterLabel);
-
-        headerPanel.add(btnBack, BorderLayout.WEST);
-        headerPanel.add(titleBlock, BorderLayout.CENTER);
-        mainPanel.add(headerPanel, BorderLayout.NORTH);
-
-        // Center Split: Left Chapter List, Right Reading and Glossary
-        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-        splitPane.setResizeWeight(0.28);
-        splitPane.setOpaque(false);
-        splitPane.setBorder(null);
-
-        // Left: Available Chapters
-        JPanel leftPanel = new JPanel(new BorderLayout(0, 8));
-        leftPanel.setOpaque(false);
-        leftPanel.setBorder(BorderFactory.createCompoundBorder(
-                AppTheme.panelBorder(),
-                BorderFactory.createEmptyBorder(10, 10, 10, 10)
-        ));
-
-        JLabel leftHeader = AppTheme.subheadingLabel("فہرست اسباق (دستیاب اسباق)");
-        leftPanel.add(leftHeader, BorderLayout.NORTH);
-
-        chaptersModel = new DefaultListModel<>();
-        chaptersList = new JList<>(chaptersModel);
-        if (AppTheme.FONT_RTL != null) {
-            chaptersList.setFont(AppTheme.FONT_RTL);
-        } else {
-            chaptersList.setFont(AppTheme.FONT_BODY);
-        }
-        chaptersList.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        chaptersList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        chaptersList.setCellRenderer((list, value, index, isSelected, cellHasFocus) -> {
-            JLabel label = new JLabel();
-            if (value != null) {
-                label.setText((index + 1) + ". " + value.getTitle());
-            }
-            if (AppTheme.FONT_RTL != null) {
-                label.setFont(AppTheme.FONT_RTL);
-            } else {
-                label.setFont(AppTheme.FONT_BODY);
-            }
-            label.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-            label.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
-            if (isSelected) {
-                label.setBackground(AppTheme.ACCENT);
-                label.setForeground(java.awt.Color.WHITE);
-                label.setOpaque(true);
-            }
-            return label;
-        });
-
-        chaptersList.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && !refreshingChapterList) {
-                onChapterSelected();
-            }
-        });
-
-        JScrollPane chaptersScroll = new JScrollPane(chaptersList);
-        leftPanel.add(chaptersScroll, BorderLayout.CENTER);
-        chapterListStatusLabel = AppTheme.captionLabel(SELECT_CHAPTER);
-        chapterListStatusLabel.setFont(AppTheme.FONT_RTL.deriveFont(13f));
-        chapterListStatusLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        chapterListStatusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-        leftPanel.add(chapterListStatusLabel, BorderLayout.SOUTH);
-        splitPane.setLeftComponent(leftPanel);
-
-        // Right: Reading and Content
-        JPanel rightPanel = new JPanel(new BorderLayout(0, 10));
-        rightPanel.setOpaque(false);
-        rightPanel.setBorder(BorderFactory.createCompoundBorder(
-                AppTheme.panelBorder(),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
-
-        readingPane = new JTextPane() {
-            @Override
-            public boolean getScrollableTracksViewportWidth() {
-                return true;
-            }
-        };
-        readingPane.setEditable(false);
-        readingPane.setOpaque(false);
-        readingPane.setFont(AppTheme.FONT_RTL.deriveFont(16f));
-        readingPane.setForeground(AppTheme.TEXT_PRIMARY);
-        readingPane.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
-        readingPane.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        readingPane.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        readingPane.getAccessibleContext().setAccessibleName("سبق کا مطالعہ مواد");
-        showReadingMessage(SELECT_CHAPTER);
-
-        JScrollPane readingScrollPane = new JScrollPane(readingPane);
-        readingScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        readingScrollPane.setBorder(null);
-        readingScrollPane.setOpaque(false);
-        readingScrollPane.getViewport().setOpaque(false);
-        rightPanel.add(readingScrollPane, BorderLayout.CENTER);
-
-        // Glossary panel below reading content
-        JPanel glossaryPanel = new JPanel(new BorderLayout(0, 4));
-        glossaryPanel.setOpaque(false);
-        glossaryPanel.setBorder(BorderFactory.createTitledBorder("فرہنگ و لغت (واژگان سبق)"));
-
-        glossaryModel = new DefaultTableModel(new String[]{"فارسی واژہ (Persian Word)", "اردو معنی (Urdu Meaning)"}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-        glossaryTable = new JTable(glossaryModel);
-        glossaryTable.setFont(AppTheme.FONT_RTL);
-        glossaryTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        glossaryTable.setRowHeight(24);
-        glossaryTable.getAccessibleContext().setAccessibleName("سبق کی فرہنگ");
-        DefaultTableCellRenderer glossaryCell = new DefaultTableCellRenderer();
-        glossaryCell.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        glossaryCell.setHorizontalAlignment(SwingConstants.RIGHT);
-        glossaryTable.setDefaultRenderer(Object.class, glossaryCell);
-
-        JScrollPane glossaryScroll = new JScrollPane(glossaryTable);
-        glossaryScroll.setPreferredSize(new Dimension(400, 110));
-        glossaryPanel.add(glossaryScroll, BorderLayout.CENTER);
-
-        glossaryStatusLabel = AppTheme.captionLabel(" ");
-        glossaryStatusLabel.setFont(AppTheme.FONT_RTL.deriveFont(13f));
-        glossaryStatusLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        glossaryStatusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-        glossaryPanel.add(glossaryStatusLabel, BorderLayout.SOUTH);
-
-        rightPanel.add(glossaryPanel, BorderLayout.SOUTH);
-        splitPane.setRightComponent(rightPanel);
-        mainPanel.add(splitPane, BorderLayout.CENTER);
-
-        // Bottom Action Bar
-        JPanel bottomBar = new JPanel(new BorderLayout(8, 4));
-        bottomBar.setOpaque(false);
-
-        readingStatusLabel = AppTheme.captionLabel(" ");
-        bottomBar.add(readingStatusLabel, BorderLayout.WEST);
-
-        btnProceedToExercise = AppTheme.primaryButton("مشق حل کریں (Proceed to Exercises) ←");
-        if (AppTheme.FONT_RTL != null) {
-            btnProceedToExercise.setFont(AppTheme.FONT_RTL.deriveFont(java.awt.Font.BOLD, 13f));
-        } else {
-            btnProceedToExercise.setFont(AppTheme.FONT_BODY);
-        }
+        openChapter = AppTheme.primaryButton("سبق کھولیں");
+        openChapter.addActionListener(e -> openSelectedChapter());
+        openChapter.setEnabled(false);
+        btnProceedToExercise = AppTheme.primaryButton("مشق شروع کریں");
         btnProceedToExercise.setEnabled(false);
         btnProceedToExercise.addActionListener(e -> proceedToExercises());
-
-        bottomBar.add(btnProceedToExercise, BorderLayout.EAST);
-        exerciseStatusLabel = AppTheme.captionLabel(" ");
-        exerciseStatusLabel.setFont(AppTheme.FONT_RTL.deriveFont(13f));
-        exerciseStatusLabel.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        exerciseStatusLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-        bottomBar.add(exerciseStatusLabel, BorderLayout.SOUTH);
-        mainPanel.add(bottomBar, BorderLayout.SOUTH);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        actions.setOpaque(false);
+        actions.add(openChapter);
+        actions.add(btnProceedToExercise);
+        JPanel footer = new JPanel(new BorderLayout(10, 4));
+        footer.setOpaque(false);
+        footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_LIGHT));
+        footer.add(notices, BorderLayout.NORTH);
+        footer.add(actions, BorderLayout.WEST);
+        footer.add(btnBack, BorderLayout.EAST);
+        mainPanel.add(footer, BorderLayout.SOUTH);
+        showPage(false);
 
         if (!GraphicsEnvironment.isHeadless()) {
             frame = new JFrame("فارسی کی پہلی کتاب - مطالعہ اسباق (Learner Portal)");
@@ -307,6 +195,171 @@ public class LearnerChapterView implements Observer {
         }
     }
 
+    private static JLabel statusLabel(String text) {
+        JLabel label = AppTheme.captionLabel(text);
+        label.setHorizontalAlignment(SwingConstants.RIGHT);
+        label.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        return label;
+    }
+
+    private JPanel buildLibrary(Image artwork) {
+        chaptersModel = new DefaultListModel<>();
+        chaptersList = new JList<>(chaptersModel);
+        AppTheme.styleList(chaptersList);
+        chaptersList.setFont(AppTheme.FONT_RTL.deriveFont(23f));
+        chaptersList.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        chaptersList.setFixedCellHeight(62);
+        chaptersList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        chaptersList.getAccessibleContext().setAccessibleName("اسباق کی فہرست");
+        chaptersList.setCellRenderer(new DefaultListCellRenderer() {
+            @Override public java.awt.Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focused) {
+                Chapter chapter = (Chapter) value;
+                super.getListCellRendererComponent(list, chapter.getTitle(), index, selected, focused);
+                setHorizontalAlignment(SwingConstants.RIGHT);
+                setBorder(BorderFactory.createEmptyBorder(4, 16, 4, 16));
+                return this;
+            }
+        });
+        chaptersList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && !refreshingChapterList) onChapterSelected();
+        });
+        chaptersList.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "openChapter");
+        chaptersList.getActionMap().put("openChapter", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { openSelectedChapter(); }
+        });
+        chaptersList.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                int index = chaptersList.locationToIndex(e.getPoint());
+                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2 && index >= 0
+                        && chaptersList.getCellBounds(index, index).contains(e.getPoint())) openSelectedChapter();
+            }
+        });
+        JPanel list = new JPanel(new BorderLayout(0, 12));
+        list.setOpaque(false);
+        JLabel title = AppTheme.headingLabel("اسباق کی فہرست");
+        title.setHorizontalAlignment(SwingConstants.RIGHT);
+        list.add(title, BorderLayout.NORTH);
+        list.add(new JScrollPane(chaptersList), BorderLayout.CENTER);
+        return illustratedPage(list, artwork);
+    }
+
+    private static JPanel illustratedPage(JPanel content, Image artwork) {
+        JPanel page = new JPanel(new java.awt.GridBagLayout());
+        page.setOpaque(false);
+        JPanel cover = new JPanel() {
+            @Override protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (artwork == null) return;
+                double scale = Math.max((double)getWidth() / artwork.getWidth(this),
+                        (double)getHeight() / artwork.getHeight(this));
+                int w = (int)Math.ceil(artwork.getWidth(this) * scale);
+                int h = (int)Math.ceil(artwork.getHeight(this) * scale);
+                g.drawImage(artwork, (getWidth()-w)/2, (getHeight()-h)/2, w, h, this);
+            }
+        };
+        cover.setBackground(AppTheme.ACCENT);
+        java.awt.GridBagConstraints cell = new java.awt.GridBagConstraints();
+        cell.fill = java.awt.GridBagConstraints.BOTH;
+        cell.weighty = 1;
+        cell.weightx = 0.30;
+        cell.insets = new java.awt.Insets(0, 0, 0, 22);
+        page.add(cover, cell);
+        cell.weightx = 0.70;
+        cell.insets = new java.awt.Insets(0, 0, 0, 0);
+        content.setPreferredSize(new Dimension(1, 1));
+        content.setMinimumSize(new Dimension(1, 1));
+        page.add(content, cell);
+        return page;
+    }
+
+    private static JTextPane readingText() {
+        // Use the bundled Font object directly; it need not be installed on the lab computer.
+        StyledDocument document = new javax.swing.text.DefaultStyledDocument() {
+            @Override public java.awt.Font getFont(javax.swing.text.AttributeSet attributes) {
+                if (AppTheme.FONT_URDU_READING.equals(attributes.getAttribute(java.awt.font.TextAttribute.FONT))) {
+                    return AppTheme.FONT_URDU_READING;
+                }
+                return super.getFont(attributes);
+            }
+        };
+        JTextPane text = new JTextPane(document);
+        text.setEditable(false);
+        text.setOpaque(false);
+        text.setFont(AppTheme.FONT_RTL.deriveFont(21f));
+        text.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+        text.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        text.setForeground(AppTheme.TEXT_PRIMARY);
+        text.getAccessibleContext().setAccessibleName("سبق کا مطالعہ مواد");
+        return text;
+    }
+
+    private static final class ReadingPage extends JPanel implements Scrollable {
+        ReadingPage() { setLayout(new BoxLayout(this, BoxLayout.Y_AXIS)); setOpaque(false); }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int axis, int direction) { return 24; }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int axis, int direction) { return Math.max(24, r.height-24); }
+    }
+
+    private JPanel buildReader(Image artwork) {
+        JPanel right = new JPanel(new BorderLayout(0, 8));
+        right.setOpaque(false);
+        selectedChapterLabel = AppTheme.headingLabel("منتخب سبق");
+        selectedChapterLabel.setHorizontalAlignment(JLabel.RIGHT);
+        right.add(selectedChapterLabel, BorderLayout.NORTH);
+        readingPane = readingText();
+        followingSections = readingText();
+        followingSections.setVisible(false);
+        readingStatusLabel = statusLabel(" ");
+        glossaryPanel = new JPanel(new BorderLayout(0, 4));
+        glossaryPanel.setOpaque(false);
+        glossaryPanel.add(statusLabel("فرہنگ"), BorderLayout.NORTH);
+        glossaryModel = new DefaultTableModel(new String[]{"فارسی لفظ", "اردو معنی"}, 0) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+        };
+        glossaryTable = new JTable(glossaryModel);
+        AppTheme.styleTable(glossaryTable);
+        glossaryTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        glossaryTable.getAccessibleContext().setAccessibleName("سبق کی فرہنگ");
+        DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
+        renderer.setHorizontalAlignment(JLabel.RIGHT);
+        glossaryTable.setDefaultRenderer(Object.class, renderer);
+        JScrollPane glossaryScroll = new JScrollPane(glossaryTable);
+        glossaryScroll.setPreferredSize(new Dimension(100, 142));
+        glossaryPanel.add(glossaryScroll, BorderLayout.CENTER);
+        glossaryStatusLabel = statusLabel(" ");
+        glossaryPanel.add(glossaryStatusLabel, BorderLayout.SOUTH);
+        sections = new ReadingPage();
+        sections.add(readingPane);
+        sections.add(glossaryPanel);
+        sections.add(followingSections);
+        pageScroll = new JScrollPane(sections, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        pageScroll.getViewport().setBackground(AppTheme.BG_PAGE);
+        pageScroll.setBorder(null);
+        right.add(pageScroll, BorderLayout.CENTER);
+        showReadingMessage(SELECT_CHAPTER);
+        return illustratedPage(right, artwork);
+    }
+
+    private void openSelectedChapter() {
+        if (selectedChapterId == null) return;
+        showPage(true);
+        readingPane.requestFocusInWindow();
+    }
+
+    private void showPage(boolean reader) {
+        reading = reader;
+        pages.show(pageContainer, reader ? READER : LIBRARY);
+        openChapter.setVisible(!reader);
+        btnProceedToExercise.setVisible(reader);
+        btnBack.setText(reader ? "اسباق کی فہرست پر واپس جائیں" : "صفحۂ انتخاب پر واپس جائیں");
+        exerciseStatusLabel.setVisible(reader);
+        chapterListStatusLabel.setVisible(!reader || LOAD_ERROR.equals(chapterListStatusLabel.getText()));
+    }
+
     public void showPortal() {
         setVisible(true);
         loadChapters();
@@ -316,6 +369,7 @@ public class LearnerChapterView implements Observer {
         portalOpen = visible;
         if (!visible) {
             cancelChapterLoad();
+            cancelGlossaryLoad();
             cancelReadingLoad();
             resetExerciseAvailability();
         }
@@ -397,7 +451,9 @@ public class LearnerChapterView implements Observer {
 
     private void onChapterSelected() {
         Chapter chapter = chaptersList.getSelectedValue();
+        openChapter.setEnabled(chapter != null);
         if (chapter == null) {
+            showPage(false);
             cancelReadingLoad();
             cancelGlossaryLoad();
             resetExerciseAvailability();
@@ -471,27 +527,41 @@ public class LearnerChapterView implements Observer {
 
     private void displayReadingComponents(List<ChapterComponent> components) throws BadLocationException {
         readingPane.setText("");
-        StyledDocument document = readingPane.getStyledDocument();
+        followingSections.setText("");
+        readingPane.getDocument().putProperty(javax.swing.text.DefaultEditorKit.EndOfLineStringProperty, "\n");
+        followingSections.getDocument().putProperty(javax.swing.text.DefaultEditorKit.EndOfLineStringProperty, "\n");
+        JTextPane target = readingPane;
+        boolean hasReading = false;
         SimpleAttributeSet heading = new SimpleAttributeSet();
         StyleConstants.setBold(heading, true);
         StyleConstants.setForeground(heading, AppTheme.ACCENT);
 
+        SimpleAttributeSet urdu = new SimpleAttributeSet();
+        urdu.addAttribute(java.awt.font.TextAttribute.FONT, AppTheme.FONT_URDU_READING);
         for (ChapterComponent component : components) {
             if (component.getType() == ComponentType.GLOSSARY) {
+                target = followingSections;
                 continue;
             }
+            hasReading = true;
+            StyledDocument document = target.getStyledDocument();
             String content = component.getContent();
             if (content == null || content.trim().isEmpty()) {
                 content = NO_SECTION_TEXT;
             }
             document.insertString(document.getLength(), componentHeading(component.getType()) + "\n", heading);
-            document.insertString(document.getLength(), content + "\n\n", null);
+            document.insertString(document.getLength(), content + "\n\n",
+                    component.getType() == ComponentType.URDU_EXPLANATION ? urdu : null);
         }
 
-        if (document.getLength() == 0) {
+        if (!hasReading) {
             showReadingStatus(NO_READING);
         } else {
-            alignReadingText();
+            readingPane.setVisible(readingPane.getDocument().getLength() > 0);
+            followingSections.setVisible(followingSections.getDocument().getLength() > 0);
+            alignReadingText(readingPane);
+            alignReadingText(followingSections);
+            pageScroll.getVerticalScrollBar().setValue(0);
             readingStatusLabel.setText("سبق کا مواد دستیاب ہے۔");
         }
     }
@@ -502,16 +572,20 @@ public class LearnerChapterView implements Observer {
     }
 
     private void showReadingMessage(String message) {
+        followingSections.setVisible(false);
+        followingSections.setText("");
+        readingPane.setVisible(true);
         readingPane.setText(message);
-        alignReadingText();
+        alignReadingText(readingPane);
+        pageScroll.getVerticalScrollBar().setValue(0);
     }
 
-    private void alignReadingText() {
+    private static void alignReadingText(JTextPane pane) {
         SimpleAttributeSet attributes = new SimpleAttributeSet();
         StyleConstants.setAlignment(attributes, StyleConstants.ALIGN_RIGHT);
-        StyledDocument document = readingPane.getStyledDocument();
+        StyledDocument document = pane.getStyledDocument();
         document.setParagraphAttributes(0, document.getLength(), attributes, false);
-        readingPane.setCaretPosition(0);
+        pane.setCaretPosition(0);
     }
 
     private static String componentHeading(ComponentType type) {
@@ -660,11 +734,20 @@ public class LearnerChapterView implements Observer {
     }
 
     private void goBack() {
+        if (reading) {
+            showPage(false);
+            chaptersList.requestFocusInWindow();
+            return;
+        }
         setVisible(false);
         if (onBack != null) {
             onBack.run();
         }
     }
+
+    JTextPane getFollowingSections() { return followingSections; }
+    JButton getOpenChapterButton() { return openChapter; }
+    JButton getBackButton() { return btnBack; }
 
     // Getters for tests
     public JList<Chapter> getChaptersList() { return chaptersList; }
