@@ -33,7 +33,7 @@ public class ExerciseAttemptViewTest {
         dalFacade = new InMemoryDALFacade();
         dalFacade.addChapter(new Chapter(CH_ID, CH_TITLE));
         dalFacade.saveConfiguredTypes(CH_ID, Arrays.asList(ExerciseType.TRANSLATION, ExerciseType.PERSIAN_TYPING,
-                ExerciseType.VOCABULARY_MATCHING));
+                ExerciseType.VOCABULARY_MATCHING, ExerciseType.SENTENCE_COMPLETION));
 
         ChapterBO chapterBO = new ChapterBO(dalFacade);
         ChapterStructureBO structureBO = new ChapterStructureBO(dalFacade);
@@ -157,6 +157,35 @@ public class ExerciseAttemptViewTest {
             assertEquals("", view.getMatchingCombo(1).getSelectedItem());
             assertTrue(businessFacade.getLearnerResponse("matching").getMatchingPairs().isEmpty());
             assertTrue(businessFacade.getUnansweredQuestions().contains("matching"));
+            return null;
+        });
+    }
+
+    @Test
+    void displaysTheSavedIncompleteSentenceAndRestoresTheLearnersAnswer() throws Exception {
+        String firstSentence = "من هر روز ___ می‌نوشم.";
+        String secondSentence = "او به ___ می‌رود.";
+        Question first = new SentenceCompletionQuestion("fill-1", CH_ID, "خالی جگہ بھریں", 1,
+                firstSentence, "آب");
+        Question second = new SentenceCompletionQuestion("fill-2", CH_ID, "مناسب لفظ لکھیں", 2,
+                secondSentence, "مدرسه");
+        dalFacade.addQuestion(first);
+        dalFacade.addQuestion(second);
+
+        onEdt(() -> {
+            view.startAttemptForChapter(CH_ID, CH_TITLE);
+            assertEquals(firstSentence, view.getIncompleteSentenceArea().getText());
+            assertFalse(view.getIncompleteSentenceArea().isEditable());
+            assertFalse(view.getIncompleteSentenceArea().getComponentOrientation().isLeftToRight());
+            view.getCompletionTextField().setText("چای");
+
+            view.navigateNext();
+            assertEquals(secondSentence, view.getIncompleteSentenceArea().getText());
+            assertEquals("", view.getCompletionTextField().getText());
+
+            view.navigatePrevious();
+            assertEquals(firstSentence, view.getIncompleteSentenceArea().getText());
+            assertEquals("چای", view.getCompletionTextField().getText());
             return null;
         });
     }

@@ -77,6 +77,7 @@ public class ExerciseAttemptView implements Observer {
 
     // 3. Sentence Completion
     private JPanel completionPanel;
+    private JTextArea incompleteSentenceArea;
     private JTextField completionTextField;
 
     // 4. Translation
@@ -275,6 +276,18 @@ public class ExerciseAttemptView implements Observer {
         completionPanel.setLayout(new BoxLayout(completionPanel, BoxLayout.Y_AXIS));
         completionPanel.setOpaque(false);
         completionPanel.setBorder(BorderFactory.createTitledBorder("خالی جگہ پر کریں (Sentence Completion)"));
+
+        incompleteSentenceArea = new JTextArea(2, 40);
+        incompleteSentenceArea.setFont(AppTheme.FONT_RTL);
+        incompleteSentenceArea.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        incompleteSentenceArea.setLineWrap(true);
+        incompleteSentenceArea.setWrapStyleWord(true);
+        incompleteSentenceArea.setEditable(false);
+        incompleteSentenceArea.setBackground(AppTheme.BG_PAGE);
+        incompleteSentenceArea.setAlignmentX(Component.LEFT_ALIGNMENT);
+        incompleteSentenceArea.getAccessibleContext().setAccessibleName("ادھورا جملہ");
+        completionPanel.add(incompleteSentenceArea);
+        completionPanel.add(Box.createVerticalStrut(8));
 
         JLabel lblInstruction = new JLabel("خالی جگہ کے لیے مناسب فارسی لفظ یا فقرہ درج کریں:");
         if (AppTheme.FONT_RTL != null) {
@@ -536,6 +549,8 @@ public class ExerciseAttemptView implements Observer {
             matchingPanel.repaint();
             inputCardLayout.show(inputCardPanel, ExerciseType.VOCABULARY_MATCHING.name());
         } else if (type == ExerciseType.SENTENCE_COMPLETION) {
+            incompleteSentenceArea.setText(q.getIncompleteSentence());
+            incompleteSentenceArea.setCaretPosition(0);
             if (completionTextField != null) {
                 completionTextField.setText((savedResp != null && savedResp.getTypedAnswer() != null) ? savedResp.getTypedAnswer() : "");
             }
@@ -633,6 +648,7 @@ public class ExerciseAttemptView implements Observer {
     // Getters for tests
     public int getCurrentQuestionIndex() { return currentQuestionIndex; }
     public List<Question> getCurrentQuestions() { return currentQuestions; }
+    JTextArea getIncompleteSentenceArea() { return incompleteSentenceArea; }
     public JTextField getCompletionTextField() { return completionTextField; }
     public JTextField getTranslationTextField() { return translationTextField; }
     public JTextField getTypingTextField() { return typingTextField; }
