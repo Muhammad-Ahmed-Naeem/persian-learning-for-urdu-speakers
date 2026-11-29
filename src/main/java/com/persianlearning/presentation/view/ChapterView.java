@@ -215,6 +215,7 @@ public class ChapterView implements Observer {
         overview.setBackground(AppTheme.BG_PANEL);
         overview.add(inputPanel, BorderLayout.NORTH);
         tabs.setName("chapter.tabs");
+        AppTheme.styleWorkspaceTabs(tabs);
         tabs.addTab("Overview", overview);
         tabs.addTab("Structure", structureTab);
         tabs.addTab("Content", contentTab);

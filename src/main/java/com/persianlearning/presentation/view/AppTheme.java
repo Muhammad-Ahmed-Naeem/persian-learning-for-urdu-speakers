@@ -3,6 +3,7 @@ package com.persianlearning.presentation.view;
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.plaf.basic.BasicTabbedPaneUI;
 import java.awt.*;
 import java.io.IOException;
 import java.io.InputStream;
@@ -177,6 +178,41 @@ public class AppTheme {
                 overlay.dispose();
             }
         }
+    }
+
+    static void styleWorkspaceTabs(JTabbedPane tabs) {
+        tabs.setFont(FONT_BUTTON.deriveFont(15f));
+        tabs.setBackground(BG_PAGE);
+        tabs.setForeground(TEXT_PRIMARY);
+        tabs.setUI(new BasicTabbedPaneUI() {
+            @Override protected void installDefaults() {
+                super.installDefaults();
+                tabInsets = new Insets(8, 12, 8, 12);
+                selectedTabPadInsets = new Insets(0, 0, 0, 0);
+            }
+
+            @Override protected int calculateTabHeight(int placement, int index, int fontHeight) {
+                return Math.max(40, super.calculateTabHeight(placement, index, fontHeight));
+            }
+
+            @Override protected void paintTabBackground(Graphics g, int placement, int index,
+                    int x, int y, int width, int height, boolean selected) {
+                Graphics2D surface = (Graphics2D) g.create();
+                surface.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                boolean hover = index == getRolloverTab() && tabPane.isEnabledAt(index);
+                surface.setColor(selected ? ACCENT_LIGHT : hover ? BG_TABLE_ALT : BG_PAGE);
+                surface.fillRoundRect(x + 1, y + 2, width - 2, height - 3, 10, 10);
+                surface.dispose();
+            }
+
+            @Override protected void paintTabBorder(Graphics g, int placement, int index,
+                    int x, int y, int width, int height, boolean selected) {
+                if (selected) {
+                    g.setColor(ACCENT);
+                    g.fillRoundRect(x + 8, y + height - 4, width - 16, 3, 3, 3);
+                }
+            }
+        });
     }
 
     /** A styled text field. */
