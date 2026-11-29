@@ -117,8 +117,7 @@ public class GlossaryView implements Observer {
         if (chapterCombo == null) {
             return;
         }
-        Chapter selected = (Chapter) chapterCombo.getSelectedItem();
-        String keep = selected == null ? selectedChapterId : selected.getChapterId();
+        String keep = selectedChapterId;
         suppressChapterChoice = true;
         chapterCombo.removeAllItems();
         Chapter match = null;
@@ -137,16 +136,24 @@ public class GlossaryView implements Observer {
             if (currentChapterLabel != null) {
                 currentChapterLabel.setText("Glossary for: " + match.getTitle());
             }
-        } else if (keep != null) {
-            selectedChapterId = null;
-            if (tableModel != null) {
-                tableModel.setRowCount(0);
-            }
-            if (currentChapterLabel != null) {
-                currentChapterLabel.setText("No chapter selected");
-            }
+        } else {
+            chapterCombo.setSelectedIndex(-1);
+            clearChapterSelection();
         }
         suppressChapterChoice = false;
+        applyGlossaryState();
+    }
+
+    private void clearChapterSelection() {
+        selectedChapterId = null;
+        currentEntries = new ArrayList<>();
+        if (tableModel != null) {
+            tableModel.setRowCount(0);
+            currentChapterLabel.setText("No chapter selected");
+            persianField.setText("");
+            urduField.setText("");
+        }
+        entryState.unavailable();
         applyGlossaryState();
     }
 
@@ -200,7 +207,7 @@ public class GlossaryView implements Observer {
         if (addButton == null) {
             return;
         }
-        addButton.setEnabled(entryState.canCreate());
+        addButton.setEnabled(selectedChapterId != null && entryState.canCreate());
         editButton.setEnabled(entryState.canEdit());
         deleteButton.setEnabled(entryState.canDelete());
         closeButton.setEnabled(entryState.canGoBack());
@@ -285,6 +292,8 @@ public class GlossaryView implements Observer {
             Chapter selected = (Chapter) chapterCombo.getSelectedItem();
             if (selected != null) {
                 openForChapter(selected.getChapterId(), selected.getTitle());
+            } else {
+                clearChapterSelection();
             }
         });
         JPanel chooserRow = new JPanel(new BorderLayout(8, 0));
