@@ -17,7 +17,6 @@ import com.persianlearning.dto.AlternativeTranslation;
 import com.persianlearning.dto.SentenceCompletionQuestion;
 
 // DAO for tables alternative_completion (UC-07) and alternative_translation (UC-08)
-// Prototypes only - Member 3 and Member 4 will implement their respective methods
 public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
 
     private final IQuestionDAO questionDAO;
@@ -49,20 +48,53 @@ public class AlternativeAnswerMySQLDAO implements IAlternativeAnswerDAO {
 
     @Override
     public boolean addCompletion(AlternativeCompletion completion) {
-        // TODO: Member 3 implement insert into alternative_completion table
-        return false;
+        if (completion == null || completion.getAltId() == null || completion.getAltId().trim().isEmpty()
+                || completion.getQuestionId() == null || completion.getQuestionId().trim().isEmpty()
+                || completion.getAlternativeText() == null || completion.getAlternativeText().trim().isEmpty()) {
+            return false;
+        }
+        String sql = "INSERT INTO alternative_completion (alt_id, question_id, alternative_text, order_index) VALUES (?, ?, ?, ?)";
+        try (Connection connection = MySQLConnectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, completion.getAltId().trim());
+            statement.setString(2, completion.getQuestionId().trim());
+            statement.setString(3, completion.getAlternativeText());
+            statement.setInt(4, completion.getOrderIndex());
+            return statement.executeUpdate() == 1;
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not add the sentence-completion alternative.", failure);
+        }
     }
 
     @Override
     public boolean deleteCompletion(String altId) {
-        // TODO: Member 3 implement delete from alternative_completion by altId
-        return false;
+        if (altId == null || altId.trim().isEmpty()) {
+            return false;
+        }
+        String sql = "DELETE FROM alternative_completion WHERE alt_id = ?";
+        try (Connection connection = MySQLConnectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, altId.trim());
+            return statement.executeUpdate() > 0;
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not delete sentence-completion alternatives.", failure);
+        }
     }
 
     @Override
     public boolean deleteCompletionsByQuestionId(String questionId) {
-        // TODO: Member 3 implement delete all alternatives for questionId
-        return false;
+        if (questionId == null || questionId.trim().isEmpty()) {
+            return false;
+        }
+        String sql = "DELETE FROM alternative_completion WHERE question_id = ?";
+        try (Connection connection = MySQLConnectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, questionId.trim());
+            statement.executeUpdate();
+            return true;
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not delete sentence-completion alternatives.", failure);
+        }
     }
 
     // UC-08: Translation alternatives (Member 4)

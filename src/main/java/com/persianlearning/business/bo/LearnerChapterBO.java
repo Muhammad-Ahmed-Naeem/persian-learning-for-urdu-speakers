@@ -28,8 +28,10 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: FR-LC-02 get chapter metadata by identifier
     public Chapter getChapter(String chapterId) {
-        // TODO: UC-10 implement chapter retrieval and validation
-        return null;
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return null;
+        }
+        return dalFacade.getChapterById(chapterId.trim());
     }
 
     // UC-10: FR-LC-03 and FR-LC-04 present chapter components in administrator configured order
@@ -55,8 +57,10 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: get active exercise types configured for chapter
     public List<ExerciseType> getConfiguredTypes(String chapterId) {
-        // TODO: UC-10 fetch configured exercise types from dalFacade
-        return Collections.emptyList();
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return dalFacade.getConfiguredTypes(chapterId.trim());
     }
 
     // Notifies observers when chapter list changes or updates occur
