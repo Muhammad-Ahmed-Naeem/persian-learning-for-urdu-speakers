@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit;
 
 import javax.swing.SwingUtilities;
 
+import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.bo.LearnerChapterBO;
 import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.dal.exception.DataAccessException;
@@ -26,14 +27,17 @@ class LearnerChapterListTest {
     private static final String LOAD_ERROR = "اسباق لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔";
 
     private final ChapterStorage storage = new ChapterStorage();
+    private BusinessFacade facade;
     private LearnerChapterView view;
 
     @BeforeEach
     void setUp() throws Exception {
         view = onEdt(() -> {
             LearnerChapterView learner = new LearnerChapterView();
-            learner.setBusinessFacade(new BusinessFacade(null, null, null, null, null, null, null,
-                    null, null, null, new LearnerChapterBO(storage), null));
+            facade = new BusinessFacade(new ChapterBO(storage), null, null, null, null, null, null,
+                    null, null, null, new LearnerChapterBO(storage), null);
+            learner.setBusinessFacade(facade);
+            facade.addChapterObserver(learner);
             return learner;
         });
     }
@@ -76,6 +80,23 @@ class LearnerChapterListTest {
         openAndAwaitStatus(LOAD_ERROR);
 
         assertTrue(onEdt(() -> view.getChaptersModel().isEmpty()));
+    }
+
+    @Test
+    void creatingAChapterRefreshesTheOpenLearnerPortal() throws Exception {
+        openAndAwaitStatus(NO_CHAPTERS);
+        CountDownLatch refreshed = new CountDownLatch(1);
+        onEdt(() -> {
+            view.getStatusLabel().addPropertyChangeListener("text", event -> {
+                if (SELECT_CHAPTER.equals(event.getNewValue())) {
+                    refreshed.countDown();
+                }
+            });
+            assertTrue(facade.createChapter("New chapter").isValid());
+            return null;
+        });
+        assertTrue(refreshed.await(5, TimeUnit.SECONDS));
+        assertEquals("New chapter", onEdt(() -> view.getChaptersModel().getElementAt(0).getTitle()));
     }
 
     @Test

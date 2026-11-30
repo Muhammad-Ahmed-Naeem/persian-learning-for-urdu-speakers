@@ -57,7 +57,7 @@ public class ExerciseAttemptViewTest {
         LearnerChapterBO learnerChapterBO = new LearnerChapterBO(dalFacade);
         EvaluationBO evaluationBO = new EvaluationBO(dalFacade);
         ExerciseAttemptBO exerciseAttemptBO = new ExerciseAttemptBO(dalFacade, evaluationBO);
-        ExerciseResultBO exerciseResultBO = new ExerciseResultBO(dalFacade);
+        ExerciseResultBO exerciseResultBO = new ExerciseResultBO();
 
         businessFacade = new BusinessFacade(
                 chapterBO, structureBO, contentBO, glossaryBO,

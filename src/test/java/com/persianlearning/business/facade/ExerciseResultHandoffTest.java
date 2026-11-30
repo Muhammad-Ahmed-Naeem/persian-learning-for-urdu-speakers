@@ -65,7 +65,7 @@ class ExerciseResultHandoffTest {
 
     private static IBusinessFacade facadeFor(ExerciseAttemptBO attempt) {
         return new BusinessFacade(null, null, null, null, null, null, null, null, null,
-                null, null, attempt, new ExerciseResultBO(null));
+                null, null, attempt, new ExerciseResultBO());
     }
 
     static ExerciseResultDTO sampleResult() {

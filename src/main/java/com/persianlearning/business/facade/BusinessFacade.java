@@ -238,20 +238,6 @@ public class BusinessFacade implements IBusinessFacade {
     }
 
     @Override
-    public void addLearnerChapterObserver(Observer observer) {
-        if (learnerChapterBO != null) {
-            learnerChapterBO.addObserver(observer);
-        }
-    }
-
-    @Override
-    public void removeLearnerChapterObserver(Observer observer) {
-        if (learnerChapterBO != null) {
-            learnerChapterBO.removeObserver(observer);
-        }
-    }
-
-    @Override
     public void addExerciseAttemptObserver(Observer observer) {
         if (exerciseAttemptBO != null) {
             exerciseAttemptBO.addObserver(observer);

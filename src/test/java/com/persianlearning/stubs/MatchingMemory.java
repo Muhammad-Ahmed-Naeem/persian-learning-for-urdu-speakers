@@ -419,19 +419,4 @@ public class MatchingMemory implements IDALFacade {
     public List<com.persianlearning.dto.AlternativePersianTyping> loadPersianTypingAlternatives(String questionId) {
         return Collections.emptyList();
     }
-
-    // UC-12 stubs
-    @Override
-    public void saveResultSummary(com.persianlearning.dto.ExerciseResultDTO result) {
-    }
-
-    @Override
-    public com.persianlearning.dto.ExerciseResultDTO getLatestResultByChapter(String chapterId) {
-        return null;
-    }
-
-    @Override
-    public String getModelAnswerExplanation(String questionId) {
-        return "";
-    }
 }

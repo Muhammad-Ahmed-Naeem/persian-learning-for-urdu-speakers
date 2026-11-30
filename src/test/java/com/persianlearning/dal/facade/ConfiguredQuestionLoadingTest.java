@@ -90,7 +90,7 @@ class ConfiguredQuestionLoadingTest {
                 throw failure;
             }
         };
-        DALFacade facade = new DALFacade(null, null, null, null, null, null, null, null, learnerDao, null, null);
+        DALFacade facade = new DALFacade(null, null, null, null, null, null, null, null, learnerDao, null);
         LearnerChapterBO learner = new LearnerChapterBO(facade);
 
         assertTrue(learner.hasQuestions(CHAPTER_ID));
@@ -99,7 +99,7 @@ class ConfiguredQuestionLoadingTest {
 
     private static DALFacade facadeUsing(ConfiguredQuestionSource source) {
         return new DALFacade(null, null, null, null, null, null, null, null,
-                new LearnerChapterMySQLDAO(), source, null);
+                new LearnerChapterMySQLDAO(), source);
     }
 
     private static Question question(String id, String chapterId, ExerciseType type, int order) {

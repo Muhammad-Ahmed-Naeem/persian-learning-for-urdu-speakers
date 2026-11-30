@@ -30,8 +30,6 @@ import com.persianlearning.dto.MatchingPair;
 import com.persianlearning.dto.MatchingPairDTO;
 import com.persianlearning.dto.McqOptionDTO;
 import com.persianlearning.dto.Question;
-import com.persianlearning.patterns.observer.Observable;
-import com.persianlearning.patterns.observer.Observer;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -52,7 +50,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 // UC-11 View: Attempt a Chapter Exercise UI
-public class ExerciseAttemptView implements Observer {
+public class ExerciseAttemptView {
 
     private static final Logger LOGGER = Logger.getLogger(ExerciseAttemptView.class.getName());
     private static final String SUBMISSION_ERROR = "مشق کا نتیجہ تیار نہیں ہو سکا۔ دوبارہ کوشش کریں۔";
@@ -825,7 +823,4 @@ public class ExerciseAttemptView implements Observer {
     public JButton getSubmitButton() { return btnSubmit; }
     public JLabel getStatusLabel() { return statusLabel; }
 
-    @Override
-    public void update(Observable subject) {
-    }
 }

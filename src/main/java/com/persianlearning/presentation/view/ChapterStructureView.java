@@ -41,7 +41,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -267,61 +266,6 @@ public class ChapterStructureView implements Observer {
         return !GraphicsEnvironment.isHeadless() && JOptionPane.showOptionDialog(frame, selectionPanel,
                 "Select a Chapter to Configure", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
                 null, new Object[] {"Open", "Cancel"}, "Open") == 0;
-    }
-
-    private Chapter chooseChapter(List<Chapter> choices) {
-        JComboBox<Chapter> chapters = new JComboBox<>(choices.toArray(new Chapter[0]));
-        chapters.setName("structure.chapterChoice");
-        chapters.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        chapters.setPreferredSize(new Dimension(560, 34));
-        chapters.setMaximumRowCount(10);
-        Map<String, Integer> titleCounts = new HashMap<>();
-        for (Chapter chapter : choices) {
-            titleCounts.put(chapter.getTitle(), titleCounts.getOrDefault(chapter.getTitle(), 0) + 1);
-        }
-        chapters.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(
-                    JList<?> source, Object value, int index, boolean selected, boolean focused) {
-                JLabel label = (JLabel) super.getListCellRendererComponent(
-                        source, value, index, selected, focused);
-                label.putClientProperty("html.disable", Boolean.TRUE);
-                if (value instanceof Chapter) {
-                    Chapter chapter = (Chapter) value;
-                    String title = chapter.getTitle();
-                    String displayTitle;
-                    if (title == null || title.trim().isEmpty()) {
-                        displayTitle = "Untitled chapter";
-                    } else {
-                        displayTitle = title;
-                    }
-
-                    if (titleCounts.getOrDefault(title, 0) > 1) {
-                        displayTitle = displayTitle + " (" + chapter.getChapterId() + ")";
-                    }
-                    label.setText(displayTitle);
-                }
-                return label;
-            }
-        });
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
-        panel.setName("structure.chapterSelection");
-        JLabel label = new JLabel("Select an existing chapter to configure its structure:");
-        label.setLabelFor(chapters);
-        panel.add(label, BorderLayout.NORTH);
-        panel.add(chapters, BorderLayout.CENTER);
-        if (confirmChapterSelection(panel)) {
-            return (Chapter) chapters.getSelectedItem();
-        } else {
-            return null;
-        }
-    }
-
-    private void showSelectionMessage(String message) {
-        displayMessage(message);
-        if (!GraphicsEnvironment.isHeadless()) {
-            JOptionPane.showMessageDialog(frame, message, "Chapter Selection", JOptionPane.INFORMATION_MESSAGE);
-        }
     }
 
     private void ensureEditor() {

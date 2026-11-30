@@ -6,7 +6,6 @@ import com.persianlearning.dto.AlternativePersianTyping;
 import com.persianlearning.dto.AlternativeTranslation;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
-import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.MatchingPair;
@@ -642,23 +641,5 @@ public class InMemoryDALFacade implements IDALFacade {
     @Override
     public List<AlternativePersianTyping> loadPersianTypingAlternatives(String questionId) {
         return getPersianTypingsByQuestionId(questionId);
-    }
-
-    // UC-12: Exercise Result and Corrective Feedback Stubs
-    private ExerciseResultDTO latestStubResult;
-
-    @Override
-    public void saveResultSummary(ExerciseResultDTO result) {
-        this.latestStubResult = result;
-    }
-
-    @Override
-    public ExerciseResultDTO getLatestResultByChapter(String chapterId) {
-        return latestStubResult;
-    }
-
-    @Override
-    public String getModelAnswerExplanation(String questionId) {
-        return "";
     }
 }

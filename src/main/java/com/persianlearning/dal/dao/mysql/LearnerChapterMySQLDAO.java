@@ -1,6 +1,8 @@
 package com.persianlearning.dal.dao.mysql;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,8 +30,19 @@ public class LearnerChapterMySQLDAO implements ILearnerChapterDAO {
 
     @Override
     public Chapter getChapterById(String chapterId) {
-        // TODO: UC-10 implement SQL query to fetch chapter by ID
-        return null;
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return null;
+        }
+        String sql = "SELECT chapter_id, title FROM chapter WHERE chapter_id = ?";
+        try (Connection connection = MySQLConnectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, chapterId.trim());
+            try (ResultSet row = statement.executeQuery()) {
+                return row.next() ? new Chapter(row.getString("chapter_id"), row.getString("title")) : null;
+            }
+        } catch (SQLException failure) {
+            throw new DataAccessException("Could not load the learner chapter.", failure);
+        }
     }
 
     @Override

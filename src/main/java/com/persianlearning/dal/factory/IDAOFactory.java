@@ -24,5 +24,4 @@ public interface IDAOFactory {
     // Iteration 3 DAOs
     com.persianlearning.dal.dao.ILearnerChapterDAO createLearnerChapterDAO();
     com.persianlearning.dal.dao.IExerciseAttemptDAO createExerciseAttemptDAO();
-    com.persianlearning.dal.dao.IExerciseResultDAO createExerciseResultDAO();
 }

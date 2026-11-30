@@ -156,7 +156,7 @@ public class EvaluationBOTest {
         int answered = selected == 0 ? 0 : 1;
         ExerciseResultDTO result = new ExerciseResultDTO(CH_ID, CH_TITLE, score, 1,
                 answered, 1 - answered, Collections.singletonList(feedback));
-        String[] row = new ExerciseResultBO(dalFacade).buildFeedbackRows(result).get(0);
+        String[] row = new ExerciseResultBO().buildFeedbackRows(result).get(0);
         assertEquals(label, row[6]);
         assertEquals(label, row[7]);
     }

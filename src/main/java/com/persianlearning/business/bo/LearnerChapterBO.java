@@ -8,12 +8,10 @@ import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.GlossaryEntry;
-import com.persianlearning.patterns.observer.Observable;
-import com.persianlearning.patterns.observer.Observer;
 
 // UC-10 BO: Browse, Select, and Read a Chapter
 // Responsible for exposing chapter list ordered reading components and glossary to learner
-public class LearnerChapterBO extends Observable {
+public class LearnerChapterBO {
 
     private final IDALFacade dalFacade;
 
@@ -28,8 +26,10 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: FR-LC-02 get chapter metadata by identifier
     public Chapter getChapter(String chapterId) {
-        // TODO: UC-10 implement chapter retrieval and validation
-        return null;
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return null;
+        }
+        return dalFacade.getChapterById(chapterId.trim());
     }
 
     // UC-10: FR-LC-03 and FR-LC-04 present chapter components in administrator configured order
@@ -55,17 +55,9 @@ public class LearnerChapterBO extends Observable {
 
     // UC-10: get active exercise types configured for chapter
     public List<ExerciseType> getConfiguredTypes(String chapterId) {
-        // TODO: UC-10 fetch configured exercise types from dalFacade
-        return Collections.emptyList();
-    }
-
-    // Notifies observers when chapter list changes or updates occur
-    public void publishUpdates() {
-        notifyObservers();
-    }
-
-    @Override
-    protected void dispatch(Observer observer) {
-        observer.update(this);
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return dalFacade.getConfiguredTypes(chapterId.trim());
     }
 }
