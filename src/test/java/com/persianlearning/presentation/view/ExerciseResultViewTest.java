@@ -141,7 +141,7 @@ class ExerciseResultViewTest {
     @Test
     void missingResultLeavesTheTableEmptyAndExplainsWhatToDo() throws Exception {
         // Arrange
-        ExerciseResultBO results = new ExerciseResultBO(null);
+        ExerciseResultBO results = new ExerciseResultBO();
         ExerciseResultView view = viewFor(results);
 
         // Act
@@ -160,7 +160,7 @@ class ExerciseResultViewTest {
     @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
     void unreadableSubmittedResultShowsRetryMessage(boolean invalidScore) throws Exception {
         ExerciseResultDTO submitted = sampleResult();
-        ExerciseResultBO results = new ExerciseResultBO(null);
+        ExerciseResultBO results = new ExerciseResultBO();
         results.setResult(submitted);
         ExerciseResultView view = viewFor(results);
         onEdt(() -> {
@@ -196,7 +196,7 @@ class ExerciseResultViewTest {
     @Test
     void returnButtonClearsTheResultAndCallsTheChapterNavigation() throws Exception {
         // Arrange
-        ExerciseResultBO results = new ExerciseResultBO(null);
+        ExerciseResultBO results = new ExerciseResultBO();
         results.setResult(sampleResult());
         ExerciseResultView view = viewFor(results);
         AtomicInteger returns = new AtomicInteger();

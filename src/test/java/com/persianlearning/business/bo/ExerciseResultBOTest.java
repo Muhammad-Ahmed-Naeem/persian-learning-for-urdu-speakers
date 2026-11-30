@@ -10,7 +10,6 @@ import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.QuestionResultDTO;
 import com.persianlearning.dto.QuestionStatus;
-import com.persianlearning.stubs.InMemoryDALFacade;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,8 +23,7 @@ class ExerciseResultBOTest {
     @Test
     void preparesOverallScoreQuestionScoresAndPreservedAnswers() {
         // Arrange
-        RecordingStore store = new RecordingStore();
-        ExerciseResultBO bo = new ExerciseResultBO(store);
+        ExerciseResultBO bo = new ExerciseResultBO();
         ExerciseResultDTO result = mixedResult();
 
         // Act
@@ -59,8 +57,6 @@ class ExerciseResultBOTest {
         assertEquals("الفاظ اور ان کی ترتیب ملنے پر نمبر ملے۔", rows.get(3)[7]);
         assertEquals("حروف میں جتنا کم فرق ہو، اتنے زیادہ نمبر ملتے ہیں۔", rows.get(4)[7]);
         assertEquals("کتاب", rows.get(4)[2]);
-        assertEquals(0, store.writes);
-        assertEquals(0, store.reads);
     }
 
     @Test
@@ -81,7 +77,7 @@ class ExerciseResultBOTest {
     @Test
     void missingResultIsRejectedAndNothingIsStored() {
         // Arrange
-        ExerciseResultBO bo = new ExerciseResultBO(null);
+        ExerciseResultBO bo = new ExerciseResultBO();
 
         // Act
         ResultNotAvailableException error = assertThrows(ResultNotAvailableException.class, () -> bo.setResult(null));
@@ -95,7 +91,7 @@ class ExerciseResultBOTest {
     @Test
     void inconsistentResultDoesNotReplaceTheCompletedResult() {
         // Arrange
-        ExerciseResultBO bo = new ExerciseResultBO(null);
+        ExerciseResultBO bo = new ExerciseResultBO();
         ExerciseResultDTO completed = mixedResult();
         bo.setResult(completed);
         ExerciseResultDTO broken = mixedResult();
@@ -112,7 +108,7 @@ class ExerciseResultBOTest {
     @Test
     void scoreOutsideZeroToOneHundredIsRejected() {
         // Arrange
-        ExerciseResultBO bo = new ExerciseResultBO(null);
+        ExerciseResultBO bo = new ExerciseResultBO();
         ExerciseResultDTO result = mixedResult();
         result.getQuestionResults().get(0).setScore(101.0);
         result.setOverallScore(56.075);
@@ -129,7 +125,7 @@ class ExerciseResultBOTest {
     @Test
     void clearingTheResultDropsItFromMemory() {
         // Arrange
-        ExerciseResultBO bo = new ExerciseResultBO(null);
+        ExerciseResultBO bo = new ExerciseResultBO();
         bo.setResult(mixedResult());
 
         // Act
@@ -153,22 +149,5 @@ class ExerciseResultBOTest {
                         "کتاب", "کتاب", 80.0, QuestionStatus.SIMILARITY_BASED, "LEVENSHTEIN"));
         double overall = (100.0 + 0.0 + 0.0 + 75.5 + 80.0) / 5.0;
         return new ExerciseResultDTO("chapter-1", "سبق اول", overall, 5, 4, 1, questions);
-    }
-
-    private static class RecordingStore extends InMemoryDALFacade {
-        private int writes;
-        private int reads;
-
-        @Override
-        public void saveResultSummary(ExerciseResultDTO result) {
-            writes++;
-            super.saveResultSummary(result);
-        }
-
-        @Override
-        public ExerciseResultDTO getLatestResultByChapter(String chapterId) {
-            reads++;
-            return super.getLatestResultByChapter(chapterId);
-        }
     }
 }

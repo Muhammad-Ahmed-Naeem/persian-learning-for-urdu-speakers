@@ -21,9 +21,7 @@ import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dal.dao.ILearnerChapterDAO;
 import com.persianlearning.dal.dao.IExerciseAttemptDAO;
-import com.persianlearning.dal.dao.IExerciseResultDAO;
 import com.persianlearning.dto.AlternativePersianTyping;
-import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.MatchingPair;
 import com.persianlearning.dto.McqOption;
@@ -44,7 +42,6 @@ public class DALFacade implements IDALFacade {
 
     private ILearnerChapterDAO learnerChapterDAO;
     private IExerciseAttemptDAO exerciseAttemptDAO;
-    private IExerciseResultDAO exerciseResultDAO;
 
     public DALFacade(IChapterDAO c, IChapterComponentDAO cc, IGlossaryEntryDAO g) {
         this.chapterDAO = c;
@@ -68,11 +65,10 @@ public class DALFacade implements IDALFacade {
     public DALFacade(IChapterDAO c, IChapterComponentDAO cc, IGlossaryEntryDAO g,
                      IQuestionDAO q, IMcqOptionDAO mo, IMatchingPairDAO mp,
                      IAlternativeAnswerDAO aa, IExerciseConfigDAO ec,
-                     ILearnerChapterDAO lc, IExerciseAttemptDAO ea, IExerciseResultDAO er) {
+                     ILearnerChapterDAO lc, IExerciseAttemptDAO ea) {
         this(c, cc, g, q, mo, mp, aa, ec);
         this.learnerChapterDAO = lc;
         this.exerciseAttemptDAO = ea;
-        this.exerciseResultDAO = er;
     }
 
     @Override
@@ -628,29 +624,5 @@ public class DALFacade implements IDALFacade {
             return exerciseAttemptDAO.loadPersianTypingAlternatives(questionId);
         }
         return getPersianTypingsByQuestionId(questionId);
-    }
-
-    // UC-12: Exercise Result and Corrective Feedback Access
-    @Override
-    public void saveResultSummary(ExerciseResultDTO result) {
-        if (exerciseResultDAO != null) {
-            exerciseResultDAO.saveResultSummary(result);
-        }
-    }
-
-    @Override
-    public ExerciseResultDTO getLatestResultByChapter(String chapterId) {
-        if (exerciseResultDAO != null) {
-            return exerciseResultDAO.getLatestResultByChapter(chapterId);
-        }
-        return null;
-    }
-
-    @Override
-    public String getModelAnswerExplanation(String questionId) {
-        if (exerciseResultDAO != null) {
-            return exerciseResultDAO.getModelAnswerExplanation(questionId);
-        }
-        return "";
     }
 }

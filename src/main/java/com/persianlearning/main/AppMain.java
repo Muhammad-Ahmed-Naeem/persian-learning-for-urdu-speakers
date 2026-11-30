@@ -68,7 +68,7 @@ public class AppMain {
             IDALFacade dalFacade = new DALFacade(
                     chapterDAO, componentDAO, glossaryDAO,
                     questionDAO, mcqOptionDAO, matchingPairDAO, alternativeAnswerDAO, exerciseConfigDAO,
-                    factory.createLearnerChapterDAO(), factory.createExerciseAttemptDAO(), null
+                    factory.createLearnerChapterDAO(), factory.createExerciseAttemptDAO()
             );
 
             // 2. Business Objects (encapsulated in BLL)
@@ -88,7 +88,7 @@ public class AppMain {
             LearnerChapterBO learnerChapterBO = new LearnerChapterBO(dalFacade);
             EvaluationBO evaluationBO = new EvaluationBO(dalFacade);
             ExerciseAttemptBO exerciseAttemptBO = new ExerciseAttemptBO(dalFacade, evaluationBO);
-            ExerciseResultBO exerciseResultBO = new ExerciseResultBO(dalFacade);
+            ExerciseResultBO exerciseResultBO = new ExerciseResultBO();
 
             // 3. Business Facade (Sole entry point from Presentation to Business Logic Layer)
             IBusinessFacade businessFacade = new BusinessFacade(
@@ -174,8 +174,6 @@ public class AppMain {
             businessFacade.addSentenceObserver(sentenceCompletionView);
             businessFacade.addTranslationObserver(translationView);
             businessFacade.addPersianTypingObserver(persianTypingView);
-            businessFacade.addLearnerChapterObserver(learnerChapterView);
-            businessFacade.addExerciseAttemptObserver(exerciseAttemptView);
             businessFacade.addExerciseResultObserver(exerciseResultView);
 
             businessFacade.publishChapters();

@@ -8,12 +8,10 @@ import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.GlossaryEntry;
-import com.persianlearning.patterns.observer.Observable;
-import com.persianlearning.patterns.observer.Observer;
 
 // UC-10 BO: Browse, Select, and Read a Chapter
 // Responsible for exposing chapter list ordered reading components and glossary to learner
-public class LearnerChapterBO extends Observable {
+public class LearnerChapterBO {
 
     private final IDALFacade dalFacade;
 
@@ -61,15 +59,5 @@ public class LearnerChapterBO extends Observable {
             return Collections.emptyList();
         }
         return dalFacade.getConfiguredTypes(chapterId.trim());
-    }
-
-    // Notifies observers when chapter list changes or updates occur
-    public void publishUpdates() {
-        notifyObservers();
-    }
-
-    @Override
-    protected void dispatch(Observer observer) {
-        observer.update(this);
     }
 }

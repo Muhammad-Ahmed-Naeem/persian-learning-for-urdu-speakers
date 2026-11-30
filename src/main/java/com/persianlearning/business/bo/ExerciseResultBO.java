@@ -7,7 +7,6 @@ import java.util.Locale;
 import com.persianlearning.business.exception.IncompleteResultException;
 import com.persianlearning.business.exception.InvalidScoreException;
 import com.persianlearning.business.exception.ResultNotAvailableException;
-import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.QuestionResultDTO;
@@ -29,12 +28,7 @@ public class ExerciseResultBO extends Observable {
             "اسکور 0 سے 100 کے درمیان نہیں، اس لیے نتیجہ نہیں دکھایا جا سکتا۔ مشق دوبارہ جمع کروائیں۔ "
                     + "(A score is outside 0 to 100, so the result cannot be shown. Submit the exercise again.)";
 
-    private final IDALFacade dalFacade;
     private ExerciseResultDTO currentResult;
-
-    public ExerciseResultBO(IDALFacade dalFacade) {
-        this.dalFacade = dalFacade;
-    }
 
     // UC-12: receive completed evaluation result from UC-11 and notify observers
     public void setResult(ExerciseResultDTO result) {

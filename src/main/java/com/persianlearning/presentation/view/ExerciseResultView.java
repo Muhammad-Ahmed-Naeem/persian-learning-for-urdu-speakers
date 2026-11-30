@@ -382,7 +382,7 @@ public class ExerciseResultView implements Observer {
 
     // UC-12: fill the banner and table only after the result is complete
     public void displayResult(ExerciseResultDTO result) {
-        ExerciseResultBO presenter = new ExerciseResultBO(null);
+        ExerciseResultBO presenter = new ExerciseResultBO();
         String summary = presenter.getFormattedSummary(result);
         List<String[]> rows = presenter.buildFeedbackRows(result);
 

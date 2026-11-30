@@ -38,8 +38,6 @@ public interface IBusinessFacade {
     void addTranslationObserver(Observer observer);
     void addPersianTypingObserver(Observer observer);
     void removePersianTypingObserver(Observer observer);
-    void addLearnerChapterObserver(Observer observer);
-    void removeLearnerChapterObserver(Observer observer);
     void addExerciseAttemptObserver(Observer observer);
     void removeExerciseAttemptObserver(Observer observer);
     void addExerciseResultObserver(Observer observer);
