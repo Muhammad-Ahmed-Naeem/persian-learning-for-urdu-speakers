@@ -265,7 +265,7 @@ public class ChapterStructureView implements Observer {
     // Protected rakha hai so tests can control the dialog response.
     protected boolean confirmChapterSelection(JPanel selectionPanel) {
         return !GraphicsEnvironment.isHeadless() && JOptionPane.showOptionDialog(frame, selectionPanel,
-                "Select Chapter - UC-02", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
+                "Select a Chapter to Configure", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
                 null, new Object[] {"Open", "Cancel"}, "Open") == 0;
     }
 
@@ -333,16 +333,6 @@ public class ChapterStructureView implements Observer {
         editorPanel.setBackground(AppTheme.BG_PAGE);
         editorPanel.setPreferredSize(new Dimension(900, 560));
  
-        JPanel heading = new JPanel(new BorderLayout(0, 0));
-        heading.setBackground(AppTheme.ACCENT_LIGHT);
-        heading.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-            BorderFactory.createEmptyBorder(12, 20, 12, 20)
-        ));
-
-        JPanel headingText = new JPanel(new GridLayout(4, 1, 0, 4));
-        headingText.setOpaque(false);
-
         JLabel titleLbl = new JLabel("Configure Chapter Structure");
         titleLbl.setFont(AppTheme.FONT_TITLE);
         titleLbl.setForeground(AppTheme.ACCENT);
@@ -356,8 +346,6 @@ public class ChapterStructureView implements Observer {
         hintLbl.setFont(AppTheme.FONT_SMALL);
         hintLbl.setForeground(AppTheme.TEXT_SECONDARY);
 
-        headingText.add(titleLbl);
-        headingText.add(chapterLabel);
         chapterChooser = new JComboBox<Chapter>();
         chapterChooser.setName("structure.chapterChooser");
         chapterChooser.setRenderer(new DefaultListCellRenderer() {
@@ -373,21 +361,21 @@ public class ChapterStructureView implements Observer {
             }
         });
         chapterChooser.addActionListener(event -> chooseNotifiedChapter());
-        headingText.add(chapterChooser);
-        headingText.add(hintLbl);
 
         cancelButton = AppTheme.backButton();
         cancelButton.setName("structure.cancel");
-        JPanel backSlot = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        backSlot.setOpaque(false);
-        backSlot.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 16));
-        backSlot.add(cancelButton);
+        JPanel heading = AppTheme.adminHeader(titleLbl, chapterLabel, cancelButton);
+        JPanel tools = new JPanel(new BorderLayout(0, 2));
+        tools.setOpaque(false);
+        tools.setBorder(BorderFactory.createEmptyBorder(4, 16, 0, 16));
+        tools.add(chapterChooser, BorderLayout.NORTH);
+        tools.add(hintLbl, BorderLayout.CENTER);
+        JPanel north = new JPanel(new BorderLayout());
+        north.setOpaque(false);
+        north.add(heading, BorderLayout.NORTH);
+        north.add(tools, BorderLayout.SOUTH);
+        editorPanel.add(north, BorderLayout.NORTH);
 
-        heading.add(backSlot, BorderLayout.WEST);
-        heading.add(headingText, BorderLayout.CENTER);
-        editorPanel.add(heading, BorderLayout.NORTH);
-
-        
         availableModel = new DefaultListModel<>();
         selectedModel  = new DefaultListModel<>();
 

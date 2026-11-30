@@ -125,27 +125,10 @@ public class McqView implements Observer {
         mainPanel.setBorder(AppTheme.cardPadding());
 
         // Header panel with back navigation button
-        JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
-
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> goBack());
-
-        JLabel titleLabel = AppTheme.headingLabel("UC-05: Multiple-Choice Questions");
-        titleLabel.setForeground(AppTheme.ACCENT);
         chapterTitleLabel = AppTheme.captionLabel("No chapter selected");
-
-        JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 2));
-        titleBlock.setOpaque(false);
-        titleBlock.add(titleLabel);
-        titleBlock.add(chapterTitleLabel);
-
-        headerPanel.add(backBtn, BorderLayout.WEST);
-        headerPanel.add(titleBlock, BorderLayout.CENTER);
+        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Multiple-Choice Questions"), chapterTitleLabel, backBtn);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
         
@@ -165,7 +148,7 @@ public class McqView implements Observer {
         applyMcqState();
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("UC-05: Multiple-Choice Questions - Persian Learning App");
+            frame = new JFrame("Multiple-Choice Questions - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(860, 640);
             frame.setLocationRelativeTo(null);
@@ -195,7 +178,7 @@ public class McqView implements Observer {
 
         questionsTable = new JTable(questionsTableModel);
         AppTheme.styleTable(questionsTable);
-        questionsTable.setRowHeight(28);
+        questionsTable.setRowHeight(Math.max(28, questionsTable.getFontMetrics(questionsTable.getFont()).getHeight() + 8));
         questionsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         questionsTable.getColumnModel().getColumn(0).setPreferredWidth(30);
         questionsTable.getColumnModel().getColumn(1).setPreferredWidth(170);

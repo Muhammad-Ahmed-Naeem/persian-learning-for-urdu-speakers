@@ -226,9 +226,52 @@ public class AppTheme {
         return field;
     }
 
+    private static JLabel scriptLabel(String text) {
+        JLabel label = new JLabel(text);
+        if (usesArabicScript(text)) {
+            label.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+            label.setBorder(BorderFactory.createEmptyBorder(3, 6, 4, 6));
+        }
+        return label;
+    }
+
+    static JPanel adminHeader(JLabel title, JLabel subtitle, JButton back) {
+        title.setHorizontalAlignment(SwingConstants.LEFT);
+        title.setFont(FONT_RTL.deriveFont(Font.BOLD, 19f));
+        title.setForeground(ACCENT);
+        title.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 0));
+
+        JPanel labels = new JPanel(new BorderLayout());
+        labels.setOpaque(false);
+        // Reserve the same two-line height even on screens with just a title.
+        JLabel caption = subtitle == null ? new JLabel(" ") : subtitle;
+        caption.setFont(FONT_RTL.deriveFont(14f));
+        caption.setHorizontalAlignment(SwingConstants.LEFT);
+        labels.add(title, BorderLayout.CENTER);
+        if (subtitle != null) labels.add(caption, BorderLayout.SOUTH);
+
+        JPanel header = new JPanel(new BorderLayout(12, 0));
+        header.setBackground(ACCENT_LIGHT);
+        header.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 2, 0, ACCENT),
+                BorderFactory.createEmptyBorder(6, 16, 6, 16)));
+        if (back != null) {
+            JPanel navigation = new JPanel(new GridBagLayout());
+            navigation.setOpaque(false);
+            navigation.add(back);
+            header.add(navigation, BorderLayout.WEST);
+        }
+        header.add(labels, BorderLayout.CENTER);
+        if (subtitle == null) {
+            Dimension size = labels.getPreferredSize();
+            labels.setPreferredSize(new Dimension(size.width, size.height + caption.getPreferredSize().height));
+        }
+        return header;
+    }
+
     /** A styled label for form field captions. */
     public static JLabel captionLabel(String text) {
-        JLabel lbl = new JLabel(text);
+        JLabel lbl = scriptLabel(text);
         lbl.setFont(usesArabicScript(text) ? FONT_RTL : FONT_SMALL);
         lbl.setForeground(TEXT_SECONDARY);
         return lbl;
@@ -236,7 +279,7 @@ public class AppTheme {
 
     /** A styled section heading label. */
     public static JLabel headingLabel(String text) {
-        JLabel lbl = new JLabel(text);
+        JLabel lbl = scriptLabel(text);
         lbl.setFont(usesArabicScript(text) ? FONT_URDU_HEADING : FONT_TITLE);
         lbl.setForeground(TEXT_PRIMARY);
         return lbl;
@@ -244,7 +287,7 @@ public class AppTheme {
 
     /** A styled sub-heading label. */
     public static JLabel subheadingLabel(String text) {
-        JLabel lbl = new JLabel(text);
+        JLabel lbl = scriptLabel(text);
         lbl.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_SUBTITLE);
         lbl.setForeground(TEXT_SECONDARY);
         return lbl;

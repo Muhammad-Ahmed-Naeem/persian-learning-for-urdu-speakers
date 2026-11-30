@@ -233,10 +233,10 @@ public class EvaluationBO {
         score = Math.max(0.0, Math.min(100.0, score));
 
         QuestionStatus status;
-        if (score >= 99.99) {
+        if (totalConfigured > 0 && correctPairsCount == totalConfigured) {
             status = QuestionStatus.CORRECT;
-        } else if (score > 0.0) {
-            status = QuestionStatus.INCORRECT; // partially correct is labeled incorrect in objective check
+        } else if (correctPairsCount > 0) {
+            status = QuestionStatus.PARTIALLY_CORRECT;
         } else {
             status = QuestionStatus.INCORRECT;
         }

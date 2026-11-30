@@ -53,7 +53,7 @@ public List<GlossaryEntry> getEntriesByChapterId(String chapterId) {
     try (Connection conn = MySQLConnectionFactory.getConnection()) {
         readChapterEntries(conn, chapterId, entries);
     } catch (SQLException e) {
-        e.printStackTrace();
+        throw new com.persianlearning.dal.exception.DataAccessException("Could not load chapter glossary.", e);
     }
     return entries;
 }

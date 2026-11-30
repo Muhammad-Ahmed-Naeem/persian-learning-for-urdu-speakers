@@ -262,25 +262,29 @@ public class UC02NavigationTest {
 
     @Test public void glossaryChapterSwitchGuardsExistingEntryAndNewWordDrafts() throws Exception {
         facade.addEntry(new com.persianlearning.dto.GlossaryEntry("entry","chapter-2","Word","Meaning"));
+        AtomicInteger prompts = new AtomicInteger();
+        JPanel panel = onEdt(chapters::getChapterPanel);
+        JList<?> list = onEdt(() -> named(panel, "chapter.list", JList.class));
+        JTabbedPane tabs = onEdt(() -> named(panel, "chapter.tabs", JTabbedPane.class));
         onEdt(() -> {
-            AtomicInteger prompts = new AtomicInteger();
             GlossaryView editor = new GlossaryView() {
                 @Override protected boolean confirmDiscardChanges() { return prompts.incrementAndGet() % 2 == 0; }
             };
             editor.setBusinessFacade(new BusinessFacade(chapterBO, null, null, new GlossaryBO(facade)));
             dashboard.setGlossaryView(editor);
-            JPanel panel = chapters.getChapterPanel();
-            JList<?> list = named(panel, "chapter.list", JList.class);
             list.setSelectedIndex(0);
-            JTabbedPane tabs = named(panel, "chapter.tabs", JTabbedPane.class);
             tabs.setSelectedIndex(3);
             assertTrue(list.isEnabled());
             list.setSelectedIndex(1);
             assertEquals(0, prompts.get());
-            javax.swing.JTable entries = named(panel, "glossary.entries", javax.swing.JTable.class);
+            return null;
+        });
+        awaitGlossaryReady(panel);
+        javax.swing.JTable entries = onEdt(() -> named(panel, "glossary.entries", javax.swing.JTable.class));
+        JTextField word = onEdt(() -> named(panel, "glossary.word", JTextField.class));
+        JTextField meaning = onEdt(() -> named(panel, "glossary.meaning", JTextField.class));
+        onEdt(() -> {
             entries.setRowSelectionInterval(0, 0);
-            JTextField word = named(panel, "glossary.word", JTextField.class);
-            JTextField meaning = named(panel, "glossary.meaning", JTextField.class);
             meaning.setText("Edited meaning");
             list.setSelectedIndex(0);
             assertEquals(1, list.getSelectedIndex());
@@ -288,6 +292,10 @@ public class UC02NavigationTest {
             assertEquals("Word", word.getText());
             assertEquals("Edited meaning", meaning.getText());
             list.setSelectedIndex(0);
+            return null;
+        });
+        awaitGlossaryReady(panel);
+        onEdt(() -> {
             assertEquals(0, entries.getRowCount());
             assertEquals("", meaning.getText());
             word.setText("New word");
@@ -295,9 +303,61 @@ public class UC02NavigationTest {
             assertEquals(0, list.getSelectedIndex());
             assertEquals("New word", word.getText());
             list.setSelectedIndex(1);
+            return null;
+        });
+        awaitGlossaryReady(panel);
+        onEdt(() -> {
             assertEquals(4, prompts.get());
             assertEquals("Meaning", entries.getValueAt(0, 1));
             assertEquals(3, tabs.getSelectedIndex());
+            return null;
+        });
+    }
+
+    @Test public void cancelRemoveContentPreservesSelectedComponentSavedTextAndDraft() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        List<ChapterComponent> rows = java.util.Arrays.asList(
+                new ChapterComponent("reading", "chapter-1", ComponentType.PERSIAN_READING, 0, "Reading"),
+                new ChapterComponent("note", "chapter-1", ComponentType.GRAMMAR_NOTE, 1, "Saved note"));
+        facade.saveStructure("chapter-1", rows);
+        onEdt(() -> {
+            ChapterContentView view = new ChapterContentView();
+            view.setBusinessFacade(new BusinessFacade(chapterBO, null, new ChapterContentBO(facade), null));
+            view.displayConfiguredComponents(rows);
+            JPanel panel = view.getContentPanel();
+            JList<?> list = named(panel, "content.componentList", JList.class);
+            list.setSelectedIndex(1);
+            JTextArea editor = named(panel, "content.editor", JTextArea.class);
+            editor.setText("Unsaved draft");
+            JButton remove = named(panel, "content.remove", JButton.class);
+            assertEquals(AppTheme.dangerButton("Remove Content").getForeground(), remove.getForeground());
+            java.util.concurrent.CompletableFuture<Void> checked = new java.util.concurrent.CompletableFuture<>();
+            SwingUtilities.invokeLater(() -> {
+                for (java.awt.Window window : java.awt.Window.getWindows()) {
+                    if (!(window instanceof javax.swing.JDialog) || !window.isShowing()) continue;
+                    javax.swing.JDialog dialog = (javax.swing.JDialog) window;
+                    if (!"Remove Content".equals(dialog.getTitle())) continue;
+                    try {
+                        javax.swing.JOptionPane pane = (javax.swing.JOptionPane) dialog.getContentPane().getComponent(0);
+                        assertEquals("Remove saved content from Grammar Note?", pane.getMessage());
+                        JButton defaultButton = dialog.getRootPane().getDefaultButton();
+                        assertEquals("Cancel", defaultButton.getText());
+                        defaultButton.doClick(0);
+                        checked.complete(null);
+                    } catch (Throwable error) {
+                        checked.completeExceptionally(error);
+                    } finally {
+                        dialog.dispose();
+                    }
+                    return;
+                }
+            });
+            remove.doClick(0);
+            assertTrue(checked.isDone());
+            checked.join();
+            assertEquals(1, list.getSelectedIndex());
+            assertEquals("Unsaved draft", editor.getText());
+            assertEquals("Saved note", facade.getComponentById("note").getContent());
             return null;
         });
     }
@@ -340,6 +400,80 @@ public class UC02NavigationTest {
         });
     }
 
+    @Test public void slowGlossaryCannotReplaceNewChapterAndFailedReadCanBeRetried() throws Exception {
+        CountDownLatch slowStarted = new CountDownLatch(1);
+        CountDownLatch releaseSlow = new CountDownLatch(1);
+        CountDownLatch slowFinished = new CountDownLatch(1);
+        CountDownLatch failed = new CountDownLatch(1);
+        AtomicInteger tries = new AtomicInteger();
+        InMemoryDALFacade storage = new InMemoryDALFacade() {
+            @Override public List<com.persianlearning.dto.GlossaryEntry> getEntriesByChapterId(String id) {
+                assertFalse(SwingUtilities.isEventDispatchThread());
+                if ("B".equals(id)) {
+                    slowStarted.countDown();
+                    // Simulate a database read that finishes even after cancellation.
+                    for (;;) {
+                        try {
+                            if (!releaseSlow.await(8, TimeUnit.SECONDS)) throw new AssertionError("Timed out");
+                            break;
+                        } catch (InterruptedException ignored) { }
+                    }
+                    slowFinished.countDown();
+                }
+                if ("C".equals(id) && tries.incrementAndGet() == 1) {
+                    throw new com.persianlearning.dal.exception.DataAccessException("Offline", null);
+                }
+                return java.util.Collections.singletonList(
+                        new com.persianlearning.dto.GlossaryEntry(id, id, id, "meaning"));
+            }
+        };
+        GlossaryView editor = onEdt(GlossaryView::new);
+        JPanel panel = onEdt(() -> {
+            editor.setBusinessFacade(new BusinessFacade(chapterBO, null, null, new GlossaryBO(storage)));
+            editor.getGlossaryPanel();
+            editor.openInWorkspace(new ChapterDTO("A", "A"), () -> {});
+            return editor.getGlossaryPanel();
+        });
+        try {
+            awaitGlossaryReady(panel);
+            onEdt(() -> {
+                named(panel, "glossary.status", javax.swing.JLabel.class).addPropertyChangeListener("text", e -> {
+                    if ("فرہنگ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔".equals(e.getNewValue())) failed.countDown();
+                });
+                editor.switchWorkspaceChapter(new ChapterDTO("B", "B"));
+                return null;
+            });
+            assertTrue(slowStarted.await(8, TimeUnit.SECONDS));
+            onEdt(() -> {
+                assertEquals("فرہنگ لوڈ ہو رہی ہے…", named(panel, "glossary.status", javax.swing.JLabel.class).getText());
+                assertEquals(0, named(panel, "glossary.entries", javax.swing.JTable.class).getRowCount());
+                assertFalse(named(panel, "glossary.add", JButton.class).isEnabled());
+                assertFalse(named(panel, "glossary.word", JTextField.class).isEditable());
+                editor.switchWorkspaceChapter(new ChapterDTO("C", "C"));
+                return null;
+            });
+            assertTrue(failed.await(8, TimeUnit.SECONDS));
+            onEdt(() -> {
+                JButton retry = named(panel, "glossary.retry", JButton.class);
+                assertTrue(retry.isVisible());
+                retry.doClick(0);
+                return null;
+            });
+            awaitGlossaryReady(panel);
+            releaseSlow.countDown();
+            assertTrue(slowFinished.await(8, TimeUnit.SECONDS));
+            onEdt(() -> {
+                assertEquals("C", named(panel, "glossary.entries", javax.swing.JTable.class).getValueAt(0, 0));
+                assertFalse(named(panel, "glossary.retry", JButton.class).isVisible());
+                assertEquals(2, tries.get());
+                return null;
+            });
+        } finally {
+            releaseSlow.countDown();
+            onEdt(() -> { editor.goBack(); return null; });
+        }
+    }
+
     @Test public void glossaryTabSavesToSelectedChapterAndRestoresStandaloneChooser() throws Exception {
         AtomicInteger confirmations = new AtomicInteger();
         AtomicInteger refreshes = new AtomicInteger();
@@ -366,6 +500,12 @@ public class UC02NavigationTest {
             assertFalse(tabs.isEnabledAt(tab));
             named(panel, "chapter.list", JList.class).setSelectedIndex(1);
             tabs.setSelectedIndex(tab);
+            return null;
+        });
+        awaitGlossaryReady(panel);
+        onEdt(() -> {
+            JTabbedPane tabs = named(panel, "chapter.tabs", JTabbedPane.class);
+            int tab = tabs.indexOfTab("Glossary");
             JComboBox<?> chooser = named(panel, "glossary.chapterChooser", JComboBox.class);
             assertFalse(chooser.getParent().isVisible());
             named(panel, "glossary.word", JTextField.class).setText("\u0622\u0628");
@@ -378,6 +518,7 @@ public class UC02NavigationTest {
             assertEquals(1, facade.getEntriesByChapterId("chapter-2").size());
             return null;
         });
+        awaitGlossaryReady(panel);
         onEdt(() -> {
             assertEquals(1, refreshes.get());
             assertEquals(1, confirmations.get());
@@ -537,6 +678,30 @@ public class UC02NavigationTest {
         });
     }
 
+    @Test public void togglingChapterListKeepsSelectionAndDraft() throws Exception {
+        onEdt(() -> {
+            JPanel panel = chapters.getChapterPanel();
+            JList<?> list = named(panel, "chapter.list", JList.class);
+            list.setSelectedIndex(1);
+            JTextField title = named(panel, "chapter.title", JTextField.class);
+            title.setText("Pending rename");
+            JButton toggle = named(panel, "chapter.toggleList", JButton.class);
+            javax.swing.JSplitPane split = (javax.swing.JSplitPane)
+                    javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JSplitPane.class, list);
+            split.setSize(760, 440);
+            toggle.doClick(0);
+            assertNull(split.getLeftComponent());
+            assertEquals(0, split.getDividerSize());
+            assertEquals("Show chapter list", toggle.getText());
+            toggle.doClick(0);
+            assertTrue(javax.swing.SwingUtilities.isDescendingFrom(list, split));
+            assertEquals(1, list.getSelectedIndex());
+            assertEquals("Pending rename", title.getText());
+            assertEquals(0, chapters.titlePrompts);
+            return null;
+        });
+    }
+
     @Test public void overviewSwitchProtectsTitleDraftUntilDiscarded() throws Exception {
         onEdt(() -> {
             JPanel panel = chapters.getChapterPanel();
@@ -594,6 +759,19 @@ public class UC02NavigationTest {
         });
         assertEquals(0, facade.reads.get());
         assertEquals(0, structure.opens);
+    }
+
+    private static void awaitGlossaryReady(JPanel panel) throws Exception {
+        java.util.concurrent.CompletableFuture<Void> ready = new java.util.concurrent.CompletableFuture<>();
+        onEdt(() -> {
+            JButton add = named(panel, "glossary.add", JButton.class);
+            if (add.isEnabled()) ready.complete(null);
+            else add.addPropertyChangeListener("enabled", event -> {
+                if (Boolean.TRUE.equals(event.getNewValue())) ready.complete(null);
+            });
+            return null;
+        });
+        ready.get(8, TimeUnit.SECONDS);
     }
 
     private void open() throws Exception { click(dashboard.getDashboardPanel(), "admin.structure"); awaitEditor(structure); }

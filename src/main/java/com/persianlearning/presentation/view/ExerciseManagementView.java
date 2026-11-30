@@ -126,28 +126,11 @@ public class ExerciseManagementView implements Observer {
         mainPanel.setBorder(BorderFactory.createEmptyBorder(2, 4, 4, 4));
 
         // Header bar
-        JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(12, 16, 12, 16)
-        ));
-
         JButton backButton = AppTheme.backButton();
         backButton.setName("exercises.back");
         backButton.addActionListener(e -> goBack());
-
-        JLabel titleLabel = AppTheme.headingLabel("Chapter Exercises Management");
-        titleLabel.setForeground(AppTheme.ACCENT);
         currentChapterLabel = AppTheme.captionLabel("No chapter selected");
-
-        JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 2));
-        titleBlock.setOpaque(false);
-        titleBlock.add(titleLabel);
-        titleBlock.add(currentChapterLabel);
-
-        headerPanel.add(backButton, BorderLayout.WEST);
-        headerPanel.add(titleBlock, BorderLayout.CENTER);
+        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Chapter Exercises Management"), currentChapterLabel, backButton);
 
         chapterChooser = new JComboBox<Chapter>();
         chapterChooser.setName("exercises.chapterChooser");

@@ -76,27 +76,10 @@ public class TranslationView implements Observer {
         mainPanel.setBorder(AppTheme.cardPadding());
 
         // 1. Header bar with back button
-        JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
-
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> goBack());
-
-        JLabel titleLabel = AppTheme.headingLabel("UC-08: Translation Questions (سوالات ترجمه)");
-        titleLabel.setForeground(AppTheme.ACCENT);
         chapterTitleLabel = AppTheme.captionLabel("No chapter selected");
-
-        JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 2));
-        titleBlock.setOpaque(false);
-        titleBlock.add(titleLabel);
-        titleBlock.add(chapterTitleLabel);
-
-        headerPanel.add(backBtn, BorderLayout.WEST);
-        headerPanel.add(titleBlock, BorderLayout.CENTER);
+        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Translation Questions (سوالات ترجمه)"), chapterTitleLabel, backBtn);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
         // 2. Center Content Split Pane: Left = Question List, Right = Question Editor
@@ -123,8 +106,8 @@ public class TranslationView implements Observer {
             }
         };
         questionsTable = new JTable(questionsModel);
-        questionsTable.setFont(AppTheme.FONT_BODY);
-        questionsTable.setRowHeight(24);
+        questionsTable.setFont(AppTheme.FONT_RTL);
+        questionsTable.setRowHeight(Math.max(24, questionsTable.getFontMetrics(questionsTable.getFont()).getHeight() + 8));
         questionsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         questionsTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -234,7 +217,7 @@ public class TranslationView implements Observer {
         alternativesTable = new JTable(alternativesModel);
         alternativesTable.setFont(AppTheme.FONT_RTL);
         alternativesTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        alternativesTable.setRowHeight(24);
+        alternativesTable.setRowHeight(Math.max(24, alternativesTable.getFontMetrics(alternativesTable.getFont()).getHeight() + 8));
         alternativesTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 applyTranslationState();
@@ -314,7 +297,7 @@ public class TranslationView implements Observer {
         mainPanel.add(splitPane, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("UC-08: Translation Questions - Persian Learning App");
+            frame = new JFrame("Translation Questions - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(880, 620);
             frame.setLocationRelativeTo(null);

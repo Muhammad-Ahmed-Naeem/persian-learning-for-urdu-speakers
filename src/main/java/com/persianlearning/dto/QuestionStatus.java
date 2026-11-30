@@ -5,5 +5,6 @@ public enum QuestionStatus {
     CORRECT,
     INCORRECT,
     UNANSWERED,
-    SIMILARITY_BASED
+    SIMILARITY_BASED,
+    PARTIALLY_CORRECT
 }

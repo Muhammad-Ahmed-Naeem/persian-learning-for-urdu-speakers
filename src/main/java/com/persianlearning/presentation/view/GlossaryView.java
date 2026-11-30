@@ -10,6 +10,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingWorker;
+import java.util.concurrent.ExecutionException;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
@@ -48,6 +50,9 @@ public class GlossaryView implements Observer {
     private JTextField persianField;
     private JTextField urduField;
     private JLabel currentChapterLabel;
+    private final JLabel loadStatus = AppTheme.captionLabel("");
+    private final JButton retry = AppTheme.secondaryButton("دوبارہ کوشش کریں");
+    private SwingWorker<List<GlossaryEntry>, Void> entriesLoader;
 
     private String selectedChapterId;
     private List<GlossaryEntry> currentEntries = new ArrayList<>();
@@ -98,10 +103,69 @@ public class GlossaryView implements Observer {
         showView();
 
         if (businessFacade != null) {
-            displayGlossary(businessFacade.getGlossaryEntries(selectedChapterId));
+            loadEntries();
         } else if (controller != null) {
             controller.showGlossary(selectedChapterId);
         }
+    }
+
+    private void loadEntries() {
+        String id = selectedChapterId;
+        if (id == null) return;
+        resetEntryLoad();
+        if (onWorkspaceClose == null) {
+            try {
+                displayGlossary(businessFacade.getGlossaryEntries(id));
+            } catch (com.persianlearning.dal.exception.DataAccessException failure) {
+                showLoadFailure();
+            }
+            return;
+        }
+
+        loadStatus.setText("فرہنگ لوڈ ہو رہی ہے…");
+        setEntryInputEnabled(false);
+        entriesLoader = new SwingWorker<List<GlossaryEntry>, Void>() {
+            @Override protected List<GlossaryEntry> doInBackground() {
+                return businessFacade.getGlossaryEntries(id);
+            }
+
+            @Override protected void done() {
+                if (entriesLoader != this) return;
+                entriesLoader = null;
+                try {
+                    displayGlossary(get());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    showLoadFailure();
+                } catch (ExecutionException failure) {
+                    showLoadFailure();
+                }
+            }
+        };
+        entriesLoader.execute();
+    }
+
+    private void resetEntryLoad() {
+        if (entriesLoader != null) {
+            SwingWorker<List<GlossaryEntry>, Void> previous = entriesLoader;
+            entriesLoader = null;
+            previous.cancel(true);
+        }
+        retry.setVisible(false);
+        loadStatus.setText("");
+    }
+
+    private void showLoadFailure() {
+        loadStatus.setText("فرہنگ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔");
+        retry.setVisible(true);
+        setEntryInputEnabled(false);
+    }
+
+    private void setEntryInputEnabled(boolean enabled) {
+        table.setEnabled(enabled);
+        persianField.setEditable(enabled);
+        urduField.setEditable(enabled);
+        applyGlossaryState();
     }
 
     public void showView() {
@@ -151,6 +215,7 @@ public class GlossaryView implements Observer {
     }
 
     private void clearChapterSelection() {
+        resetEntryLoad();
         selectedChapterId = null;
         currentEntries = new ArrayList<>();
         if (tableModel != null) {
@@ -182,7 +247,9 @@ public class GlossaryView implements Observer {
         } else {
             entryState.unavailable();
         }
-        applyGlossaryState();
+        loadStatus.setText("");
+        retry.setVisible(false);
+        setEntryInputEnabled(true);
     }
 
     public void displayEntry(GlossaryEntry entry) {
@@ -213,9 +280,9 @@ public class GlossaryView implements Observer {
         if (addButton == null) {
             return;
         }
-        addButton.setEnabled(selectedChapterId != null && entryState.canCreate());
-        editButton.setEnabled(entryState.canEdit());
-        deleteButton.setEnabled(entryState.canDelete());
+        addButton.setEnabled(table.isEnabled() && selectedChapterId != null && entryState.canCreate());
+        editButton.setEnabled(table.isEnabled() && entryState.canEdit());
+        deleteButton.setEnabled(table.isEnabled() && entryState.canDelete());
         closeButton.setEnabled(entryState.canGoBack());
     }
 
@@ -296,12 +363,6 @@ public class GlossaryView implements Observer {
         }
 
         // ---- Top bar: back button + heading + current chapter ----
-        JPanel topBar = new JPanel(new BorderLayout(12, 0));
-        topBar.setBackground(AppTheme.ACCENT_LIGHT);
-        topBar.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-            BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> goBack());
 
@@ -310,13 +371,18 @@ public class GlossaryView implements Observer {
 
         currentChapterLabel = AppTheme.captionLabel("No chapter selected");
 
-        JPanel headingText = new JPanel(new GridLayout(2, 1, 0, 2));
-        headingText.setOpaque(false);
-        headingText.add(heading);
-        headingText.add(currentChapterLabel);
-
-        topBar.add(backBtn, BorderLayout.WEST);
-        topBar.add(headingText, BorderLayout.CENTER);
+        JPanel topBar = AppTheme.adminHeader(heading, currentChapterLabel, backBtn);
+        loadStatus.setName("glossary.status");
+        loadStatus.setFont(AppTheme.FONT_RTL);
+        retry.setFont(AppTheme.FONT_RTL);
+        retry.setName("glossary.retry");
+        retry.setVisible(false);
+        retry.addActionListener(e -> loadEntries());
+        JPanel feedback = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        feedback.setOpaque(false);
+        feedback.add(loadStatus);
+        feedback.add(retry);
+        topBar.add(feedback, BorderLayout.EAST);
 
         chapterCombo.setName("glossary.chapterChooser");
         chapterCombo.setRenderer(new DefaultListCellRenderer() {
@@ -498,7 +564,7 @@ public class GlossaryView implements Observer {
         }
         String chapterId = getSelectedChapterId();
         if (chapterId != null && businessFacade != null) {
-            displayGlossary(businessFacade.getGlossaryEntries(chapterId));
+            loadEntries();
         }
     }
 }

@@ -44,6 +44,7 @@ public class ChapterView implements Observer {
 
     private JFrame frame;
     private JPanel mainPanel;
+    private int chapterListWidth = 250;
     private DefaultListModel<String> listModel;
     private JList<String> chapterList;
     private JTextField titleField;
@@ -77,18 +78,11 @@ public class ChapterView implements Observer {
     private void initUI() {
         mainPanel = new JPanel(new BorderLayout(0, 0));
         mainPanel.setBackground(AppTheme.BG_PAGE);
-        JPanel topBar = new JPanel(new BorderLayout());
-        topBar.setBackground(AppTheme.ACCENT_LIGHT);
-        topBar.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-            BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> leaveWorkspace());
         JLabel title = AppTheme.headingLabel("Chapter workspace");
         title.setForeground(AppTheme.ACCENT);
-        topBar.add(backBtn, BorderLayout.WEST);
-        topBar.add(title,   BorderLayout.CENTER);
+        JPanel topBar = AppTheme.adminHeader(title, null, backBtn);
         titleField = AppTheme.styledTextField();
         titleField.setName("chapter.title");
 
@@ -238,6 +232,26 @@ public class ChapterView implements Observer {
         workspace.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 16));
         workspace.setResizeWeight(0.25);
         workspace.setContinuousLayout(true);
+        int dividerSize = workspace.getDividerSize();
+        JButton toggleList = AppTheme.secondaryButton("Hide chapter list");
+        toggleList.setName("chapter.toggleList");
+        toggleList.addActionListener(e -> {
+            if (workspace.getLeftComponent() != null) {
+                if (workspace.getDividerLocation() > 0) chapterListWidth = workspace.getDividerLocation();
+                workspace.setLeftComponent(null);
+                workspace.setDividerSize(0);
+                toggleList.setText("Show chapter list");
+            } else {
+                workspace.setLeftComponent(centerPanel);
+                workspace.setDividerSize(dividerSize);
+                workspace.setDividerLocation(Math.min(chapterListWidth, Math.max(130, workspace.getWidth() / 2)));
+                toggleList.setText("Hide chapter list");
+            }
+        });
+        JPanel toggleSlot = new JPanel(new java.awt.GridBagLayout());
+        toggleSlot.setOpaque(false);
+        toggleSlot.add(toggleList);
+        topBar.add(toggleSlot, BorderLayout.EAST);
         mainPanel.add(topBar, BorderLayout.NORTH);
         mainPanel.add(workspace, BorderLayout.CENTER);
 
