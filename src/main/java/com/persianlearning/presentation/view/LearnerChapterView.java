@@ -88,6 +88,8 @@ public class LearnerChapterView implements Observer {
     private JPanel sections;
     private JPanel glossaryPanel;
     private JScrollPane pageScroll;
+    private final CardLayout readerCards = new CardLayout();
+    private final JPanel readerBody = new JPanel(readerCards);
     private final CardLayout pages = new CardLayout();
     private final JPanel pageContainer = new JPanel(pages);
     private JButton openChapter;
@@ -107,7 +109,15 @@ public class LearnerChapterView implements Observer {
     private String selectedChapterId;
     private String selectedChapterTitle;
     private Runnable onBack;
-    private Runnable onProceedToExercise;
+    @FunctionalInterface
+    public interface ExerciseLoader {
+        Runnable load(String chapterId, String chapterTitle);
+    }
+
+    private ExerciseLoader onProceedToExercise;
+    private boolean startingExercise;
+    private boolean exerciseAvailable;
+    private long selectionVersion;
     private boolean portalOpen;
     private boolean refreshingChapterList;
     private SwingWorker<List<Chapter>, Void> chapterLoader;
@@ -127,7 +137,7 @@ public class LearnerChapterView implements Observer {
         this.onBack = onBack;
     }
 
-    public void setOnProceedToExercise(Runnable onProceedToExercise) {
+    public void setOnProceedToExercise(ExerciseLoader onProceedToExercise) {
         this.onProceedToExercise = onProceedToExercise;
     }
 
@@ -339,9 +349,19 @@ public class LearnerChapterView implements Observer {
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         pageScroll.getViewport().setBackground(AppTheme.BG_PAGE);
         pageScroll.setBorder(null);
-        right.add(pageScroll, BorderLayout.CENTER);
+        JLabel loading = statusLabel("سبق کے تمام حصے لوڈ ہو رہے ہیں…");
+        loading.setName("reader.loading");
+        loading.setHorizontalAlignment(SwingConstants.CENTER);
+        readerBody.setOpaque(false);
+        readerBody.add(pageScroll, "content");
+        readerBody.add(loading, "loading");
+        right.add(readerBody, BorderLayout.CENTER);
         showReadingMessage(SELECT_CHAPTER);
         return illustratedPage(right, artwork);
+    }
+
+    private void updateReaderBody() {
+        readerCards.show(readerBody, readingLoader != null || glossaryLoader != null ? "loading" : "content");
     }
 
     private void openSelectedChapter() {
@@ -358,6 +378,16 @@ public class LearnerChapterView implements Observer {
         btnBack.setText(reader ? "اسباق کی فہرست پر واپس جائیں" : "صفحۂ انتخاب پر واپس جائیں");
         exerciseStatusLabel.setVisible(reader);
         chapterListStatusLabel.setVisible(!reader || LOAD_ERROR.equals(chapterListStatusLabel.getText()));
+    }
+
+    public void showSelectedChapter() {
+        showPage(selectedChapterId != null);
+        showPortal();
+    }
+
+    public void showAllChapters() {
+        showPage(false);
+        showPortal();
     }
 
     public void showPortal() {
@@ -512,8 +542,10 @@ public class LearnerChapterView implements Observer {
                 } catch (ExecutionException | BadLocationException failure) {
                     showReadingStatus(READING_ERROR);
                 }
+                updateReaderBody();
             }
         };
+        updateReaderBody();
         readingLoader.execute();
     }
 
@@ -523,6 +555,7 @@ public class LearnerChapterView implements Observer {
         if (previous != null) {
             previous.cancel(true);
         }
+        updateReaderBody();
     }
 
     private void displayReadingComponents(List<ChapterComponent> components) throws BadLocationException {
@@ -653,8 +686,10 @@ public class LearnerChapterView implements Observer {
                 } catch (ExecutionException failure) {
                     glossaryStatusLabel.setText(GLOSSARY_ERROR);
                 }
+                updateReaderBody();
             }
         };
+        updateReaderBody();
         glossaryLoader.execute();
     }
 
@@ -664,6 +699,7 @@ public class LearnerChapterView implements Observer {
         if (previous != null) {
             previous.cancel(true);
         }
+        updateReaderBody();
     }
 
     private void checkExerciseAvailability(String chapterId) {
@@ -693,7 +729,8 @@ public class LearnerChapterView implements Observer {
                 try {
                     if (get()) {
                         exerciseStatusLabel.setText(" ");
-                        btnProceedToExercise.setEnabled(true);
+                        exerciseAvailable = true;
+                        btnProceedToExercise.setEnabled(!startingExercise);
                     } else {
                         exerciseStatusLabel.setText(EXERCISE_UNAVAILABLE);
                     }
@@ -709,6 +746,8 @@ public class LearnerChapterView implements Observer {
     }
 
     private void resetExerciseAvailability() {
+        selectionVersion++;
+        exerciseAvailable = false;
         SwingWorker<Boolean, Void> previous = exerciseAvailabilityLoader;
         exerciseAvailabilityLoader = null;
         if (previous != null) {
@@ -723,18 +762,43 @@ public class LearnerChapterView implements Observer {
                 || onProceedToExercise == null) {
             return;
         }
-        try {
-            onProceedToExercise.run();
-        } catch (RuntimeException failure) {
-            LOGGER.log(Level.WARNING, "Could not open the selected chapter exercise.", failure);
-            exerciseStatusLabel.setText(EXERCISE_START_ERROR);
-            return;
-        }
-        setVisible(false);
+        final String chapterId = selectedChapterId;
+        final String title = selectedChapterTitle;
+        final long version = selectionVersion;
+        startingExercise = true;
+        btnProceedToExercise.setEnabled(false);
+        exerciseStatusLabel.setText("مشق کے سوالات لوڈ ہو رہے ہیں…");
+        new SwingWorker<Runnable, Void>() {
+            @Override
+            protected Runnable doInBackground() {
+                return onProceedToExercise.load(chapterId, title);
+            }
+
+            @Override
+            protected void done() {
+                startingExercise = false;
+                if (version != selectionVersion || !portalOpen) {
+                    btnProceedToExercise.setEnabled(portalOpen && exerciseAvailable);
+                    return;
+                }
+                try {
+                    get().run();
+                    setVisible(false);
+                    return;
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException | RuntimeException failure) {
+                    LOGGER.log(Level.WARNING, "Could not open the selected chapter exercise.", failure);
+                }
+                exerciseStatusLabel.setText(EXERCISE_START_ERROR);
+                btnProceedToExercise.setEnabled(true);
+            }
+        }.execute();
     }
 
     private void goBack() {
         if (reading) {
+            if (startingExercise) checkExerciseAvailability(selectedChapterId);
             showPage(false);
             chaptersList.requestFocusInWindow();
             return;

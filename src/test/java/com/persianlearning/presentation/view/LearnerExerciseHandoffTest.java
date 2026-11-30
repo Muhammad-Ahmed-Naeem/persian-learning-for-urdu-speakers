@@ -36,6 +36,7 @@ class LearnerExerciseHandoffTest {
     private final ExerciseStorage storage = new ExerciseStorage();
     private LearnerChapterView view;
     private boolean exerciseOpened;
+    private final CountDownLatch opened = new CountDownLatch(1);
     private int handoffs;
     private String passedChapterId;
     private String passedChapterTitle;
@@ -58,14 +59,18 @@ class LearnerExerciseHandoffTest {
                 public void setVisible(boolean visible) {
                     super.setVisible(visible);
                     exerciseOpened = visible;
+                    if (visible) {
+                        assertTrue(SwingUtilities.isEventDispatchThread());
+                        opened.countDown();
+                    }
                 }
             };
             exercise.setBusinessFacade(facade);
-            learner.setOnProceedToExercise(() -> {
+            learner.setOnProceedToExercise((id, title) -> {
                 handoffs++;
-                passedChapterId = learner.getSelectedChapterId();
-                passedChapterTitle = learner.getSelectedChapterTitle();
-                exercise.startAttemptForChapter(passedChapterId, passedChapterTitle);
+                passedChapterId = id;
+                passedChapterTitle = title;
+                return exercise.prepareAttemptForChapter(id, title);
             });
             return learner;
         });
@@ -75,6 +80,7 @@ class LearnerExerciseHandoffTest {
     @AfterEach
     void closePortal() throws Exception {
         storage.releaseSlowCheck.countDown();
+        storage.releaseStart.countDown();
         if (view != null) {
             onEdt(() -> {
                 view.setVisible(false);
@@ -88,8 +94,22 @@ class LearnerExerciseHandoffTest {
         assertFalse(onEdt(() -> view.getProceedButton().isEnabled()));
         actAndAwaitChange(view.getProceedButton(), "enabled", true, () -> selectChapter("eligible"));
 
+        storage.delayStart = true;
         onEdt(() -> {
             view.getProceedButton().doClick(0);
+            return null;
+        });
+        assertTrue(storage.startEntered.await(5, TimeUnit.SECONDS));
+        onEdt(() -> {
+            assertEquals("مشق کے سوالات لوڈ ہو رہے ہیں…", view.getExerciseStatusLabel().getText());
+            assertFalse(view.getProceedButton().isEnabled());
+            view.getProceedButton().doClick(0);
+            assertFalse(exerciseOpened);
+            return null;
+        });
+        storage.releaseStart.countDown();
+        assertTrue(opened.await(5, TimeUnit.SECONDS));
+        onEdt(() -> {
             assertEquals(1, handoffs);
             assertEquals("eligible", passedChapterId);
             assertEquals(ELIGIBLE_TITLE, passedChapterTitle);
@@ -107,10 +127,12 @@ class LearnerExerciseHandoffTest {
     void startupFailureKeepsTheSelectedChapterOpenAndLetsTheLearnerRetry() throws Exception {
         actAndAwaitChange(view.getProceedButton(), "enabled", true, () -> selectChapter("eligible"));
 
-        onEdt(() -> {
+        actAndAwaitChange(view.getExerciseStatusLabel(), "text", EXERCISE_START_ERROR, () -> {
             storage.failAttemptLoad = true;
             view.getProceedButton().doClick(0);
 
+        });
+        onEdt(() -> {
             assertEquals("eligible", view.getSelectedChapterId());
             assertEquals(EXERCISE_START_ERROR, view.getExerciseStatusLabel().getText());
             assertTrue(view.getProceedButton().isEnabled());
@@ -119,6 +141,10 @@ class LearnerExerciseHandoffTest {
             storage.failAttemptLoad = false;
             view.getProceedButton().doClick(0);
 
+            return null;
+        });
+        assertTrue(opened.await(5, TimeUnit.SECONDS));
+        onEdt(() -> {
             assertEquals(2, handoffs);
             assertTrue(exerciseOpened);
             assertFalse(view.getProceedButton().isEnabled());
@@ -201,10 +227,22 @@ class LearnerExerciseHandoffTest {
         private final CountDownLatch slowCheckCancelled = new CountDownLatch(1);
         private final CountDownLatch releaseSlowCheck = new CountDownLatch(1);
         private volatile boolean checkedOnEventThread;
-        private boolean failAttemptLoad;
+        private volatile boolean failAttemptLoad;
+        private volatile boolean delayStart;
+        private final CountDownLatch startEntered = new CountDownLatch(1);
+        private final CountDownLatch releaseStart = new CountDownLatch(1);
 
         @Override
         public List<Question> loadConfiguredQuestionsForAttempt(String chapterId) {
+            assertFalse(SwingUtilities.isEventDispatchThread());
+            if (delayStart) {
+                startEntered.countDown();
+                try {
+                    assertTrue(releaseStart.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException interrupted) {
+                    throw new AssertionError(interrupted);
+                }
+            }
             if (failAttemptLoad) {
                 throw new DataAccessException("Test exercise startup failed.", null);
             }

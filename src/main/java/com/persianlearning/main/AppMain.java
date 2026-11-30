@@ -140,24 +140,17 @@ public class AppMain {
             exerciseManagementView.setPersianTypingView(persianTypingView);
 
             // Learner flow navigation callbacks
-            learnerChapterView.setOnProceedToExercise(() -> exerciseAttemptView.startAttemptForChapter(
-                    learnerChapterView.getSelectedChapterId(),
-                    learnerChapterView.getSelectedChapterTitle()
-            ));
+            learnerChapterView.setOnProceedToExercise(exerciseAttemptView::prepareAttemptForChapter);
 
-            exerciseAttemptView.setOnBackToChapter(() -> {
-                exerciseAttemptView.setVisible(false);
-                learnerChapterView.showPortal();
-            });
+            exerciseAttemptView.setOnBackToChapter(learnerChapterView::showSelectedChapter);
+            exerciseAttemptView.setOnAllChapters(learnerChapterView::showAllChapters);
 
             exerciseAttemptView.setOnSubmissionSuccess(() -> {
                 exerciseResultView.showLatestResult();
             });
 
-            exerciseResultView.setOnReturnToChapter(() -> {
-                exerciseResultView.setVisible(false);
-                learnerChapterView.showPortal();
-            });
+            exerciseResultView.setOnReturnToChapter(learnerChapterView::showSelectedChapter);
+            exerciseResultView.setOnAllChapters(learnerChapterView::showAllChapters);
 
             // Attach the editors to the chapter workspace.
             chapterView.setStructureEditor(structureView);
@@ -189,7 +182,7 @@ public class AppMain {
 
             RoleSelectionView roleSelectionView = new RoleSelectionView();
             roleSelectionView.setOnOpenAdmin(() -> chapterView.setVisible(true));
-            roleSelectionView.setOnOpenLearner(() -> learnerChapterView.showPortal());
+            roleSelectionView.setOnOpenLearner(learnerChapterView::showAllChapters);
             chapterView.setOnBack(roleSelectionView::showView);
             learnerChapterView.setOnBack(() -> {
                 learnerChapterView.setVisible(false);

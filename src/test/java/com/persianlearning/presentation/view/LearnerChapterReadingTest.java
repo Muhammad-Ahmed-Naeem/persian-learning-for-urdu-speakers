@@ -95,6 +95,48 @@ class LearnerChapterReadingTest {
         assertFalse(storage.readOnEventThread);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void readerWaitsForBothReadingAndGlossary(boolean glossaryFinishesLast) throws Exception {
+        storage.holdGlossary = true;
+        String chapter = glossaryFinishesLast ? "reading" : "slow";
+        try {
+            onEdt(() -> {
+                selectChapter(chapter);
+                view.getOpenChapterButton().doClick(0);
+                return null;
+            });
+            if (glossaryFinishesLast) {
+                waitForReaderState(() -> READING_READY.equals(view.getReadingStatusLabel().getText()));
+            } else {
+                storage.releaseGlossary.countDown();
+                waitForReaderState(() -> !view.getGlossaryStatusLabel().getText().equals("فرہنگ لوڈ ہو رہی ہے…"));
+            }
+            onEdt(() -> {
+                JLabel loading = NavigationTestSupport.named((javax.swing.JPanel) SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, view.getReadingPane()).getParent(), "reader.loading", JLabel.class);
+                assertEquals("سبق کے تمام حصے لوڈ ہو رہے ہیں…", loading.getText());
+                assertTrue(loading.isVisible());
+                assertFalse(((javax.swing.JScrollPane) SwingUtilities.getAncestorOfClass(
+                        javax.swing.JScrollPane.class, view.getReadingPane())).isVisible());
+                return null;
+            });
+        } finally {
+            storage.releaseGlossary.countDown();
+            storage.releaseSlowRead.countDown();
+        }
+        waitForReaderState(() -> !NavigationTestSupport.named((javax.swing.JPanel) SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, view.getReadingPane()).getParent(), "reader.loading", JLabel.class).isVisible());
+        assertTrue(onEdt(() -> view.getReadingPane().getDocument().getLength() > 0));
+    }
+
+    private void waitForReaderState(java.util.function.BooleanSupplier ready) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            if (onEdt(ready::getAsBoolean)) return;
+            Thread.sleep(10);
+        }
+        org.junit.jupiter.api.Assertions.fail("Reader did not reach the expected loading state");
+    }
+
     @Test
     void backFromReaderKeepsChapterSelectedAndAllowsReopening() throws Exception {
         actAndAwaitStatus(() -> selectChapter("reading"), READING_READY);
@@ -112,6 +154,23 @@ class LearnerChapterReadingTest {
             view.getBackButton().doClick();
             view.getBackButton().doClick();
             assertEquals(1, exits.get());
+            return null;
+        });
+    }
+
+    @Test
+    void explicitReturnDestinationsOpenTheReaderOrLibraryForTheSelectedChapter() throws Exception {
+        actAndAwaitStatus(() -> selectChapter("reading"), READING_READY);
+        onEdt(() -> {
+            view.setVisible(false);
+            view.showSelectedChapter();
+            assertTrue(view.getProceedButton().isVisible());
+            assertEquals("reading", view.getSelectedChapterId());
+            view.setVisible(false);
+            view.showAllChapters();
+            assertTrue(view.getOpenChapterButton().isVisible());
+            assertFalse(view.getProceedButton().isVisible());
+            assertEquals("reading", view.getSelectedChapterId());
             return null;
         });
     }
@@ -216,6 +275,20 @@ class LearnerChapterReadingTest {
         private final CountDownLatch slowReadStarted = new CountDownLatch(1);
         private final CountDownLatch slowReadCancelled = new CountDownLatch(1);
         private final CountDownLatch releaseSlowRead = new CountDownLatch(1);
+        private volatile boolean holdGlossary;
+        private final CountDownLatch releaseGlossary = new CountDownLatch(1);
+
+        @Override public List<com.persianlearning.dto.GlossaryEntry> getChapterGlossary(String chapterId) {
+            if (holdGlossary) {
+                try {
+                    assertTrue(releaseGlossary.await(8, TimeUnit.SECONDS));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            return super.getChapterGlossary(chapterId);
+        }
+
         private volatile boolean readOnEventThread;
         private volatile boolean failChapterReads;
 
