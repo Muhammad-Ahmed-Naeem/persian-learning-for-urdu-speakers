@@ -16,6 +16,8 @@ import javax.swing.JList;
 import javax.swing.ListSelectionModel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
+import java.util.concurrent.ExecutionException;
 
 
 import com.persianlearning.business.exception.EmptyAttemptException;
@@ -46,7 +48,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.StringJoiner;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -61,6 +62,7 @@ public class ExerciseAttemptView implements Observer {
     private JPanel mainPanel;
 
     private JLabel chapterTitleLabel;
+    private static final java.util.Locale URDU_NUMBERS = java.util.Locale.forLanguageTag("ur-u-nu-arabext");
     private JLabel questionIndexLabel;
     private JLabel questionTypeLabel;
     private JTextArea promptArea;
@@ -104,7 +106,11 @@ public class ExerciseAttemptView implements Observer {
     private int currentQuestionIndex;
 
     private Runnable onBackToChapter;
+    private Runnable onAllChapters;
+    private JButton btnAllChapters;
     private Runnable onSubmissionSuccess;
+    private boolean interactionBusy;
+    private final Map<Integer, Runnable> preparedQuestions = new HashMap<>();
 
     private final DefaultListModel<Question> questionModel = new DefaultListModel<>();
     private final JList<Question> questionList = new JList<>(questionModel);
@@ -119,6 +125,10 @@ public class ExerciseAttemptView implements Observer {
         this.businessFacade = businessFacade;
     }
 
+    public void setOnAllChapters(Runnable action) {
+        onAllChapters = action;
+    }
+
     public void setOnBackToChapter(Runnable onBackToChapter) {
         this.onBackToChapter = onBackToChapter;
     }
@@ -128,37 +138,34 @@ public class ExerciseAttemptView implements Observer {
     }
 
     private void initUI() {
-        mainPanel = new JPanel(new BorderLayout(0, 12));
+        mainPanel = new JPanel(new BorderLayout(10, 6));
         mainPanel.setBackground(AppTheme.BG_PAGE);
-        mainPanel.setBorder(AppTheme.cardPadding());
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
-        JLabel brand = AppTheme.headingLabel("فارسی کی پہلی کتاب");
-        header.add(brand, BorderLayout.EAST);
-        header.add(AppTheme.subheadingLabel("مطالعہ گاہ"), BorderLayout.WEST);
         mainPanel.add(header, BorderLayout.NORTH);
 
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 12));
+        JPanel centerPanel = new JPanel(new BorderLayout(0, 5));
         centerPanel.setOpaque(false);
         chapterTitleLabel = AppTheme.headingLabel("مشق");
         chapterTitleLabel.setHorizontalAlignment(JLabel.RIGHT);
-        questionIndexLabel = AppTheme.captionLabel("سوال ۰ از ۰");
+        questionIndexLabel = AppTheme.captionLabel("");
+        questionIndexLabel.setVisible(false);
         questionIndexLabel.setHorizontalAlignment(JLabel.RIGHT);
-        questionTypeLabel = AppTheme.headingLabel("سوال");
+        questionTypeLabel = AppTheme.subheadingLabel("سوال");
+        questionTypeLabel.setFont(AppTheme.FONT_RTL.deriveFont(java.awt.Font.BOLD, 21f));
         questionTypeLabel.setHorizontalAlignment(JLabel.RIGHT);
 
-        JPanel title = new JPanel(new BorderLayout(12, 4));
-        title.setOpaque(false);
-        title.add(chapterTitleLabel, BorderLayout.EAST);
-        title.add(questionIndexLabel, BorderLayout.WEST);
-        JPanel questionHeaderBox = new JPanel(new BorderLayout(0, 8));
+        header.add(chapterTitleLabel, BorderLayout.CENTER);
+        JPanel questionHeaderBox = new JPanel(new BorderLayout(8, 4));
         questionHeaderBox.setOpaque(false);
-        questionHeaderBox.add(title, BorderLayout.NORTH);
-        questionHeaderBox.add(questionTypeLabel, BorderLayout.CENTER);
-        promptArea = readingArea("سوال", 3);
-        promptArea.setFont(AppTheme.FONT_RTL.deriveFont(23f));
+        questionHeaderBox.add(questionTypeLabel, BorderLayout.EAST);
+        questionHeaderBox.add(questionIndexLabel, BorderLayout.WEST);
+        promptArea = readingArea("سوال", 2);
+        promptArea.setName("exercise.prompt");
+        promptArea.setFont(AppTheme.FONT_RTL.deriveFont(21f));
         questionHeaderBox.add(scrollText(promptArea), BorderLayout.SOUTH);
         centerPanel.add(questionHeaderBox, BorderLayout.NORTH);
 
@@ -202,8 +209,14 @@ public class ExerciseAttemptView implements Observer {
         nav.add(btnPrev);
         footer.add(nav, BorderLayout.WEST);
         btnCancel = AppTheme.secondaryButton("سبق پر واپس جائیں");
-        btnCancel.addActionListener(e -> exitExercise());
-        footer.add(btnCancel, BorderLayout.EAST);
+        btnCancel.addActionListener(e -> exitExercise(onBackToChapter));
+        btnAllChapters = AppTheme.secondaryButton("تمام اسباق");
+        btnAllChapters.addActionListener(e -> exitExercise(onAllChapters));
+        JPanel destinations = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        destinations.setOpaque(false);
+        destinations.add(btnAllChapters);
+        destinations.add(btnCancel);
+        header.add(destinations, BorderLayout.WEST);
         mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
@@ -212,11 +225,24 @@ public class ExerciseAttemptView implements Observer {
             frame.addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowClosing(WindowEvent e) {
-                    exitExercise();
+                    exitExercise(onBackToChapter);
                 }
             });
             frame.setContentPane(mainPanel);
-            frame.setMinimumSize(new Dimension(800, 600));
+            frame.setFocusTraversalPolicy(new javax.swing.LayoutFocusTraversalPolicy() {
+                @Override
+                protected boolean accept(Component component) {
+                    // Tab visits the group once. Arrow keys still reach every answer.
+                    if (component instanceof JRadioButton && component.getParent() == mcqPanel) {
+                        JRadioButton option = (JRadioButton) component;
+                        boolean tabStop = option.isSelected()
+                                || (mcqGroup.getSelection() == null && option == mcqRadioButtons.get(0));
+                        if (!tabStop) return false;
+                    }
+                    return super.accept(component);
+                }
+            });
+            frame.setMinimumSize(new Dimension(720, 480));
             frame.setSize(1020, 680);
             frame.setLocationRelativeTo(null);
         }
@@ -224,7 +250,7 @@ public class ExerciseAttemptView implements Observer {
 
     private JPanel buildQuestionIndex() {
         JPanel index = new JPanel(new BorderLayout(0, 10));
-        index.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
+        index.setBorder(BorderFactory.createEmptyBorder(8, 6, 8, 6));
         index.setBackground(AppTheme.ACCENT);
         JLabel heading = AppTheme.subheadingLabel("سوالات");
         heading.setForeground(AppTheme.TEXT_ON_ACCENT);
@@ -234,14 +260,16 @@ public class ExerciseAttemptView implements Observer {
         questionList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         questionList.setBackground(AppTheme.ACCENT);
         questionList.setCellRenderer(indexRenderer);
-        questionList.setFixedCellHeight(62);
+        int labelHeight = Math.max(indexRenderer.title.getFontMetrics(indexRenderer.title.getFont()).getHeight(),
+                indexRenderer.state.getFontMetrics(indexRenderer.state.getFont()).getHeight());
+        questionList.setFixedCellHeight(Math.max(62, 2 * labelHeight + 10));
         questionList.getAccessibleContext().setAccessibleName("سوالات");
         questionList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) navigateTo(questionList.getSelectedIndex());
         });
         JScrollPane scroll = new JScrollPane(questionList);
         scroll.setBorder(null);
-        scroll.setPreferredSize(new Dimension(204, 240));
+        scroll.setPreferredSize(new Dimension(162, 200));
         index.add(scroll, BorderLayout.CENTER);
         return index;
     }
@@ -262,7 +290,7 @@ public class ExerciseAttemptView implements Observer {
         @Override public Component getListCellRendererComponent(JList<? extends Question> list, Question q,
                 int index, boolean selected, boolean focus) {
             LearnerResponseDTO response = attemptForIndex.getResponseFor(q.getQuestionId());
-            title.setText((index + 1) + "   " + typeLabel(q.getExerciseType()));
+            title.setText(String.format(URDU_NUMBERS, "%d   %s", index + 1, typeLabel(q.getExerciseType())));
             state.setText(response != null && response.isAnswered() ? "حل شدہ" : "جواب باقی");
             if (selected) state.setText("موجودہ سوال");
             setBackground(selected ? AppTheme.SELECTION_BG : AppTheme.ACCENT);
@@ -289,6 +317,7 @@ public class ExerciseAttemptView implements Observer {
     private static JTextArea readingArea(String name, int rows) {
         JTextArea area = new JTextArea(rows, 18);
         area.setEditable(false);
+        area.setMargin(new java.awt.Insets(4, 8, 5, 8));
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setFont(AppTheme.FONT_RTL);
@@ -327,25 +356,22 @@ public class ExerciseAttemptView implements Observer {
     }
 
     private JPanel textQuestion(JTextArea source, String sourceTitle, JTextField field) {
-        JPanel form = new JPanel(new BorderLayout(0, 10));
+        JPanel form = new JPanel(new BorderLayout(0, 4));
         form.setOpaque(false);
-        JPanel fields = new JPanel(new BorderLayout(0, 8));
-        fields.setOpaque(false);
         if (source != null) {
-            JPanel context = new JPanel(new BorderLayout(0, 4));
-            context.setOpaque(false);
             JLabel label = AppTheme.subheadingLabel(sourceTitle);
             label.setHorizontalAlignment(JLabel.RIGHT);
-            context.add(label, BorderLayout.NORTH);
-            context.add(scrollText(source), BorderLayout.CENTER);
-            fields.add(context, BorderLayout.NORTH);
+            label.setLabelFor(source);
+            form.add(label, BorderLayout.NORTH);
+            form.add(scrollText(source), BorderLayout.CENTER);
         }
+        JPanel answerRow = new JPanel(new BorderLayout(8, 0));
+        answerRow.setOpaque(false);
         JLabel answer = AppTheme.subheadingLabel("آپ کا جواب");
-        answer.setHorizontalAlignment(JLabel.RIGHT);
         answer.setLabelFor(field);
-        fields.add(answer, BorderLayout.CENTER);
-        fields.add(field, BorderLayout.SOUTH);
-        form.add(fields, BorderLayout.NORTH);
+        answerRow.add(answer, BorderLayout.EAST);
+        answerRow.add(field, BorderLayout.CENTER);
+        form.add(answerRow, source == null ? BorderLayout.NORTH : BorderLayout.SOUTH);
         return form;
     }
 
@@ -368,6 +394,11 @@ public class ExerciseAttemptView implements Observer {
 
     // UC-11: start attempt and open exercise window
     public void startAttemptForChapter(String chapterId, String chapterTitle) {
+        prepareAttemptForChapter(chapterId, chapterTitle).run();
+    }
+
+    // Load through the facade first. The returned action updates Swing on the event thread.
+    public Runnable prepareAttemptForChapter(String chapterId, String chapterTitle) {
         if (businessFacade == null) {
             throw new IllegalStateException("The exercise business facade is unavailable.");
         }
@@ -380,6 +411,12 @@ public class ExerciseAttemptView implements Observer {
             throw new EmptyAttemptException("chapterId", "No configured questions are available for this chapter.");
         }
 
+        Runnable renderFirst = prepareQuestion(questions.get(0));
+        return () -> openAttempt(chapterTitle, attempt, questions, renderFirst);
+    }
+
+    private void openAttempt(String chapterTitle, ActiveAttemptDTO attempt, List<Question> questions,
+                             Runnable renderFirst) {
         attemptForIndex = attempt;
         questionModel.clear();
         for (Question question : questions) questionModel.addElement(question);
@@ -391,7 +428,10 @@ public class ExerciseAttemptView implements Observer {
             chapterTitleLabel.setText("مشق: " + ((chapterTitle != null) ? chapterTitle : ""));
         }
 
-        loadCurrentQuestion();
+        preparedQuestions.clear();
+        preparedQuestions.put(0, renderFirst);
+        setInteractionBusy(false);
+        renderFirst.run();
         statusLabel.setText("");
         setVisible(true);
     }
@@ -451,20 +491,27 @@ public class ExerciseAttemptView implements Observer {
         }
     }
 
-    // UC-11: render current question card based on exercise type
-    private void loadCurrentQuestion() {
-        if (currentQuestions == null || currentQuestions.isEmpty()) {
-            if (questionIndexLabel != null) questionIndexLabel.setText("سوال ۰ از ۰");
-            if (promptArea != null) promptArea.setText("کوئی سوال دستیاب نہیں ہے۔");
-            return;
-        }
-
-        int total = currentQuestions.size();
-        Question q = currentQuestions.get(currentQuestionIndex);
+    private Runnable prepareQuestion(Question q) {
         ExerciseType type = q.getExerciseType();
+        List<McqOptionDTO> options = type == ExerciseType.MULTIPLE_CHOICE
+                ? businessFacade.getMcqOptions(q.getQuestionId()) : Collections.emptyList();
+        List<MatchingPairDTO> pairs = type == ExerciseType.VOCABULARY_MATCHING
+                ? businessFacade.getMatchingPairs(q.getQuestionId()) : Collections.emptyList();
+        if ((type == ExerciseType.MULTIPLE_CHOICE && options.isEmpty())
+                || (type == ExerciseType.VOCABULARY_MATCHING && pairs.isEmpty())) {
+            throw new IllegalStateException("No choices available for question " + q.getQuestionId());
+        }
+        // Keep the choices, but restore the most recent answer each time the question opens.
+        return () -> renderQuestion(q, businessFacade.getLearnerResponse(q.getQuestionId()), options, pairs);
+    }
 
+    private void renderQuestion(Question q, LearnerResponseDTO savedResp,
+                                List<McqOptionDTO> options, List<MatchingPairDTO> pairs) {
+        int total = currentQuestions.size();
+        ExerciseType type = q.getExerciseType();
         if (questionIndexLabel != null) {
-            questionIndexLabel.setText("سوال " + (currentQuestionIndex + 1) + " از " + total);
+            questionIndexLabel.setText(String.format(URDU_NUMBERS, "سوال %d از %d", currentQuestionIndex + 1, total));
+            questionIndexLabel.setVisible(true);
         }
         if (questionTypeLabel != null) {
             questionTypeLabel.setText(typeLabel(type));
@@ -478,14 +525,12 @@ public class ExerciseAttemptView implements Observer {
         if (btnPrev != null) btnPrev.setEnabled(currentQuestionIndex > 0);
         if (btnNext != null) btnNext.setEnabled(currentQuestionIndex < total - 1);
 
-        LearnerResponseDTO savedResp = (businessFacade != null) ? businessFacade.getLearnerResponse(q.getQuestionId()) : null;
 
         if (type == ExerciseType.MULTIPLE_CHOICE) {
             mcqPanel.removeAll();
             mcqRadioButtons.clear();
             mcqGroup = new ButtonGroup();
 
-            List<McqOptionDTO> options = (businessFacade != null) ? businessFacade.getMcqOptions(q.getQuestionId()) : Collections.emptyList();
             for (McqOptionDTO opt : options) {
                 JRadioButton rb = new JRadioButton(opt.getOptionText());
                 rb.setFont(AppTheme.FONT_RTL);
@@ -505,7 +550,6 @@ public class ExerciseAttemptView implements Observer {
             inputCardLayout.show(inputCardPanel, ExerciseType.MULTIPLE_CHOICE.name());
         } else if (type == ExerciseType.VOCABULARY_MATCHING) {
             matchingCombos.clear();
-            List<MatchingPairDTO> pairs = (businessFacade != null) ? businessFacade.getMatchingPairs(q.getQuestionId()) : Collections.emptyList();
             this.currentConfiguredPairs = new ArrayList<>();
             for (MatchingPairDTO p : pairs) {
                 this.currentConfiguredPairs.add(new MatchingPair(p.getPairId(), q.getQuestionId(), p.getLeftItem(), p.getRightItem(), p.getOrderIndex()));
@@ -576,18 +620,64 @@ public class ExerciseAttemptView implements Observer {
     }
 
     private void navigateTo(int index) {
-        if (currentQuestions == null || index < 0 || index >= currentQuestions.size()
+        if (interactionBusy || currentQuestions == null || index < 0 || index >= currentQuestions.size()
                 || index == currentQuestionIndex) return;
         saveCurrentResponse();
+        Question target = currentQuestions.get(index);
+        Runnable prepared = preparedQuestions.get(index);
+        if (prepared != null) {
+            showQuestion(index, prepared);
+            return;
+        }
+        if (target.getExerciseType() != ExerciseType.MULTIPLE_CHOICE
+                && target.getExerciseType() != ExerciseType.VOCABULARY_MATCHING) {
+            showQuestion(index, prepareQuestion(target));
+            return;
+        }
+
+        final ActiveAttemptDTO attempt = attemptForIndex;
+        setInteractionBusy(true);
+        questionList.setSelectedIndex(currentQuestionIndex);
+        statusLabel.setText("سوال لوڈ ہو رہا ہے…");
+        new SwingWorker<Runnable, Void>() {
+            @Override
+            protected Runnable doInBackground() {
+                return prepareQuestion(target);
+            }
+
+            @Override
+            protected void done() {
+                if (attempt != attemptForIndex) return;
+                setInteractionBusy(false);
+                try {
+                    showQuestion(index, get());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    questionLoadFailed(interrupted);
+                } catch (ExecutionException failure) {
+                    questionLoadFailed(failure.getCause());
+                }
+            }
+        }.execute();
+    }
+
+    private void showQuestion(int index, Runnable prepared) {
+        preparedQuestions.put(index, prepared);
         currentQuestionIndex = index;
         questionList.setSelectedIndex(index);
         questionList.ensureIndexIsVisible(index);
-        loadCurrentQuestion();
+        prepared.run();
+        statusLabel.setText("");
+    }
+
+    private void questionLoadFailed(Throwable failure) {
+        LOGGER.log(Level.WARNING, "Could not load exercise question choices.", failure);
+        statusLabel.setText("سوال لوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔");
     }
 
     // UC-11: FR-EA-08, FR-EA-09 submission confirmation and unanswered warning
     public void promptSubmitConfirmation() {
-        if (businessFacade == null) {
+        if (interactionBusy || businessFacade == null) {
             return;
         }
         saveCurrentResponse();
@@ -597,15 +687,18 @@ public class ExerciseAttemptView implements Observer {
         }
 
         List<Integer> unanswered = attempt.getUnansweredQuestionNumbers();
-        String message = "کیا آپ مشق جمع کروانا چاہتے ہیں؟ (Confirm Exercise Submission)";
+        String message = "کیا آپ مشق جمع کرنا چاہتے ہیں؟";
         int messageType = JOptionPane.QUESTION_MESSAGE;
         if (!unanswered.isEmpty()) {
-            StringJoiner questionNumbers = new StringJoiner("، ");
-            for (int number : unanswered) {
-                questionNumbers.add(Integer.toString(number));
+            StringBuilder numbers = new StringBuilder();
+            for (int i = 0; i < unanswered.size(); i++) {
+                if (i > 0) numbers.append(i == unanswered.size() - 1 ? " اور " : "، ");
+                numbers.append(String.format(URDU_NUMBERS, "%d", unanswered.get(i)));
             }
-            message = "غیر حل شدہ سوالات\n" + questionNumbers
-                    + "\nان سوالات کے لیے صفر نمبر ملیں گے۔\nکیا آپ مشق جمع کروانا چاہتے ہیں؟";
+            String warning = unanswered.size() == 1
+                    ? " کا جواب باقی ہے۔ اس کے لیے صفر نمبر ملیں گے۔"
+                    : " کے جواب باقی ہیں۔ ان کے لیے صفر نمبر ملیں گے۔";
+            message = "سوال " + numbers + warning + "\nکیا آپ پھر بھی مشق جمع کرنا چاہتے ہیں؟";
             messageType = JOptionPane.WARNING_MESSAGE;
         }
 
@@ -630,41 +723,94 @@ public class ExerciseAttemptView implements Observer {
             content = new JScrollPane(warning, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                     JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         }
-        String[] options = {"جمع کریں", "واپس مشق پر جائیں"};
+        String[] options = {"جمع کریں", "مشق جاری رکھیں"};
         return JOptionPane.showOptionDialog(frame, content, "مشق جمع کریں؟", JOptionPane.YES_NO_OPTION,
                 messageType, null, options, options[1]);
     }
 
     private void submitAttempt() {
-        try {
-            ExerciseResultDTO result = businessFacade.confirmAndSubmitExercise();
-            if (result == null) {
-                throw new IllegalStateException("Submitting the exercise returned no result.");
+        setInteractionBusy(true);
+        statusLabel.setText("آپ کے جوابات جانچے جا رہے ہیں…");
+        new SwingWorker<ExerciseResultDTO, Void>() {
+            @Override
+            protected ExerciseResultDTO doInBackground() {
+                ExerciseResultDTO result = businessFacade.confirmAndSubmitExercise();
+                if (result == null) {
+                    throw new IllegalStateException("Submitting the exercise returned no result.");
+                }
+                return result;
             }
-        } catch (RuntimeException failure) {
-            LOGGER.log(Level.WARNING, "Could not evaluate the submitted exercise.", failure);
-            statusLabel.setText(SUBMISSION_ERROR);
-            return;
-        }
-        statusLabel.setText("");
-        setVisible(false);
-        if (onSubmissionSuccess != null) {
-            onSubmissionSuccess.run();
-        }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    submissionFailed(interrupted);
+                    return;
+                } catch (ExecutionException failure) {
+                    submissionFailed(failure.getCause());
+                    return;
+                }
+                setVisible(false);
+                setInteractionBusy(false);
+                statusLabel.setText("");
+                if (onSubmissionSuccess != null) onSubmissionSuccess.run();
+            }
+        }.execute();
     }
 
-    private void exitExercise() {
+    private void submissionFailed(Throwable failure) {
+        LOGGER.log(Level.WARNING, "Could not evaluate the submitted exercise.", failure);
+        setInteractionBusy(false);
+        statusLabel.setText(SUBMISSION_ERROR);
+    }
+
+    private void setInteractionBusy(boolean busy) {
+        interactionBusy = busy;
+        btnSubmit.setEnabled(!busy);
+        btnCancel.setEnabled(!busy);
+        btnAllChapters.setEnabled(!busy);
+        btnPrev.setEnabled(!busy && currentQuestionIndex > 0);
+        btnNext.setEnabled(!busy && currentQuestionIndex + 1 < currentQuestions.size());
+        questionList.setEnabled(!busy);
+        completionTextField.setEditable(!busy);
+        translationTextField.setEditable(!busy);
+        typingTextField.setEditable(!busy);
+        for (JRadioButton option : mcqRadioButtons) option.setEnabled(!busy);
+        for (JComboBox<String> choice : matchingCombos) choice.setEnabled(!busy);
+    }
+
+    boolean confirmDiscardAnswers() {
+        String[] options = {"مشق جاری رکھیں", "جوابات ترک کریں"};
+        int choice = JOptionPane.showOptionDialog(frame,
+                "مشق چھوڑنے سے آپ کے جوابات ضائع ہو جائیں گے۔", "مشق چھوڑ دیں؟",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+        return choice == 1;
+    }
+
+    private void exitExercise(Runnable destination) {
+        if (interactionBusy) return;
         saveCurrentResponse();
+        if (attemptForIndex != null && attemptForIndex.getUnansweredCount() < attemptForIndex.getTotalQuestions()
+                && !confirmDiscardAnswers()) {
+            return;
+        }
         if (frame != null) {
             frame.setVisible(false);
         }
-        if (onBackToChapter != null) {
-            onBackToChapter.run();
+        if (destination != null) {
+            destination.run();
         }
     }
 
+    JButton getAllChaptersButton() { return btnAllChapters; }
+    JButton getBackButton() { return btnCancel; }
     JRadioButton getMcqOption(int index) { return mcqRadioButtons.get(index); }
     JList<Question> getQuestionList() { return questionList; }
+
+    JLabel getQuestionIndexLabel() { return questionIndexLabel; }
 
     // Getters for tests
     public int getCurrentQuestionIndex() { return currentQuestionIndex; }
