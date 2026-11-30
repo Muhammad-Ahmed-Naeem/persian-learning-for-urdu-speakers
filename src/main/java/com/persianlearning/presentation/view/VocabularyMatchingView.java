@@ -102,23 +102,10 @@ public class VocabularyMatchingView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(AppTheme.cardPadding());
 
-        JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(10, 16, 10, 16)));
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> goBack());
-        JLabel titleLabel = AppTheme.headingLabel("UC-06: Vocabulary-Matching Questions");
-        titleLabel.setForeground(AppTheme.ACCENT);
         chapterTitleLabel = AppTheme.captionLabel("No chapter selected");
-        chapterTitleLabel.setFont(AppTheme.FONT_RTL);
-        JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 2));
-        titleBlock.setOpaque(false);
-        titleBlock.add(titleLabel);
-        titleBlock.add(chapterTitleLabel);
-        headerPanel.add(backBtn, BorderLayout.WEST);
-        headerPanel.add(titleBlock, BorderLayout.CENTER);
+        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Vocabulary Matching Questions"), chapterTitleLabel, backBtn);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
         questionModel = new DefaultListModel<String>();
@@ -243,7 +230,7 @@ public class VocabularyMatchingView implements Observer {
         mainPanel.add(south, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("UC-06: Vocabulary-Matching Questions - Persian Learning App");
+            frame = new JFrame("Vocabulary Matching Questions - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(1100, 720);
             frame.setLocationRelativeTo(null);

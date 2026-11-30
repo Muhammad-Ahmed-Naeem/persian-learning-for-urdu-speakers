@@ -95,30 +95,12 @@ public class SentenceCompletionView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(AppTheme.cardPadding());
 
-        JPanel headerPanel = new JPanel(new BorderLayout(12, 0));
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-                BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
-
         backButton = AppTheme.backButton();
         backButton.setName("sentenceCompletion.back");
         backButton.addActionListener(e -> goBack());
-
-        JLabel titleLabel = AppTheme.headingLabel("Sentence Completion");
-        titleLabel.setForeground(AppTheme.ACCENT);
         chapterTitleLabel = AppTheme.captionLabel("No chapter selected");
-        chapterTitleLabel.setFont(AppTheme.FONT_RTL);
         chapterTitleLabel.setName("sentenceCompletion.chapter");
-
-        JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 2));
-        titleBlock.setOpaque(false);
-        titleBlock.add(titleLabel);
-        titleBlock.add(chapterTitleLabel);
-
-        headerPanel.add(backButton, BorderLayout.WEST);
-        headerPanel.add(titleBlock, BorderLayout.CENTER);
+        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Sentence Completion"), chapterTitleLabel, backButton);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
         JPanel questionPanel = buildQuestionPanel();

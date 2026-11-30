@@ -45,22 +45,11 @@ public class AdminView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(AppTheme.cardPadding());
 
-        JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(AppTheme.ACCENT_LIGHT);
-        headerPanel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-            BorderFactory.createEmptyBorder(14, 20, 14, 20)
-        ));
-
         JLabel titleLabel = AppTheme.headingLabel("فارسی کی پہلی کتاب");
         titleLabel.setForeground(AppTheme.ACCENT);
         JLabel subtitleLabel = AppTheme.subheadingLabel("Administration Dashboard");
 
-        JPanel headerText = new JPanel(new GridLayout(2, 1, 0, 2));
-        headerText.setOpaque(false);
-        headerText.add(titleLabel);
-        headerText.add(subtitleLabel);
-        headerPanel.add(headerText, BorderLayout.CENTER);
+        JPanel headerPanel = AppTheme.adminHeader(titleLabel, subtitleLabel, null);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
         JPanel buttonPanel = new JPanel(new GridLayout(5, 1, 0, 10));

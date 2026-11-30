@@ -72,20 +72,13 @@ public class ChapterContentView implements Observer {
         mainPanel = new JPanel(new BorderLayout(0, 0));
         mainPanel.setBackground(AppTheme.BG_PAGE);
 
-        JPanel topBar = new JPanel(new BorderLayout(12, 0));
-        topBar.setBackground(AppTheme.ACCENT_LIGHT);
-        topBar.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 2, 0, AppTheme.ACCENT),
-            BorderFactory.createEmptyBorder(10, 16, 10, 16)
-        ));
         closeButton = AppTheme.backButton();
         closeButton.setName("content.close");
         closeButton.addActionListener(e -> closeEditor());
         chapterLabel = new JLabel("No chapter selected");
         chapterLabel.setFont(AppTheme.FONT_TITLE);
         chapterLabel.setForeground(AppTheme.ACCENT);
-        topBar.add(closeButton,   BorderLayout.WEST);
-        topBar.add(chapterLabel,  BorderLayout.CENTER);
+        JPanel topBar = AppTheme.adminHeader(chapterLabel, null, closeButton);
 
         chapterChooser = new JComboBox<Chapter>();
         chapterChooser.setName("content.chapterChooser");
@@ -138,7 +131,7 @@ public class ChapterContentView implements Observer {
                     if (selected.getType() == ComponentType.GLOSSARY) {
                         contentArea.setText("");
                         contentState.glossary();
-                        statusLabel.setText("Glossary content is managed in UC-04.");
+                        statusLabel.setText("Open the Glossary tab to edit these words.");
                     } else {
                         contentArea.setText(selected.getContent() == null ? "" : selected.getContent());
                         contentState.select(index, currentComponents.size());
@@ -199,7 +192,7 @@ public class ChapterContentView implements Observer {
         statusLabel.setForeground(AppTheme.TEXT_SECONDARY);
 
         saveButton   = AppTheme.primaryButton("Save Content");
-        removeButton = AppTheme.secondaryButton("Remove Content");
+        removeButton = AppTheme.dangerButton("Remove Content");
         saveButton.setName("content.save");
         removeButton.setName("content.remove");
         contentState.clear();
@@ -218,22 +211,24 @@ public class ChapterContentView implements Observer {
             }
         });
         removeButton.addActionListener(e -> {
-            if (selectedComponentId != null) {
-                int choice = JOptionPane.showConfirmDialog(mainPanel,
-                    "Remove content for this component?",
-                    "Confirm Remove", JOptionPane.YES_NO_OPTION);
-                if (choice == JOptionPane.YES_OPTION) {
-                    if (businessFacade != null) {
-                        ValidationResult result = businessFacade.removeContent(selectedComponentId);
-                        if (result.isValid()) {
-                            pendingSaveMessage = "Content removed.";
-                        } else {
-                            statusLabel.setText(result.getMessage());
-                        }
-                    } else if (controller != null) {
-                        controller.removeContent(selectedComponentId);
-                    }
+            if (selectedComponentId == null) return;
+            String componentId = selectedComponentId;
+            String name = getLabel(currentComponents.get(componentList.getSelectedIndex()).getType());
+            String[] options = {"Remove Content", "Cancel"};
+            int choice = JOptionPane.showOptionDialog(mainPanel, "Remove saved content from " + name + "?",
+                    "Remove Content", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                    null, options, options[1]);
+            if (choice != 0 || !componentId.equals(selectedComponentId)) return;
+
+            if (businessFacade != null) {
+                ValidationResult result = businessFacade.removeContent(componentId);
+                if (result.isValid()) {
+                    pendingSaveMessage = "Content removed.";
+                } else {
+                    statusLabel.setText(result.getMessage());
                 }
+            } else if (controller != null) {
+                controller.removeContent(componentId);
             }
         });
 
