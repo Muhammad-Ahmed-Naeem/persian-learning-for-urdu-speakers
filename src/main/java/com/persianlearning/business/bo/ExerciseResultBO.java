@@ -69,7 +69,7 @@ public class ExerciseResultBO extends Observable {
         for (int i = 0; i < questions.size(); i++) {
             QuestionResultDTO question = questions.get(i);
             String[] row = new String[8];
-            row[0] = String.valueOf(question.getDisplayOrder());
+            row[0] = urduDigits(question.getDisplayOrder());
             row[1] = typeLabel(question.getExerciseType());
             row[2] = textOrEmpty(question.getPrompt());
             row[3] = learnerAnswerText(question);
@@ -156,30 +156,32 @@ public class ExerciseResultBO extends Observable {
 
     private String learnerAnswerText(QuestionResultDTO question) {
         if (question.getStatus() == QuestionStatus.UNANSWERED) {
-            return "جواب نہیں دیا گیا";
+            return "";
         }
         return textOrEmpty(question.getLearnerAnswer());
     }
 
     private String detailText(QuestionResultDTO question) {
+        if (question.getStatus() == QuestionStatus.UNANSWERED &&
+                (question.getExerciseType() == ExerciseType.TRANSLATION ||
+                 question.getExerciseType() == ExerciseType.PERSIAN_TYPING)) {
+            return "جواب نہیں دیا، اس لیے صفر نمبر ملے۔";
+        }
         if (question.getExerciseType() == ExerciseType.TRANSLATION) {
-            return "متنی مشابہت (BLEU): " + formatDisplayScore(question.getScore());
+            return "الفاظ اور ان کی ترتیب ملنے پر نمبر ملے۔";
         }
         if (question.getExerciseType() == ExerciseType.PERSIAN_TYPING) {
-            return "حرفی مشابہت (Levenshtein): " + formatDisplayScore(question.getScore());
+            return "حروف میں جتنا کم فرق ہو، اتنے زیادہ نمبر ملتے ہیں۔";
         }
-        if (question.getStatus() == QuestionStatus.UNANSWERED) {
-            return "غیر حل شدہ";
-        }
-        if (question.getStatus() == QuestionStatus.CORRECT) {
-            return "درست";
-        }
-        return "غلط";
+        return statusLabel(question.getStatus());
     }
 
     private String statusLabel(QuestionStatus status) {
         if (status == QuestionStatus.CORRECT) {
             return "درست";
+        }
+        if (status == QuestionStatus.PARTIALLY_CORRECT) {
+            return "جزوی درست";
         }
         if (status == QuestionStatus.INCORRECT) {
             return "غلط";

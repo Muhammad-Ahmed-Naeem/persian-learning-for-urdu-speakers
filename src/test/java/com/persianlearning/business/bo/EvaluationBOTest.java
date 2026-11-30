@@ -135,7 +135,30 @@ public class EvaluationBOTest {
 
         QuestionResultDTO res = evaluationBO.evaluateMatching(q, resp);
         assertEquals(50.0, res.getScore(), 0.001);
-        assertEquals(QuestionStatus.INCORRECT, res.getStatus());
+        assertEquals(QuestionStatus.PARTIALLY_CORRECT, res.getStatus());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 0, غیر حل شدہ", "1, 25, جزوی درست", "4, 100, درست"})
+    void matchingFeedbackCountsAllFourPairs(int selected, double score, String label) {
+        String id = "four-pairs";
+        Question q = new Question(id, CH_ID, ExerciseType.VOCABULARY_MATCHING, "الفاظ جوڑیں", 1);
+        dalFacade.addQuestion(q);
+        Map<String, String> choices = new HashMap<>();
+        for (int i = 0; i < 4; i++) {
+            dalFacade.addPair(new MatchingPair("p" + i, id, "left" + i, "right" + i, i));
+            if (i < selected) choices.put("left" + i, "right" + i);
+        }
+        LearnerResponseDTO response = new LearnerResponseDTO(id, ExerciseType.VOCABULARY_MATCHING);
+        response.setMatchingPairs(choices);
+        QuestionResultDTO feedback = evaluationBO.evaluateMatching(q, response);
+        assertEquals(score, feedback.getScore(), 0.001);
+        int answered = selected == 0 ? 0 : 1;
+        ExerciseResultDTO result = new ExerciseResultDTO(CH_ID, CH_TITLE, score, 1,
+                answered, 1 - answered, Collections.singletonList(feedback));
+        String[] row = new ExerciseResultBO(dalFacade).buildFeedbackRows(result).get(0);
+        assertEquals(label, row[6]);
+        assertEquals(label, row[7]);
     }
 
     @ParameterizedTest

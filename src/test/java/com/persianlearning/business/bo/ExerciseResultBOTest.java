@@ -38,6 +38,10 @@ class ExerciseResultBOTest {
         assertEquals(51.1, bo.getLatestResult().getOverallScore());
         assertEquals("51.1", ExerciseResultBO.formatDisplayScore(bo.getLatestResult().getOverallScore()));
         assertEquals("کل سوالات: ۵ | حل شدہ: ۴ | غیر حل شدہ: ۱", summary);
+        String[] numbers = {"۱", "۲", "۳", "۴", "۵"};
+        for (int i = 0; i < numbers.length; i++) {
+            assertEquals(numbers[i], rows.get(i)[0]);
+        }
         assertEquals("سلام", rows.get(0)[2]);
         assertEquals("آب", rows.get(0)[3]);
         assertEquals("آب", rows.get(0)[4]);
@@ -45,15 +49,15 @@ class ExerciseResultBOTest {
         assertEquals("درست", rows.get(0)[6]);
         assertEquals("غلط", rows.get(1)[6]);
         assertEquals("نان", rows.get(1)[3]);
-        assertEquals("جواب نہیں دیا گیا", rows.get(2)[3]);
+        assertEquals("", rows.get(2)[3]);
         assertEquals("صبح بخیر", rows.get(2)[4]);
         assertEquals("غیر حل شدہ", rows.get(2)[6]);
         assertEquals("میں اسکول جاتا ہوں", rows.get(3)[3]);
         assertEquals("میں اسکول جاتا ہوں", rows.get(3)[4]);
         assertEquals("75.5", rows.get(3)[5]);
         assertEquals("مشابہت", rows.get(3)[6]);
-        assertEquals("متنی مشابہت (BLEU): 75.5", rows.get(3)[7]);
-        assertEquals("حرفی مشابہت (Levenshtein): 80.0", rows.get(4)[7]);
+        assertEquals("الفاظ اور ان کی ترتیب ملنے پر نمبر ملے۔", rows.get(3)[7]);
+        assertEquals("حروف میں جتنا کم فرق ہو، اتنے زیادہ نمبر ملتے ہیں۔", rows.get(4)[7]);
         assertEquals("کتاب", rows.get(4)[2]);
         assertEquals(0, store.writes);
         assertEquals(0, store.reads);
