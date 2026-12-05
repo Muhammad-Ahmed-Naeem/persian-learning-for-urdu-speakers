@@ -34,7 +34,7 @@ class RemoteLearnerAttemptTest {
             @Override public List<GlossaryEntry> getLearnerChapterGlossary(String id) { return Collections.emptyList(); }
             @Override public boolean canAttemptExercise(String id) { return true; }
             @Override public ExercisePresentationDTO getExercisePresentation(String id) {
-                loads.incrementAndGet();
+                int request = loads.incrementAndGet();
                 List<ExerciseQuestionDTO> questions = new ArrayList<>();
                 for (ExerciseType type : ExerciseType.values()) {
                     questions.add(new ExerciseQuestionDTO(type.name(), id, type, type.name(), questions.size() + 1));
@@ -43,7 +43,7 @@ class RemoteLearnerAttemptTest {
                 questions.get(1).setMatchingLeftItems(Arrays.asList("Left A", "Left B"));
                 questions.get(1).setMatchingRightChoices(Arrays.asList("Right B", "Right A"));
                 questions.get(2).setIncompleteSentence("Incomplete sentence");
-                questions.get(3).setSourceText("Source");
+                if (request > 1) questions.get(3).setSourceText("Source");
                 return new ExercisePresentationDTO(id, "Chapter A", questions);
             }
         };
@@ -63,8 +63,13 @@ class RemoteLearnerAttemptTest {
             onEdt(() -> { reader.getChaptersList().setSelectedIndex(0); return null; });
             await(() -> reader.getProceedButton().isEnabled());
             onEdt(() -> { reader.getProceedButton().doClick(0); return null; });
-            await(() -> exercise.getCurrentQuestions() != null && exercise.getCurrentQuestions().size() == 5);
+            await(() -> reader.getProceedButton().isEnabled() && reader.getExerciseStatusLabel().getText().contains("دوبارہ"));
+            assertNull(onEdt(exercise::getCurrentQuestions));
+            assertEquals(0, (int) onEdt(() -> reader.getChaptersList().getSelectedIndex()));
             assertEquals(1, loads.get());
+            onEdt(() -> { reader.getProceedButton().doClick(0); return null; });
+            await(() -> exercise.getCurrentQuestions() != null && exercise.getCurrentQuestions().size() == 5);
+            assertEquals(2, loads.get());
             UnicastRemoteObject.unexportObject(service, true);
             onEdt(() -> {
                 exercise.getMcqOption(1).doClick(0);
@@ -115,8 +120,9 @@ class RemoteLearnerAttemptTest {
             @Override public List<GlossaryEntry> getLearnerChapterGlossary(String id) { return Collections.emptyList(); }
             @Override public boolean canAttemptExercise(String id) { return true; }
             @Override public ExercisePresentationDTO getExercisePresentation(String id) {
-                return new ExercisePresentationDTO(id, "Chapter A", Arrays.asList(
-                        new ExerciseQuestionDTO("q1", id, ExerciseType.TRANSLATION, "Translate", 1),
+                ExerciseQuestionDTO translation = new ExerciseQuestionDTO("q1", id, ExerciseType.TRANSLATION, "Translate", 1);
+                translation.setSourceText("Source");
+                return new ExercisePresentationDTO(id, "Chapter A", Arrays.asList(translation,
                         new ExerciseQuestionDTO("q2", id, ExerciseType.PERSIAN_TYPING, "Type", 2)));
             }
         };
