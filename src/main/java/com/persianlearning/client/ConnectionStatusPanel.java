@@ -12,8 +12,15 @@ public final class ConnectionStatusPanel extends JPanel {
     private final RemoteTaskRunner tasks;
 
     public ConnectionStatusPanel(RmiClientGateway gateway) {
+        this(gateway, () -> {});
+    }
+
+    public ConnectionStatusPanel(RmiClientGateway gateway, Runnable connected) {
         super(new FlowLayout(FlowLayout.LEADING));
-        tasks = new RemoteTaskRunner(gateway, this::showStatus);
+        tasks = new RemoteTaskRunner(gateway, status -> {
+            showStatus(status);
+            if (status == RemoteTaskRunner.Status.CONNECTED) connected.run();
+        });
         add(label);
         add(reconnect);
         reconnect.addActionListener(event -> connect());

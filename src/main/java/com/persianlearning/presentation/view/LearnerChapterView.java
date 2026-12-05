@@ -51,6 +51,13 @@ import java.awt.FlowLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import com.persianlearning.client.RemoteTaskRunner;
+import com.persianlearning.client.ConnectionStatusPanel;
+import com.persianlearning.client.RmiClientGateway;
 import java.util.concurrent.ExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -74,6 +81,8 @@ public class LearnerChapterView implements Observer {
     private static final String EXERCISE_ERROR = "مشق کی دستیابی معلوم نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
     private static final String EXERCISE_START_ERROR = "مشق شروع نہیں ہو سکی۔ دوبارہ کوشش کریں۔";
 
+    private RemoteTaskRunner remoteTasks;
+    private static final String STALE_LIST = "فہرست تازہ نہیں ہو سکی۔ دکھائے گئے اسباق پرانے ہو سکتے ہیں۔";
     private IBusinessFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
@@ -120,13 +129,39 @@ public class LearnerChapterView implements Observer {
     private long selectionVersion;
     private boolean portalOpen;
     private boolean refreshingChapterList;
-    private SwingWorker<List<Chapter>, Void> chapterLoader;
-    private SwingWorker<List<ChapterComponent>, Void> readingLoader;
-    private SwingWorker<List<GlossaryEntry>, Void> glossaryLoader;
-    private SwingWorker<Boolean, Void> exerciseAvailabilityLoader;
+    private static final class ReadRequest {
+        Future<?> task;
+
+        void cancel() {
+            if (task != null) task.cancel(true);
+        }
+    }
+
+    private ReadRequest chapterLoader;
+    private ReadRequest readingLoader;
+    private ReadRequest glossaryLoader;
+    private ReadRequest exerciseAvailabilityLoader;
 
     public LearnerChapterView() {
         initUI();
+    }
+
+    public void openRemoteLibrary(RmiClientGateway gateway) {
+        ConnectionStatusPanel connection = new ConnectionStatusPanel(gateway, this::loadChapters);
+        remoteTasks = connection.getTasks();
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(((BorderLayout) mainPanel.getLayout()).getLayoutComponent(BorderLayout.NORTH), BorderLayout.CENTER);
+        top.add(connection, BorderLayout.SOUTH);
+        mainPanel.add(top, BorderLayout.NORTH);
+        showPage(false);
+        setVisible(true);
+        connection.connect();
+    }
+
+    private <T> Future<?> read(Callable<T> local, RemoteTaskRunner.Operation<T> remote,
+                          Consumer<T> success, Consumer<Exception> failure) {
+        if (remoteTasks != null) return remoteTasks.read(remote, success, failure);
+        return RemoteTaskRunner.background(local, success, failure);
     }
 
     public void setBusinessFacade(IBusinessFacade businessFacade) {
@@ -163,7 +198,7 @@ public class LearnerChapterView implements Observer {
 
         chapterListStatusLabel = statusLabel(SELECT_CHAPTER);
         chapterListStatusLabel.addPropertyChangeListener("text", e ->
-                chapterListStatusLabel.setVisible(!reading || LOAD_ERROR.equals(e.getNewValue())));
+                chapterListStatusLabel.setVisible(!reading || LOAD_ERROR.equals(e.getNewValue()) || STALE_LIST.equals(e.getNewValue())));
         exerciseStatusLabel = statusLabel(" ");
         JPanel notices = new JPanel(new BorderLayout());
         notices.setOpaque(false);
@@ -377,7 +412,7 @@ public class LearnerChapterView implements Observer {
         btnProceedToExercise.setVisible(reader);
         btnBack.setText(reader ? "اسباق کی فہرست پر واپس جائیں" : "صفحۂ انتخاب پر واپس جائیں");
         exerciseStatusLabel.setVisible(reader);
-        chapterListStatusLabel.setVisible(!reader || LOAD_ERROR.equals(chapterListStatusLabel.getText()));
+        chapterListStatusLabel.setVisible(!reader || LOAD_ERROR.equals(chapterListStatusLabel.getText()) || STALE_LIST.equals(chapterListStatusLabel.getText()));
     }
 
     public void showSelectedChapter() {
@@ -416,35 +451,23 @@ public class LearnerChapterView implements Observer {
         cancelChapterLoad();
         resetExerciseAvailability();
         IBusinessFacade facade = businessFacade;
-        if (facade == null) {
+        if (facade == null && remoteTasks == null) {
             chapterListStatusLabel.setText(LOAD_ERROR);
             return;
         }
 
         chapterListStatusLabel.setText("اسباق لوڈ ہو رہے ہیں…");
-        chapterLoader = new SwingWorker<List<Chapter>, Void>() {
-            @Override
-            protected List<Chapter> doInBackground() {
-                return facade.getLearnerChapters();
-            }
-
-            @Override
-            protected void done() {
-                if (chapterLoader != this) {
-                    return;
-                }
-                chapterLoader = null;
-                try {
-                    displayChapters(get());
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    chapterListStatusLabel.setText(LOAD_ERROR);
-                } catch (ExecutionException failure) {
-                    chapterListStatusLabel.setText(LOAD_ERROR);
-                }
-            }
-        };
-        chapterLoader.execute();
+        ReadRequest request = new ReadRequest();
+        chapterLoader = request;
+        request.task = read(() -> facade.getLearnerChapters(), r -> r.getLearnerChapters().stream().map(c -> new Chapter(c.getChapterId(), c.getTitle())).collect(Collectors.toList()), value -> {
+            if (chapterLoader != request) return;
+            chapterLoader = null;
+            displayChapters(value);
+        }, error -> {
+            if (chapterLoader != request) return;
+            chapterLoader = null;
+            chapterListStatusLabel.setText(remoteTasks == null || chaptersModel.isEmpty() ? LOAD_ERROR : STALE_LIST);
+        });
     }
 
     private void displayChapters(List<Chapter> chapters) {
@@ -472,11 +495,8 @@ public class LearnerChapterView implements Observer {
     }
 
     private void cancelChapterLoad() {
-        SwingWorker<List<Chapter>, Void> previous = chapterLoader;
+        if (chapterLoader != null) chapterLoader.cancel();
         chapterLoader = null;
-        if (previous != null) {
-            previous.cancel(true);
-        }
     }
 
     private void onChapterSelected() {
@@ -516,45 +536,37 @@ public class LearnerChapterView implements Observer {
         }
         cancelReadingLoad();
         IBusinessFacade facade = businessFacade;
-        if (facade == null) {
+        if (facade == null && remoteTasks == null) {
             showReadingStatus(READING_ERROR);
             return;
         }
 
         showReadingStatus(READING_LOAD);
-        readingLoader = new SwingWorker<List<ChapterComponent>, Void>() {
-            @Override
-            protected List<ChapterComponent> doInBackground() {
-                return facade.getLearnerChapterComponents(chapterId);
-            }
-
-            @Override
-            protected void done() {
-                if (readingLoader != this || !chapterId.equals(selectedChapterId)) {
-                    return;
-                }
-                readingLoader = null;
-                try {
-                    displayReadingComponents(get());
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    showReadingStatus(READING_ERROR);
-                } catch (ExecutionException | BadLocationException failure) {
-                    showReadingStatus(READING_ERROR);
-                }
-                updateReaderBody();
-            }
-        };
+        ReadRequest request = new ReadRequest();
+        readingLoader = request;
         updateReaderBody();
-        readingLoader.execute();
+        request.task = read(() -> facade.getLearnerChapterComponents(chapterId), r -> r.getLearnerChapterComponents(chapterId).stream()
+                .map(c -> new ChapterComponent(c.getComponentId(), c.getChapterId(), c.getType(), c.getOrderIndex(), c.getContent()))
+                .collect(Collectors.toList()), value -> {
+            if (readingLoader != request) return;
+            readingLoader = null;
+            try {
+                displayReadingComponents(value);
+            } catch (BadLocationException error) {
+                showReadingStatus(READING_ERROR);
+            }
+            updateReaderBody();
+        }, error -> {
+            if (readingLoader != request) return;
+            readingLoader = null;
+            showReadingStatus(READING_ERROR);
+            updateReaderBody();
+        });
     }
 
     private void cancelReadingLoad() {
-        SwingWorker<List<ChapterComponent>, Void> previous = readingLoader;
+        if (readingLoader != null) readingLoader.cancel();
         readingLoader = null;
-        if (previous != null) {
-            previous.cancel(true);
-        }
         updateReaderBody();
     }
 
@@ -652,53 +664,36 @@ public class LearnerChapterView implements Observer {
         cancelGlossaryLoad();
         glossaryModel.setRowCount(0);
         IBusinessFacade facade = businessFacade;
-        if (facade == null) {
+        if (facade == null && remoteTasks == null) {
             glossaryStatusLabel.setText(GLOSSARY_ERROR);
             return;
         }
 
         glossaryStatusLabel.setText(GLOSSARY_LOADING);
-        glossaryLoader = new SwingWorker<List<GlossaryEntry>, Void>() {
-            @Override
-            protected List<GlossaryEntry> doInBackground() {
-                return facade.getLearnerChapterGlossary(chapterId);
-            }
-
-            @Override
-            protected void done() {
-                if (glossaryLoader != this || !chapterId.equals(selectedChapterId)) {
-                    return;
-                }
-                glossaryLoader = null;
-                try {
-                    List<GlossaryEntry> entries = get();
-                    for (GlossaryEntry entry : entries) {
-                        glossaryModel.addRow(new Object[]{entry.getPersianWord(), entry.getUrduMeaning()});
-                    }
-                    if (entries.isEmpty()) {
-                        glossaryStatusLabel.setText(GLOSSARY_EMPTY);
-                    } else {
-                        glossaryStatusLabel.setText(" ");
-                    }
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    glossaryStatusLabel.setText(GLOSSARY_ERROR);
-                } catch (ExecutionException failure) {
-                    glossaryStatusLabel.setText(GLOSSARY_ERROR);
-                }
-                updateReaderBody();
-            }
-        };
+        ReadRequest request = new ReadRequest();
+        glossaryLoader = request;
         updateReaderBody();
-        glossaryLoader.execute();
+        request.task = read(() -> facade.getLearnerChapterGlossary(chapterId), r -> r.getLearnerChapterGlossary(chapterId).stream()
+                .map(e -> new GlossaryEntry(e.getEntryId(), e.getChapterId(), e.getPersianWord(), e.getUrduMeaning()))
+                .collect(Collectors.toList()), value -> {
+            if (glossaryLoader != request) return;
+            glossaryLoader = null;
+            for (GlossaryEntry entry : value) {
+                glossaryModel.addRow(new Object[]{entry.getPersianWord(), entry.getUrduMeaning()});
+            }
+            glossaryStatusLabel.setText(value.isEmpty() ? GLOSSARY_EMPTY : " ");
+            updateReaderBody();
+        }, error -> {
+            if (glossaryLoader != request) return;
+            glossaryLoader = null;
+            glossaryStatusLabel.setText(GLOSSARY_ERROR);
+            updateReaderBody();
+        });
     }
 
     private void cancelGlossaryLoad() {
-        SwingWorker<List<GlossaryEntry>, Void> previous = glossaryLoader;
+        if (glossaryLoader != null) glossaryLoader.cancel();
         glossaryLoader = null;
-        if (previous != null) {
-            previous.cancel(true);
-        }
         updateReaderBody();
     }
 
@@ -708,51 +703,36 @@ public class LearnerChapterView implements Observer {
             return;
         }
         IBusinessFacade facade = businessFacade;
-        if (facade == null) {
+        if (facade == null && remoteTasks == null) {
             exerciseStatusLabel.setText(EXERCISE_ERROR);
             return;
         }
 
         exerciseStatusLabel.setText(EXERCISE_LOADING);
-        exerciseAvailabilityLoader = new SwingWorker<Boolean, Void>() {
-            @Override
-            protected Boolean doInBackground() {
-                return facade.canAttemptExercise(chapterId);
+        ReadRequest request = new ReadRequest();
+        exerciseAvailabilityLoader = request;
+        request.task = read(() -> facade.canAttemptExercise(chapterId), r -> r.canAttemptExercise(chapterId), value -> {
+            if (exerciseAvailabilityLoader != request) return;
+            exerciseAvailabilityLoader = null;
+            exerciseAvailable = value;
+            exerciseStatusLabel.setText(value ? " " : EXERCISE_UNAVAILABLE);
+            btnProceedToExercise.setEnabled(value && !startingExercise);
+            if (remoteTasks != null && onProceedToExercise == null && value) {
+                exerciseStatusLabel.setText("اس سبق کی مشق دستیاب ہے۔");
+                btnProceedToExercise.setEnabled(false);
             }
-
-            @Override
-            protected void done() {
-                if (exerciseAvailabilityLoader != this || !portalOpen || !chapterId.equals(selectedChapterId)) {
-                    return;
-                }
-                exerciseAvailabilityLoader = null;
-                try {
-                    if (get()) {
-                        exerciseStatusLabel.setText(" ");
-                        exerciseAvailable = true;
-                        btnProceedToExercise.setEnabled(!startingExercise);
-                    } else {
-                        exerciseStatusLabel.setText(EXERCISE_UNAVAILABLE);
-                    }
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    exerciseStatusLabel.setText(EXERCISE_ERROR);
-                } catch (ExecutionException failure) {
-                    exerciseStatusLabel.setText(EXERCISE_ERROR);
-                }
-            }
-        };
-        exerciseAvailabilityLoader.execute();
+        }, error -> {
+            if (exerciseAvailabilityLoader != request) return;
+            exerciseAvailabilityLoader = null;
+            exerciseStatusLabel.setText(EXERCISE_ERROR);
+        });
     }
 
     private void resetExerciseAvailability() {
         selectionVersion++;
         exerciseAvailable = false;
-        SwingWorker<Boolean, Void> previous = exerciseAvailabilityLoader;
+        if (exerciseAvailabilityLoader != null) exerciseAvailabilityLoader.cancel();
         exerciseAvailabilityLoader = null;
-        if (previous != null) {
-            previous.cancel(true);
-        }
         btnProceedToExercise.setEnabled(false);
         exerciseStatusLabel.setText(" ");
     }

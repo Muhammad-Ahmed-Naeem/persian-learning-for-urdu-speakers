@@ -4,6 +4,7 @@ import com.persianlearning.contract.RemoteAccessException;
 import com.persianlearning.contract.RemoteBusinessFacade;
 import java.rmi.RemoteException;
 import java.util.concurrent.Callable;
+import java.util.concurrent.Future;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -50,23 +51,23 @@ public final class RemoteTaskRunner {
         });
     }
 
-    public <T> void read(Operation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
-        invoke(operation, false, success, failure);
+    public <T> Future<?> read(Operation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
+        return invoke(operation, false, success, failure);
     }
 
     public <T> void write(Operation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
         invoke(operation, true, success, failure);
     }
 
-    private <T> void invoke(Operation<T> operation, boolean write, Consumer<T> success, Consumer<Exception> failure) {
+    private <T> Future<?> invoke(Operation<T> operation, boolean write, Consumer<T> success, Consumer<Exception> failure) {
         requireEdt();
         if (status != Status.CONNECTED) {
             failure.accept(new RemoteAccessException("Connect to the server before trying this operation."));
-            return;
+            return null;
         }
         RemoteBusinessFacade target = service;
         long started = generation;
-        background(() -> operation.invoke(target), success, error -> {
+        return background(() -> operation.invoke(target), success, error -> {
             if (error instanceof RemoteException) {
                 if (generation == started && status == Status.CONNECTED) {
                     service = null;
@@ -92,13 +93,14 @@ public final class RemoteTaskRunner {
         }
     }
 
-    private static <T> void background(Callable<T> task, Consumer<T> success, Consumer<Exception> failure) {
-        new SwingWorker<T, Void>() {
+    public static <T> Future<?> background(Callable<T> task, Consumer<T> success, Consumer<Exception> failure) {
+        SwingWorker<T, Void> worker = new SwingWorker<T, Void>() {
             protected T doInBackground() throws Exception {
                 return task.call();
             }
 
             protected void done() {
+                if (isCancelled()) return;
                 T result;
                 try {
                     result = get();
@@ -116,6 +118,8 @@ public final class RemoteTaskRunner {
                 }
                 success.accept(result);
             }
-        }.execute();
+        };
+        worker.execute();
+        return worker;
     }
 }
