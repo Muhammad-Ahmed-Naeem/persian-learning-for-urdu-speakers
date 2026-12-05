@@ -35,6 +35,11 @@ public final class RemoteTaskRunner {
         this.statusChanged = statusChanged;
     }
 
+    public boolean isConnected() {
+        requireEdt();
+        return status == Status.CONNECTED;
+    }
+
     public void connect(Consumer<Exception> failure) {
         requireEdt();
         if (status != Status.DISCONNECTED) {

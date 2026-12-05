@@ -101,6 +101,7 @@ public class LearnerChapterView implements Observer {
     private final CardLayout pages = new CardLayout();
     private final JPanel pageContainer = new JPanel(pages);
     private JButton openChapter;
+    private JButton retryChapterList;
     private boolean reading;
     private static final String LIBRARY = "library";
     private static final String READER = "reader";
@@ -232,6 +233,11 @@ public class LearnerChapterView implements Observer {
         btnProceedToExercise.addActionListener(e -> proceedToExercises());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         actions.setOpaque(false);
+        retryChapterList = AppTheme.secondaryButton("فہرست دوبارہ لوڈ کریں");
+        retryChapterList.setName("learner.retryChapterList");
+        retryChapterList.setVisible(false);
+        retryChapterList.addActionListener(e -> loadChapters());
+        actions.add(retryChapterList);
         actions.add(openChapter);
         actions.add(btnProceedToExercise);
         JPanel footer = new JPanel(new BorderLayout(10, 4));
@@ -479,6 +485,7 @@ public class LearnerChapterView implements Observer {
             return;
         }
 
+        retryChapterList.setVisible(false);
         chapterListStatusLabel.setText("اسباق لوڈ ہو رہے ہیں…");
         ReadRequest request = new ReadRequest();
         chapterLoader = request;
@@ -489,6 +496,7 @@ public class LearnerChapterView implements Observer {
         }, error -> {
             if (chapterLoader != request) return;
             chapterLoader = null;
+            retryChapterList.setVisible(remoteTasks != null && remoteTasks.isConnected());
             chapterListStatusLabel.setText(remoteTasks == null || chaptersModel.isEmpty() ? LOAD_ERROR : STALE_LIST);
         });
     }

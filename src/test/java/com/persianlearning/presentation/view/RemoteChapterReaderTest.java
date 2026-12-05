@@ -27,8 +27,10 @@ class RemoteChapterReaderTest {
     @Test void switchesChaptersAcrossRmiAndDistinguishesReadFailures() throws Exception {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger listReads = new java.util.concurrent.atomic.AtomicInteger();
         BusinessFacade delegate = new BusinessFacade(null, null, null, null) {
             @Override public List<Chapter> getLearnerChapters() {
+                if (listReads.incrementAndGet() == 1) throw new DataAccessException("temporary list failure", null);
                 return Arrays.asList(new Chapter("a","A"),new Chapter("b","B"),new Chapter("c","C"));
             }
             @Override public List<ChapterComponent> getLearnerChapterComponents(String id) {
@@ -62,7 +64,14 @@ class RemoteChapterReaderTest {
                 view.openRemoteLibrary(gateway);
                 return null;
             });
+            javax.swing.JButton retry = onEdt(() -> NavigationTestSupport.named(
+                    view.getOpenChapterButton().getParent(), "learner.retryChapterList", javax.swing.JButton.class));
+            await(retry::isVisible);
+            assertEquals(1, listReads.get());
+            assertEquals(0, (int) onEdt(() -> view.getChaptersModel().size()));
+            onEdt(() -> { retry.doClick(0); assertFalse(retry.isVisible()); return null; });
             await(() -> view.getChaptersModel().size() == 3);
+            assertEquals(2, listReads.get());
             select(view,0);
             assertTrue(entered.await(5,TimeUnit.SECONDS));
             select(view,1);
@@ -81,6 +90,7 @@ class RemoteChapterReaderTest {
             UnicastRemoteObject.unexportObject(service,true);
             onEdt(() -> { view.loadChapters(); return null; });
             await(() -> view.getStatusLabel().getText().contains("پرانے"));
+            assertFalse(onEdt(retry::isVisible));
         } finally {
             release.countDown();
             onEdt(() -> { view.setVisible(false); return null; });
