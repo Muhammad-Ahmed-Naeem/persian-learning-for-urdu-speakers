@@ -1,15 +1,17 @@
 package com.persianlearning.dto;
 
+import java.io.Serializable;
 import java.util.List;
 
-import com.persianlearning.dto.ExerciseType;
+public class QuestionDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
 
-public class QuestionDTO {
     private String questionId;
     private String chapterId;
     private ExerciseType exerciseType;
     private String prompt;
     private int displayOrder;
+    private int version;
 
     private String incompleteSentence;
     private String modelAnswer;
@@ -70,6 +72,14 @@ public class QuestionDTO {
 
     public void setDisplayOrder(int displayOrder) {
         this.displayOrder = displayOrder;
+    }
+
+    public int getVersion() {
+        return version;
+    }
+
+    public void setVersion(int version) {
+        this.version = version;
     }
 
     public int getOrderNum() {

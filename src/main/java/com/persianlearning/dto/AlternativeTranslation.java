@@ -1,6 +1,10 @@
 package com.persianlearning.dto;
 
-public class AlternativeTranslation {
+import java.io.Serializable;
+
+public class AlternativeTranslation implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String altId;
     private String questionId;
     private String alternativeText;

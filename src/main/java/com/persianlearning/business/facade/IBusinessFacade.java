@@ -3,11 +3,15 @@ package com.persianlearning.business.facade;
 import java.util.List;
 
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.contract.ContractVersion;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ComponentType;
+import com.persianlearning.dto.ExercisePresentationDTO;
+import com.persianlearning.dto.ExerciseResultDTO;
+import com.persianlearning.dto.ExerciseSubmissionDTO;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.GlossaryEntryDTO;
 import com.persianlearning.patterns.observer.Observer;
@@ -154,4 +158,19 @@ public interface IBusinessFacade {
     /** Reads the current completed result, or null when no result is available. */
     com.persianlearning.dto.ExerciseResultDTO getLatestExerciseResult();
     void clearExerciseResult();
+
+    // Temporary defaults so existing code compiles before WP-02/WP-03 wire these up.
+    // WP02: override getExercisePresentation (strip answers) and submitExercise in BusinessFacade.
+    // WP03: override both in BusinessFacadeRmiClient to call RemoteBusinessFacade.
+    default String getContractVersion() {
+        return ContractVersion.CURRENT;
+    }
+
+    default ExercisePresentationDTO getExercisePresentation(String chapterId) {
+        throw new UnsupportedOperationException("getExercisePresentation is not implemented.");
+    }
+
+    default ExerciseResultDTO submitExercise(ExerciseSubmissionDTO submission) {
+        throw new UnsupportedOperationException("submitExercise is not implemented.");
+    }
 }

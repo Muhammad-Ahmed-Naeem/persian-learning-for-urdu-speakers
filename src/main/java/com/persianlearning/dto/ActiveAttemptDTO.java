@@ -1,12 +1,15 @@
 package com.persianlearning.dto;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 // active exercise attempt session dto holding state as learner moves through questions
-public class ActiveAttemptDTO {
+public class ActiveAttemptDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String chapterId;
     private String chapterTitle;
     private List<QuestionDTO> questions = new ArrayList<>();

@@ -1,7 +1,11 @@
 package com.persianlearning.dto;
 
+import java.io.Serializable;
+
 // model for persian typing alternative accepted answer
-public class AlternativePersianTyping {
+public class AlternativePersianTyping implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String altId;
     private String questionId;
     private String alternativeText;

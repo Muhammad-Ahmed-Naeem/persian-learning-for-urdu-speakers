@@ -1,10 +1,13 @@
 package com.persianlearning.dto;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
 // overall exercise evaluation result dto for uc12
-public class ExerciseResultDTO {
+public class ExerciseResultDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String chapterId;
     private String chapterTitle;
     private double overallScore; // unrounded arithmetic mean score

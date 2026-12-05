@@ -1,8 +1,11 @@
 package com.persianlearning.dto;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Chapter {
+public class Chapter implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 	
     private String chapterId;
     private String title;

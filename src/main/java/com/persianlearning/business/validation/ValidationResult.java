@@ -1,7 +1,10 @@
 package com.persianlearning.business.validation;
 
-public class ValidationResult {
-	
+import java.io.Serializable;
+
+public class ValidationResult implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 	
     private final boolean valid;
     private final String field;

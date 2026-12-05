@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MultipleChoiceQuestion extends Question {
+    private static final long serialVersionUID = 1L;
+
     private List<McqOption> options = new ArrayList<>();
 
     public MultipleChoiceQuestion() {

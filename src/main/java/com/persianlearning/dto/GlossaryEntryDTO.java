@@ -1,20 +1,30 @@
 package com.persianlearning.dto;
 
-public class GlossaryEntryDTO {
+import java.io.Serializable;
+
+public class GlossaryEntryDTO implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private String entryId;
     private String chapterId;
     private String persianWord;
     private String urduMeaning;
+    private int version;
 
     public GlossaryEntryDTO() {
     }
 
     public GlossaryEntryDTO(String entryId, String chapterId, String persianWord, String urduMeaning) {
+        this(entryId, chapterId, persianWord, urduMeaning, 0);
+    }
+
+    public GlossaryEntryDTO(String entryId, String chapterId, String persianWord, String urduMeaning, int version) {
         this.entryId = entryId;
         this.chapterId = chapterId;
         this.persianWord = persianWord;
         this.urduMeaning = urduMeaning;
+        this.version = version;
     }
 
     public String getEntryId() {
@@ -47,5 +57,13 @@ public class GlossaryEntryDTO {
 
     public void setUrduMeaning(String urduMeaning) {
         this.urduMeaning = urduMeaning;
+    }
+
+    public int getVersion() {
+        return version;
+    }
+
+    public void setVersion(int version) {
+        this.version = version;
     }
 }

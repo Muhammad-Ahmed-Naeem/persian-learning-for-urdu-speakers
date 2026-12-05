@@ -1,6 +1,10 @@
 package com.persianlearning.dto;
 
-public class McqOptionDTO {
+import java.io.Serializable;
+
+public class McqOptionDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String optionId;
     private String optionText;
     private boolean isCorrect;
