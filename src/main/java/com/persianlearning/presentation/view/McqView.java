@@ -48,6 +48,7 @@ public class McqView implements Observer {
 
     
     private JTable questionsTable;
+    private boolean restoringSelection;
     private final JLabel questionListStatus = new JLabel();
     private DefaultTableModel questionsTableModel;
     private List<QuestionDTO> currentQuestions = new ArrayList<>();
@@ -374,13 +375,35 @@ public class McqView implements Observer {
     }
 
     private void onQuestionSelected() {
+        if (restoringSelection) return;
         int row = questionsTable.getSelectedRow();
         if (row >= 0 && row < currentQuestions.size()) {
             QuestionDTO selectedDTO = currentQuestions.get(row);
+            List<McqOptionDTO> options = selectedDTO.getOptions();
+            try {
+                if (options == null || options.isEmpty()) {
+                    options = businessFacade.getMcqOptions(selectedDTO.getQuestionId());
+                }
+                if (options == null || options.size() < 2 || options.size() > 8
+                        || options.contains(null)) {
+                    throw new IllegalStateException("The answer options are incomplete.");
+                }
+            } catch (RuntimeException failure) {
+                restoringSelection = true;
+                try {
+                    questionsTable.clearSelection();
+                    highlightQuestionById(selectedQuestionId);
+                } finally {
+                    restoringSelection = false;
+                }
+                showSaveMessage("Could not open the question. " + failure.getMessage(),
+                        "Question details unavailable", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
             selectedQuestionId = selectedDTO.getQuestionId();
 
             questionState.select(row, currentQuestions.size());
-            loadQuestionIntoForm(selectedDTO);
+            loadQuestionIntoForm(selectedDTO, options);
         } else {
             selectedQuestionId = null;
             questionState.clear();
@@ -423,37 +446,17 @@ public class McqView implements Observer {
         return values;
     }
 
-    private void loadQuestionIntoForm(QuestionDTO dto) {
-        if (dto == null) {
-            return;
-        }
+    private void loadQuestionIntoForm(QuestionDTO dto, List<McqOptionDTO> options) {
         promptArea.setText(dto.getPrompt());
+        while (optionRows.size() < options.size()) addOptionRow();
+        while (optionRows.size() > options.size()) removeOptionRow();
 
-
-        List<McqOptionDTO> options = null;
-        if (businessFacade != null) {
-            options = businessFacade.getMcqOptions(dto.getQuestionId());
-        }
-
-        if (options == null || options.isEmpty()) {
-            options = dto.getOptions();
-        }
-
-        if (options != null && !options.isEmpty()) {
-            // adjust row count to match options size
-            while (optionRows.size() < options.size()) {
-                addOptionRow();
-            }
-            while (optionRows.size() > options.size() && optionRows.size() > 2) {
-                removeOptionRow();
-            }
-
-            for (int i = 0; i < options.size() && i < optionRows.size(); i++) {
-                McqOptionDTO optDto = options.get(i);
-                OptionRow row = optionRows.get(i);
-                row.textField.setText(optDto.getOptionText());
-                row.correctRadio.setSelected(optDto.isCorrect());
-            }
+        correctButtonGroup.clearSelection();
+        for (int i = 0; i < options.size(); i++) {
+            McqOptionDTO option = options.get(i);
+            OptionRow row = optionRows.get(i);
+            row.textField.setText(option.getOptionText());
+            row.correctRadio.setSelected(option.isCorrect());
         }
         savedForm = formValues();
     }

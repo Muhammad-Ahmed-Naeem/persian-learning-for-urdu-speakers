@@ -32,14 +32,27 @@ class RemoteExerciseWorkspaceTest {
     @org.junit.jupiter.api.Test
     void failedMcqReadKeepsOnlyTheCurrentChaptersCachedQuestions() throws Exception {
         AtomicInteger listReads = new AtomicInteger();
+        AtomicInteger optionReads = new AtomicInteger();
+        List<McqOptionDTO> choices = Arrays.asList(new McqOptionDTO("1", "First", true, 1),
+                new McqOptionDTO("2", "Second", false, 2));
         BusinessFacade facade = new BusinessFacade(null, null, null, null) {
             @Override public List<QuestionDTO> getMcqQuestions(String chapterId) {
                 int read = listReads.incrementAndGet();
                 if (read == 2 || read == 3) {
                     throw new com.persianlearning.dal.exception.DataAccessException("Temporary read failure", null);
                 }
-                return Collections.singletonList(new QuestionDTO("q-" + chapterId, chapterId,
-                        ExerciseType.MULTIPLE_CHOICE, "Prompt " + chapterId, 1));
+                QuestionDTO first = new QuestionDTO("q-" + chapterId, chapterId,
+                        ExerciseType.MULTIPLE_CHOICE, "Prompt " + chapterId, 1);
+                first.setOptions(choices);
+                return Arrays.asList(first, new QuestionDTO("q-extra", chapterId,
+                        ExerciseType.MULTIPLE_CHOICE, "Other prompt", 2));
+            }
+            @Override public List<McqOptionDTO> getMcqOptions(String id) {
+                assertEquals("q-extra", id);
+                if (optionReads.incrementAndGet() == 1) {
+                    throw new com.persianlearning.dal.exception.DataAccessException("Options unavailable", null);
+                }
+                return choices;
             }
         };
         int port;
@@ -82,6 +95,22 @@ class RemoteExerciseWorkspaceTest {
                 view.loadQuestions();
                 assertFalse(notice.isVisible());
                 assertEquals("Prompt b", table.getValueAt(0, 1));
+                table.setRowSelectionInterval(0, 0);
+                assertEquals(0, optionReads.get());
+                JTextField option = named(editor, "mcq.option.1", JTextField.class);
+                assertEquals("First", option.getText());
+                draft.setText("Edited prompt");
+                option.setText("Edited option");
+                table.setRowSelectionInterval(1, 1);
+                assertEquals(0, table.getSelectedRow());
+                assertEquals("Edited prompt", draft.getText());
+                assertEquals("Edited option", option.getText());
+                assertTrue(view.hasUnsavedChanges());
+                table.setRowSelectionInterval(1, 1);
+                assertEquals(1, table.getSelectedRow());
+                assertEquals("Other prompt", draft.getText());
+                assertEquals("First", option.getText());
+                assertEquals(2, optionReads.get());
                 return null;
             });
         } finally {
