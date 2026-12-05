@@ -39,6 +39,12 @@ import java.util.List;
 
 public class ChapterView implements Observer {
 
+    private RemoteAdminSession remote;
+
+    void setRemoteSession(RemoteAdminSession session) {
+        this.remote = session;
+    }
+
     private IBusinessFacade businessFacade;
     private ChapterController controller;
 
@@ -64,6 +70,10 @@ public class ChapterView implements Observer {
     private ExerciseManagementView exerciseEditor;
     private boolean exercisesOpen;
     private List<ChapterDTO> currentChapters;
+    private JLabel chaptersLabel;
+    private JLabel remoteStatus;
+    private JButton refreshButton;
+    private int titleRevision;
     private String selectedChapterId;
     private Runnable onBack;
     private JButton createButton;
@@ -90,17 +100,24 @@ public class ChapterView implements Observer {
         renameButton  = AppTheme.secondaryButton("Rename");
         deleteButton  = AppTheme.dangerButton("Delete");
         applyChapterState();
-        JButton refreshButton = new JButton();
+        refreshButton = AppTheme.secondaryButton("Refresh chapters");
         refreshButton.setName("chapter.refresh");
         refreshButton.setVisible(false);
-        refreshButton.addActionListener(e -> {
-        });
+        refreshButton.addActionListener(e -> { if (remote != null) refreshRemoteChapters(); });
 
         createButton.setName("chapter.create");
         renameButton.setName("chapter.rename");
         deleteButton.setName("chapter.delete");
 
         createButton.addActionListener(e -> {
+            if (remote != null) {
+                String draftTitle = titleField.getText();
+                remote.save(service -> service.createChapter(draftTitle), service -> service.getAllChapters(), rows -> {
+                    displayChapterList(rows);
+                    titleField.setText("");
+                }, this::chapterRefreshFailed, this::displayChapterList);
+                return;
+            }
             if (businessFacade != null) {
                 ValidationResult result = businessFacade.createChapter(titleField.getText());
                 if (result.isValid()) {
@@ -115,6 +132,15 @@ public class ChapterView implements Observer {
         });
 
         renameButton.addActionListener(e -> {
+            if (remote != null) {
+                String id = selectedChapterId;
+                String draftTitle = titleField.getText();
+                int expectedVersion = titleRevision;
+                if (id != null) remote.save(service -> service.renameChapter(id, draftTitle, expectedVersion),
+                        service -> service.getAllChapters(), rows -> displayChapterList(rows, true), this::chapterRefreshFailed,
+                        rows -> displayChapterList(rows, true));
+                return;
+            }
             if (businessFacade != null) {
                 if (selectedChapterId != null) {
                     ValidationResult result = businessFacade.renameChapter(selectedChapterId, titleField.getText());
@@ -133,6 +159,11 @@ public class ChapterView implements Observer {
         });
 
         deleteButton.addActionListener(e -> {
+            if (remote != null) {
+                String id = selectedChapterId;
+                if (id != null) remote.read(service -> service.getDeleteWarning(id), this::displayDeleteWarning);
+                return;
+            }
             if (businessFacade != null) {
                 if (selectedChapterId != null) {
                     String warning = businessFacade.getDeleteWarning(selectedChapterId);
@@ -156,7 +187,6 @@ public class ChapterView implements Observer {
 
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actionPanel.setOpaque(false);
-        actionPanel.add(refreshButton);
         actionPanel.add(renameButton);
         actionPanel.add(deleteButton);
         actionPanel.add(createButton);
@@ -190,11 +220,13 @@ public class ChapterView implements Observer {
         JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
         centerPanel.setOpaque(false);
         centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
-        JLabel chaptersLabel = AppTheme.captionLabel("All chapters");
+        chaptersLabel = AppTheme.captionLabel("All chapters");
+        chaptersLabel.setName("chapter.listHeading");
         chaptersLabel.setLabelFor(chapterList);
         chaptersLabel.setDisplayedMnemonic('L');
         centerPanel.add(chaptersLabel, BorderLayout.NORTH);
         centerPanel.add(listScroll, BorderLayout.CENTER);
+        centerPanel.add(refreshButton, BorderLayout.SOUTH);
 
         chapterList.getAccessibleContext().setAccessibleName("Chapters");
         centerPanel.setPreferredSize(new Dimension(250, 320));
@@ -310,6 +342,7 @@ public class ChapterView implements Observer {
         if (index >= 0) {
             ChapterDTO chapter = currentChapters.get(index);
             selectedChapterId = chapter.getChapterId();
+            titleRevision = chapter.getVersion();
             chapterHeading.setText(chapter.getTitle());
             titleField.setText(chapter.getTitle());
             chapterState.select(index, currentChapters.size());
@@ -320,6 +353,57 @@ public class ChapterView implements Observer {
             chapterState.clear();
         }
         applyChapterState();
+    }
+
+    public void openRemoteWorkspace(com.persianlearning.client.RmiClientGateway gateway) {
+        if (remote != null) {
+            setVisible(true);
+            refreshRemoteChapters();
+            return;
+        }
+        com.persianlearning.client.ConnectionStatusPanel connection =
+                new com.persianlearning.client.ConnectionStatusPanel(gateway,
+                        this::refreshRemoteChapters);
+        remoteStatus = new JLabel(" ");
+        refreshButton.setVisible(true);
+        remoteStatus.setName("admin.remoteStatus");
+        connection.add(remoteStatus);
+        mainPanel.add(connection, BorderLayout.SOUTH);
+        setRemoteSession(new RemoteAdminSession(connection.getTasks(), locked -> {
+            if (frame != null) frame.setEnabled(!locked);
+        }, remoteStatus::setText));
+        ChapterStructureView structure = new ChapterStructureView();
+        ChapterContentView content = new ChapterContentView();
+        GlossaryView glossary = new GlossaryView();
+        structure.setRemoteSession(remote);
+        content.setRemoteSession(remote);
+        glossary.setRemoteSession(remote);
+        setStructureEditor(structure);
+        setContentEditor(content);
+        setGlossaryEditor(glossary);
+        com.persianlearning.client.RmiExerciseAuthoringFacade authoring =
+                new com.persianlearning.client.RmiExerciseAuthoringFacade(connection.getTasks(),
+                        locked -> { if (frame != null) frame.setEnabled(!locked); }, remoteStatus::setText);
+        ExerciseManagementView exercises = new ExerciseManagementView();
+        exercises.setBusinessFacade(authoring);
+        McqView mcq = new McqView();
+        mcq.setBusinessFacade(authoring);
+        exercises.setMcqView(mcq);
+        VocabularyMatchingView vocabularyMatching = new VocabularyMatchingView();
+        vocabularyMatching.setBusinessFacade(authoring);
+        exercises.setVocabularyMatchingView(vocabularyMatching);
+        SentenceCompletionView sentenceCompletion = new SentenceCompletionView();
+        sentenceCompletion.setBusinessFacade(authoring);
+        exercises.setSentenceCompletionView(sentenceCompletion);
+        TranslationView translation = new TranslationView();
+        translation.setBusinessFacade(authoring);
+        exercises.setTranslationView(translation);
+        PersianTypingView persianTyping = new PersianTypingView();
+        persianTyping.setBusinessFacade(authoring);
+        exercises.setPersianTypingView(persianTyping);
+        setExerciseEditor(exercises);
+        setVisible(true);
+        connection.connect();
     }
 
     public void setStructureEditor(ChapterStructureView editor) {
@@ -480,7 +564,29 @@ public class ChapterView implements Observer {
     }
 
     // Display list using ChapterDTO (Presentation Layer decouples from Chapter domain model)
+    private void refreshRemoteChapters() {
+        remote.read(service -> service.getAllChapters(), rows -> {
+            displayChapterList(rows);
+            remoteStatus.setText("Chapter list refreshed.");
+        }, reason -> {
+            chapterRefreshFailed(reason);
+            remoteStatus.setText("Could not load chapters. " + reason);
+        });
+    }
+
+    private void chapterRefreshFailed(String reason) {
+        chaptersLabel.setText(currentChapters == null ? "Chapters unavailable" : "Chapters (possibly out of date)");
+        chaptersLabel.setToolTipText(reason);
+    }
+
     public void displayChapterList(List<ChapterDTO> chapters) {
+        displayChapterList(chapters, false);
+    }
+
+    private void displayChapterList(List<ChapterDTO> chapters, boolean useLatestRevision) {
+        int previousRevision = titleRevision;
+        chaptersLabel.setText("All chapters");
+        chaptersLabel.setToolTipText(null);
         String previousId = selectedChapterId;
         String draft = titleField.getText();
         boolean editingTitle = hasTitleDraft();
@@ -492,6 +598,7 @@ public class ChapterView implements Observer {
             int index = indexOfChapter(previousId);
             chapterList.setSelectedIndex(index);
             showChapterSelection(index);
+            if (editingTitle && index >= 0 && !useLatestRevision) titleRevision = previousRevision;
             if ((editingTitle && index >= 0) || previousId == null) titleField.setText(draft);
         } finally {
             syncingChapterList = false;
@@ -536,6 +643,12 @@ public class ChapterView implements Observer {
                 JOptionPane.WARNING_MESSAGE
         );
         boolean confirmed = (choice == JOptionPane.YES_OPTION);
+        if (remote != null) {
+            String id = selectedChapterId;
+            if (confirmed && id != null) remote.save(service -> service.deleteChapter(id, true),
+                    service -> service.getAllChapters(), this::displayChapterList, this::chapterRefreshFailed, this::displayChapterList);
+            return;
+        }
         if (businessFacade != null && selectedChapterId != null) {
             ValidationResult result = businessFacade.deleteChapter(selectedChapterId, confirmed);
             if (result.isValid()) {

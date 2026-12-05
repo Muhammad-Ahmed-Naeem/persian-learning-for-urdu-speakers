@@ -9,6 +9,7 @@ public class Chapter implements Serializable {
 	
     private String chapterId;
     private String title;
+    private int version;
     
     private List<ChapterComponent> components;
     private List<GlossaryEntry> glossaryEntries;
@@ -16,6 +17,11 @@ public class Chapter implements Serializable {
     
     public Chapter(String chapterId, String title) 
     {
+        this(chapterId, title, 1);
+    }
+
+    public Chapter(String chapterId, String title, int version) {
+        this.version = version;
         this.chapterId = chapterId;
         this.title = title;
         this.components = new ArrayList<>();
@@ -32,6 +38,14 @@ public class Chapter implements Serializable {
     public String getTitle() {
     	
         return title;
+    }
+
+    public int getVersion() {
+        return version;
+    }
+
+    public void setVersion(int version) {
+        this.version = version;
     }
 
     public void setTitle(String title) {

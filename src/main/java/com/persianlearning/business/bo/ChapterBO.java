@@ -23,7 +23,7 @@ public class ChapterBO extends Observable {
         this.validator = new ChapterValidator();
     }
 
-    public ValidationResult createChapter(String title) {
+    public synchronized ValidationResult createChapter(String title) {
         ValidationResult validation = validator.validateTitle(title);
         if (!validation.isValid()) {
             return validation;
@@ -41,30 +41,30 @@ public class ChapterBO extends Observable {
             return ValidationResult.error("general", "Could not save chapter to database");
         }
 
-        chapterSnapshot.add(new Chapter(chapter.getChapterId(), chapter.getTitle()));
+        chapterSnapshot.add(new Chapter(chapter.getChapterId(), chapter.getTitle(), chapter.getVersion()));
         notifyObservers();
         return ValidationResult.ok();
     }
 
-    public void publishChapters() {
+    public synchronized void publishChapters() {
         chapterSnapshot.clear();
         List<Chapter> loaded = dalFacade.getAllChapters();
         if (loaded != null) {
             for (int i = 0; i < loaded.size(); i++) {
                 Chapter chapter = loaded.get(i);
                 if (chapter != null) {
-                    chapterSnapshot.add(new Chapter(chapter.getChapterId(), chapter.getTitle()));
+                    chapterSnapshot.add(new Chapter(chapter.getChapterId(), chapter.getTitle(), chapter.getVersion()));
                 }
             }
         }
         notifyObservers();
     }
 
-    public List<Chapter> currentChapters() {
+    public synchronized List<Chapter> currentChapters() {
         List<Chapter> copy = new ArrayList<Chapter>();
         for (int i = 0; i < chapterSnapshot.size(); i++) {
             Chapter chapter = chapterSnapshot.get(i);
-            copy.add(new Chapter(chapter.getChapterId(), chapter.getTitle()));
+            copy.add(new Chapter(chapter.getChapterId(), chapter.getTitle(), chapter.getVersion()));
         }
         return copy;
     }
@@ -74,14 +74,18 @@ public class ChapterBO extends Observable {
     }
 
     public List<ChapterDTO> getAllChapterDTOs() {
-        return currentChapterDTOs();
+        List<ChapterDTO> result = new ArrayList<>();
+        for (Chapter chapter : dalFacade.getAllChapters()) {
+            result.add(new ChapterDTO(chapter.getChapterId(), chapter.getTitle(), chapter.getVersion()));
+        }
+        return result;
     }
 
-    public List<ChapterDTO> currentChapterDTOs() {
+    public synchronized List<ChapterDTO> currentChapterDTOs() {
         List<ChapterDTO> dtos = new ArrayList<ChapterDTO>();
         for (int i = 0; i < chapterSnapshot.size(); i++) {
             Chapter chapter = chapterSnapshot.get(i);
-            dtos.add(new ChapterDTO(chapter.getChapterId(), chapter.getTitle()));
+            dtos.add(new ChapterDTO(chapter.getChapterId(), chapter.getTitle(), chapter.getVersion()));
         }
         return dtos;
     }
@@ -98,10 +102,14 @@ public class ChapterBO extends Observable {
         if (chapter == null) {
             return null;
         }
-        return new ChapterDTO(chapter.getChapterId(), chapter.getTitle());
+        return new ChapterDTO(chapter.getChapterId(), chapter.getTitle(), chapter.getVersion());
     }
 
     public ValidationResult renameChapter(String id, String title) {
+        return renameChapter(id, title, null);
+    }
+
+    public synchronized ValidationResult renameChapter(String id, String title, Integer expectedVersion) {
         if (id == null || id.trim().isEmpty()) {
             return ValidationResult.error("id", "Chapter ID is required");
         }
@@ -109,6 +117,11 @@ public class ChapterBO extends Observable {
         Chapter chapter = dalFacade.getChapterById(id.trim());
         if (chapter == null) {
             return ValidationResult.error("id", "Chapter not found");
+        }
+
+        if (expectedVersion != null && expectedVersion != chapter.getVersion()) {
+            throw new com.persianlearning.contract.ConcurrencyConflictException("title", "Chapter", id,
+                    expectedVersion, chapter.getVersion(), "The chapter title has changed since you opened it.");
         }
 
         ValidationResult validation = validator.validateTitle(title);
@@ -129,6 +142,7 @@ public class ChapterBO extends Observable {
         for (int i = 0; i < chapterSnapshot.size(); i++) {
             if (id.trim().equals(chapterSnapshot.get(i).getChapterId())) {
                 chapterSnapshot.get(i).setTitle(title.trim());
+                chapterSnapshot.get(i).setVersion(chapter.getVersion());
             }
         }
         notifyObservers();
@@ -139,7 +153,7 @@ public class ChapterBO extends Observable {
         return "Deleting this chapter will permanently delete all of its components and glossary entries. Do you wish to continue?";
     }
 
-    public ValidationResult deleteChapter(String id, boolean confirmed) {
+    public synchronized ValidationResult deleteChapter(String id, boolean confirmed) {
         if (!confirmed) {
             return ValidationResult.error("confirmation", "Deletion was not confirmed");
         }

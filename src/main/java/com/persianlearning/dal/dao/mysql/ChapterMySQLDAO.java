@@ -1,72 +1,19 @@
 package com.persianlearning.dal.dao.mysql;
 
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
 
 import com.persianlearning.dal.dao.IChapterDAO;
 import com.persianlearning.dto.Chapter;
 
 public class ChapterMySQLDAO implements IChapterDAO {
 
-    private static String dbUrl;
-    private static String dbUser;
-    private static String dbPassword;
-
-    static {
-        // reading database config
-        dbUrl = System.getenv("PERSIAN_DB_URL");
-        dbUser = System.getenv("PERSIAN_DB_USER");
-        dbPassword = System.getenv("PERSIAN_DB_PASSWORD");
-
-        if (dbUrl == null || dbUser == null) {
-            try {
-                Properties props = new Properties();
-                InputStream in = ChapterMySQLDAO.class.getClassLoader().getResourceAsStream("config.properties");
-                if (in != null) {
-                    props.load(new InputStreamReader(in, StandardCharsets.UTF_8));
-                    in.close();
-                }
-                
-                if (dbUrl == null) {
-                    dbUrl = props.getProperty("db.url");
-                }
-                
-                if (dbUser == null) {
-                    dbUser = props.getProperty("db.username");
-                }
-                
-                
-                if (dbPassword == null) {
-                    dbPassword = props.getProperty("db.password");
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
-
-        // local settings
-        if (dbUrl == null) {
-            dbUrl = "jdbc:mysql://localhost:3306/persian_learning?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC";
-        }
-        if (dbUser == null) {
-            dbUser = "root";
-        }
-        if (dbPassword == null) {
-            dbPassword = "admin";
-        }
-    }
-
     private Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(dbUrl, dbUser, dbPassword);
+        return MySQLConnectionFactory.getConnection();
     }
 
     @Override
@@ -95,19 +42,19 @@ public class ChapterMySQLDAO implements IChapterDAO {
             return null;
         }
 
-        String sql = "SELECT chapter_id, title FROM chapter WHERE chapter_id = ?";
+        String sql = "SELECT chapter_id, title, version FROM chapter WHERE chapter_id = ?";
         try (Connection conn = getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    return new Chapter(rs.getString("chapter_id"), rs.getString("title"));
+                    return new Chapter(rs.getString("chapter_id"), rs.getString("title"), rs.getInt("version"));
                 }
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            throw new com.persianlearning.dal.exception.DataAccessException("Could not read chapter", e);
         }
         return null;
     }
@@ -118,17 +65,17 @@ public class ChapterMySQLDAO implements IChapterDAO {
         try (Connection conn = getConnection()) {
             readChapterTitles(conn, chapters);
         } catch (SQLException e) {
-            e.printStackTrace();
+            throw new com.persianlearning.dal.exception.DataAccessException("Could not read chapters", e);
         }
         return chapters;
     }
 
     static void readChapterTitles(Connection connection, List<Chapter> chapters) throws SQLException {
-        String sql = "SELECT chapter_id, title FROM chapter ORDER BY title ASC";
+        String sql = "SELECT chapter_id, title, version FROM chapter ORDER BY title ASC";
         try (PreparedStatement stmt = connection.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
-                chapters.add(new Chapter(rs.getString("chapter_id"), rs.getString("title")));
+                chapters.add(new Chapter(rs.getString("chapter_id"), rs.getString("title"), rs.getInt("version")));
             }
         }
     }
@@ -139,17 +86,29 @@ public class ChapterMySQLDAO implements IChapterDAO {
             return false;
         }
 
-        String sql = "UPDATE chapter SET title = ? WHERE chapter_id = ?";
+        String sql = "UPDATE chapter SET title = ?, version = version + 1 WHERE chapter_id = ? AND version = ?";
         try (Connection conn = getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, chapter.getTitle());
             stmt.setString(2, chapter.getChapterId());
-            return stmt.executeUpdate() > 0;
-
+            stmt.setInt(3, chapter.getVersion());
+            if (stmt.executeUpdate() == 0) {
+                try (PreparedStatement revision = conn.prepareStatement(
+                        "SELECT version FROM chapter WHERE chapter_id = ? FOR UPDATE")) {
+                    revision.setString(1, chapter.getChapterId());
+                    try (ResultSet row = revision.executeQuery()) {
+                        if (!row.next()) return false;
+                        throw new com.persianlearning.contract.ConcurrencyConflictException("title", "Chapter",
+                                chapter.getChapterId(), chapter.getVersion(), row.getInt(1),
+                                "The chapter title has changed since you opened it.");
+                    }
+                }
+            }
+            chapter.setVersion(chapter.getVersion() + 1);
+            return true;
         } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
+            throw new com.persianlearning.dal.exception.DataAccessException("Could not rename chapter", e);
         }
     }
 

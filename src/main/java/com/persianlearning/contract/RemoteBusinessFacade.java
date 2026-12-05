@@ -26,7 +26,7 @@ public interface RemoteBusinessFacade extends Remote {
     ValidationResult createChapter(String title) throws RemoteException;
     List<ChapterDTO> getAllChapters() throws RemoteException;
     ChapterDTO getChapter(String id) throws RemoteException;
-    ValidationResult renameChapter(String id, String title) throws RemoteException;
+    ValidationResult renameChapter(String id, String title, int expectedVersion) throws RemoteException;
     String getDeleteWarning(String id) throws RemoteException;
     ValidationResult deleteChapter(String id, boolean confirmed) throws RemoteException;
 

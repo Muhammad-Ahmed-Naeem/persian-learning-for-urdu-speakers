@@ -172,4 +172,36 @@ public class TranslationViewTest {
         assertEquals(0, view.getAlternativesModel().getRowCount());
         assertNull(view.getEditingQuestionId());
     }
+
+    @Test
+    public void failedReadRestoresSelectionAndKeepsTheEditableAnswer() {
+        view.setBusinessFacade(new BusinessFacade(null, null, null, null) {
+            private boolean rejectList;
+            @Override public java.util.List<com.persianlearning.dto.QuestionDTO> getTranslationQuestions(String chapter) {
+                if (rejectList) throw new IllegalStateException("Read unavailable");
+                return java.util.Arrays.asList(
+                        new com.persianlearning.dto.QuestionDTO("a", chapter, com.persianlearning.dto.ExerciseType.TRANSLATION, "First", 1),
+                        new com.persianlearning.dto.QuestionDTO("b", chapter, com.persianlearning.dto.ExerciseType.TRANSLATION, "Second", 2));
+            }
+            @Override public com.persianlearning.dto.TranslationQuestion getTranslationQuestion(String id) {
+                if ("b".equals(id)) {
+                    rejectList = true;
+                    throw new IllegalStateException("Question unavailable");
+                }
+                return new com.persianlearning.dto.TranslationQuestion("a", CH_ID, "First", 1, "source", "model");
+            }
+        });
+        view.openForChapter(CH_ID, CH_TITLE);
+        view.getQuestionsTable().setRowSelectionInterval(0, 0);
+        view.getPromptField().setText("Draft for first question");
+        view.getQuestionsTable().setRowSelectionInterval(1, 1);
+        assertEquals(0, view.getQuestionsTable().getSelectedRow());
+        assertEquals("a", view.getEditingQuestionId());
+        assertEquals("Draft for first question", view.getPromptField().getText());
+        view.loadQuestions();
+        assertTrue(view.getStatusLabel().getText().contains("out of date"));
+        assertEquals(2, view.getQuestionsModel().getRowCount());
+        view.openForChapter("other", "Other chapter");
+        assertEquals(0, view.getQuestionsModel().getRowCount());
+    }
 }

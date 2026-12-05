@@ -1,0 +1,5 @@
+# Copy to client.properties in the launch directory.
+# For a second machine, use the server's reachable hostname.
+rmi.server.hostname=localhost
+rmi.registry.port=1099
+rmi.service.name=PersianLearningFacade

@@ -78,7 +78,7 @@ public class BusinessFacadeRmiServiceTest {
         service = new BusinessFacadeRmiService(stub, 0, false);
 
         ConcurrencyConflictException ex = assertThrows(ConcurrencyConflictException.class,
-                () -> service.renameChapter("ch-1", "New Title"));
+                () -> service.renameChapter("ch-1", "New Title", 1));
         assertEquals(1, ex.getExpectedVersion());
         assertEquals(2, ex.getActualVersion());
     }
@@ -95,7 +95,8 @@ public class BusinessFacadeRmiServiceTest {
             return chapters;
         }
         @Override public ChapterDTO getChapter(String id) { return null; }
-        @Override public ValidationResult renameChapter(String id, String title) {
+        @Override public ValidationResult renameChapter(String id, String title) { return ValidationResult.ok(); }
+        @Override public ValidationResult renameChapter(String id, String title, int expectedVersion) {
             if (throwOnRename != null) throw throwOnRename;
             return ValidationResult.ok();
         }

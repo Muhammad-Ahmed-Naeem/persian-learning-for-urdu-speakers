@@ -203,6 +203,28 @@ class ExerciseManagementViewTest {
         });
     }
 
+    @Test
+    void settingsDraftSurvivesFailedReadAndExplicitRetry() throws Exception {
+        onEdt(() -> {
+            manager.openForChapter("chapter-1", "Chapter 1");
+            JCheckBox completion = named(manager.getContentPanel(), "exercises.enableSentenceCompletion", JCheckBox.class);
+            completion.doClick(0);
+            facade.loadFails = true;
+            manager.openForChapter("chapter-1", "Chapter 1");
+            assertTrue(completion.isSelected());
+            assertFalse(button("saveConfiguration").isEnabled());
+            assertTrue(named(manager.getContentPanel(), "exercises.configurationStatus", javax.swing.JLabel.class)
+                    .getText().contains("out of date"));
+            facade.loadFails = false;
+            button("retryConfiguration").doClick(0);
+            assertTrue(completion.isSelected());
+            assertFalse(sections(manager).isEnabledAt(ExerciseType.SENTENCE_COMPLETION.ordinal() + 1));
+            button("saveConfiguration").doClick(0);
+            assertTrue(sections(manager).isEnabledAt(ExerciseType.SENTENCE_COMPLETION.ordinal() + 1));
+            return null;
+        });
+    }
+
     private JTabbedPane sections(ExerciseManagementView view) {
         return named(view.getContentPanel(), "exercises.tabs", JTabbedPane.class);
     }

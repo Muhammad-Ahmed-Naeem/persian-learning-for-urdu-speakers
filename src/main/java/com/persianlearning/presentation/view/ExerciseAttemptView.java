@@ -26,7 +26,12 @@ import com.persianlearning.dto.ActiveAttemptDTO;
 import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.LearnerResponseDTO;
-import com.persianlearning.dto.MatchingPair;
+import com.persianlearning.client.ClientAttemptSession;
+import com.persianlearning.client.ConnectionStatusPanel;
+import com.persianlearning.contract.RemoteAccessException;
+import com.persianlearning.dto.ExerciseSubmissionDTO;
+import com.persianlearning.dto.ExerciseQuestionDTO;
+import com.persianlearning.dto.McqChoiceDTO;
 import com.persianlearning.dto.MatchingPairDTO;
 import com.persianlearning.dto.McqOptionDTO;
 import com.persianlearning.dto.Question;
@@ -76,7 +81,16 @@ public class ExerciseAttemptView {
 
     // 2. Matching
     private JPanel matchingPanel;
-    private List<MatchingPair> currentConfiguredPairs;
+    private List<String> currentLeftItems;
+    private ClientAttemptSession clientAttempt;
+    private static final String UNKNOWN_SUBMISSION =
+            "پچھلی کوشش کی تصدیق نہیں ہو سکی۔ آپ کے جواب محفوظ ہیں۔";
+    private static final String SUBMISSION_NOT_SENT =
+            "جوابات بھیجے نہیں جا سکے۔ دوبارہ رابطہ قائم کریں اور پھر مشق جمع کریں۔";
+    private String submissionNotice = "";
+    private ConnectionStatusPanel connection;
+    private ExerciseResultView remoteResults;
+    private JPanel footer;
     private List<JComboBox<String>> matchingCombos;
 
     // 3. Sentence Completion
@@ -188,7 +202,7 @@ public class ExerciseAttemptView {
         mainPanel.add(buildQuestionIndex(), BorderLayout.WEST);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
-        JPanel footer = new JPanel(new BorderLayout(10, 4));
+        footer = new JPanel(new BorderLayout(10, 4));
         footer.setOpaque(false);
         footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_LIGHT));
         statusLabel = AppTheme.captionLabel("");
@@ -287,7 +301,8 @@ public class ExerciseAttemptView {
 
         @Override public Component getListCellRendererComponent(JList<? extends Question> list, Question q,
                 int index, boolean selected, boolean focus) {
-            LearnerResponseDTO response = attemptForIndex.getResponseFor(q.getQuestionId());
+            LearnerResponseDTO response = clientAttempt == null ? attemptForIndex.getResponseFor(q.getQuestionId())
+                    : clientAttempt.getResponse(q.getQuestionId());
             title.setText(String.format(URDU_NUMBERS, "%d   %s", index + 1, typeLabel(q.getExerciseType())));
             state.setText(response != null && response.isAnswered() ? "حل شدہ" : "جواب باقی");
             if (selected) state.setText("موجودہ سوال");
@@ -410,11 +425,43 @@ public class ExerciseAttemptView {
         }
 
         Runnable renderFirst = prepareQuestion(questions.get(0));
-        return () -> openAttempt(chapterTitle, attempt, questions, renderFirst);
+        return () -> {
+            clientAttempt = null;
+            openAttempt(chapterTitle, attempt, questions, renderFirst);
+        };
+    }
+
+    void setRemoteSubmission(ConnectionStatusPanel connection, ExerciseResultView results) {
+        this.connection = connection;
+        this.remoteResults = results;
+    }
+
+    void openClientAttempt(ClientAttemptSession session) {
+        List<Question> questions = new ArrayList<>();
+        for (ExerciseQuestionDTO item : session.getPresentation().getQuestions()) {
+            Question question = new Question(item.getQuestionId(), item.getChapterId(), item.getExerciseType(),
+                    item.getPrompt(), item.getDisplayOrder());
+            question.setIncompleteSentence(item.getIncompleteSentence());
+            question.setSourceText(item.getSourceText());
+            questions.add(question);
+        }
+        if (connection != null) {
+            footer.add(connection, BorderLayout.SOUTH);
+            footer.revalidate();
+        }
+        clientAttempt = session;
+        openAttempt(session.getPresentation().getChapterTitle(), null, questions, () -> showClientQuestion(0));
+    }
+
+    private void showClientQuestion(int index) {
+        ExerciseQuestionDTO item = clientAttempt.getPresentation().getQuestions().get(index);
+        renderQuestion(currentQuestions.get(index), clientAttempt.getResponse(item.getQuestionId()),
+                item.getMcqChoices(), item.getMatchingLeftItems(), item.getMatchingRightChoices());
     }
 
     private void openAttempt(String chapterTitle, ActiveAttemptDTO attempt, List<Question> questions,
                              Runnable renderFirst) {
+        submissionNotice = "";
         attemptForIndex = attempt;
         questionModel.clear();
         for (Question question : questions) questionModel.addElement(question);
@@ -460,9 +507,9 @@ public class ExerciseAttemptView {
             }
         } else if (type == ExerciseType.VOCABULARY_MATCHING) {
             Map<String, String> pairs = new HashMap<>();
-            if (matchingCombos != null && currentConfiguredPairs != null) {
-                for (int i = 0; i < currentConfiguredPairs.size() && i < matchingCombos.size(); i++) {
-                    String left = currentConfiguredPairs.get(i).getLeftItem();
+            if (matchingCombos != null && currentLeftItems != null) {
+                for (int i = 0; i < currentLeftItems.size() && i < matchingCombos.size(); i++) {
+                    String left = currentLeftItems.get(i);
                     String right = (String) matchingCombos.get(i).getSelectedItem();
                     if (right != null && !right.trim().isEmpty()) {
                         pairs.put(left, right);
@@ -484,7 +531,9 @@ public class ExerciseAttemptView {
             }
         }
 
-        if (businessFacade != null) {
+        if (clientAttempt != null) {
+            clientAttempt.record(resp);
+        } else if (businessFacade != null) {
             businessFacade.recordLearnerResponse(qId, resp);
         }
     }
@@ -500,11 +549,21 @@ public class ExerciseAttemptView {
             throw new IllegalStateException("No choices available for question " + q.getQuestionId());
         }
         // Keep the choices, but restore the most recent answer each time the question opens.
-        return () -> renderQuestion(q, businessFacade.getLearnerResponse(q.getQuestionId()), options, pairs);
+        List<McqChoiceDTO> choices = new ArrayList<>();
+        for (McqOptionDTO option : options) {
+            choices.add(new McqChoiceDTO(option.getOptionId(), option.getOptionText(), option.getOrderIndex()));
+        }
+        List<String> left = new ArrayList<>();
+        List<String> right = new ArrayList<>();
+        for (MatchingPairDTO pair : pairs) {
+            left.add(pair.getLeftItem());
+            right.add(pair.getRightItem());
+        }
+        return () -> renderQuestion(q, businessFacade.getLearnerResponse(q.getQuestionId()), choices, left, right);
     }
 
     private void renderQuestion(Question q, LearnerResponseDTO savedResp,
-                                List<McqOptionDTO> options, List<MatchingPairDTO> pairs) {
+                                List<McqChoiceDTO> options, List<String> leftItems, List<String> rightChoices) {
         int total = currentQuestions.size();
         ExerciseType type = q.getExerciseType();
         if (questionIndexLabel != null) {
@@ -529,7 +588,7 @@ public class ExerciseAttemptView {
             mcqRadioButtons.clear();
             mcqGroup = new ButtonGroup();
 
-            for (McqOptionDTO opt : options) {
+            for (McqChoiceDTO opt : options) {
                 JRadioButton rb = new JRadioButton(opt.getOptionText());
                 rb.setFont(AppTheme.FONT_RTL);
                 rb.setBackground(AppTheme.BG_PANEL);
@@ -548,24 +607,18 @@ public class ExerciseAttemptView {
             inputCardLayout.show(inputCardPanel, ExerciseType.MULTIPLE_CHOICE.name());
         } else if (type == ExerciseType.VOCABULARY_MATCHING) {
             matchingCombos.clear();
-            this.currentConfiguredPairs = new ArrayList<>();
-            for (MatchingPairDTO p : pairs) {
-                this.currentConfiguredPairs.add(new MatchingPair(p.getPairId(), q.getQuestionId(), p.getLeftItem(), p.getRightItem(), p.getOrderIndex()));
-            }
-
+            currentLeftItems = leftItems;
             matchingPanel.removeAll();
-            JPanel grid = new JPanel(new GridLayout(pairs.size(), 2, 8, 8));
+            JPanel grid = new JPanel(new GridLayout(leftItems.size(), 2, 8, 8));
             grid.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
             grid.setOpaque(false);
 
             List<String> rightOptions = new ArrayList<>();
             rightOptions.add("");
-            for (MatchingPairDTO p : pairs) {
-                rightOptions.add(p.getRightItem());
-            }
+            rightOptions.addAll(rightChoices);
 
-            for (MatchingPairDTO p : pairs) {
-                JLabel lblLeft = new JLabel(p.getLeftItem());
+            for (String left : leftItems) {
+                JLabel lblLeft = new JLabel(left);
                 lblLeft.setFont(AppTheme.FONT_RTL);
                 lblLeft.setHorizontalAlignment(JLabel.RIGHT);
                 grid.add(lblLeft);
@@ -573,7 +626,7 @@ public class ExerciseAttemptView {
                 JComboBox<String> combo = new JComboBox<>(rightOptions.toArray(new String[0]));
                 combo.setFont(AppTheme.FONT_RTL);
                 if (savedResp != null && savedResp.getMatchingPairs() != null) {
-                    String selected = savedResp.getMatchingPairs().get(p.getLeftItem());
+                    String selected = savedResp.getMatchingPairs().get(left);
                     if (selected != null) {
                         combo.setSelectedItem(selected);
                     }
@@ -621,6 +674,10 @@ public class ExerciseAttemptView {
         if (interactionBusy || currentQuestions == null || index < 0 || index >= currentQuestions.size()
                 || index == currentQuestionIndex) return;
         saveCurrentResponse();
+        if (clientAttempt != null) {
+            showQuestion(index, () -> showClientQuestion(index));
+            return;
+        }
         Question target = currentQuestions.get(index);
         Runnable prepared = preparedQuestions.get(index);
         if (prepared != null) {
@@ -665,7 +722,7 @@ public class ExerciseAttemptView {
         questionList.setSelectedIndex(index);
         questionList.ensureIndexIsVisible(index);
         prepared.run();
-        statusLabel.setText("");
+        statusLabel.setText(submissionNotice);
     }
 
     private void questionLoadFailed(Throwable failure) {
@@ -675,16 +732,18 @@ public class ExerciseAttemptView {
 
     // UC-11: FR-EA-08, FR-EA-09 submission confirmation and unanswered warning
     public void promptSubmitConfirmation() {
-        if (interactionBusy || businessFacade == null) {
+        if (interactionBusy || (businessFacade == null && clientAttempt == null)) {
             return;
         }
         saveCurrentResponse();
-        ActiveAttemptDTO attempt = businessFacade.getActiveExerciseAttempt();
-        if (attempt == null) {
-            return;
+        List<Integer> unanswered;
+        if (clientAttempt != null) {
+            unanswered = clientAttempt.unansweredNumbers();
+        } else {
+            ActiveAttemptDTO attempt = businessFacade.getActiveExerciseAttempt();
+            if (attempt == null) return;
+            unanswered = attempt.getUnansweredQuestionNumbers();
         }
-
-        List<Integer> unanswered = attempt.getUnansweredQuestionNumbers();
         String message = "کیا آپ مشق جمع کرنا چاہتے ہیں؟";
         int messageType = JOptionPane.QUESTION_MESSAGE;
         if (!unanswered.isEmpty()) {
@@ -703,7 +762,7 @@ public class ExerciseAttemptView {
         int choice = showSubmissionConfirmation(message, messageType);
         if (choice == JOptionPane.YES_OPTION) {
             submitAttempt();
-        } else {
+        } else if (clientAttempt == null) {
             businessFacade.cancelExerciseSubmission();
         }
     }
@@ -729,6 +788,24 @@ public class ExerciseAttemptView {
     private void submitAttempt() {
         setInteractionBusy(true);
         statusLabel.setText("آپ کے جوابات جانچے جا رہے ہیں…");
+        if (clientAttempt != null) {
+            ExerciseSubmissionDTO submission = clientAttempt.submission();
+            connection.getTasks().write(service -> service.submitExercise(submission), result -> {
+                try {
+                    if (!clientAttempt.matchesResult(result)) {
+                        throw new IllegalStateException("Result does not match the submitted exercise.");
+                    }
+                    remoteResults.displayResult(result);
+                } catch (RuntimeException failure) {
+                    submissionFailed(failure);
+                    return;
+                }
+                setVisible(false);
+                discardClientAttempt();
+                remoteResults.setVisible(true);
+            }, this::submissionFailed);
+            return;
+        }
         new SwingWorker<ExerciseResultDTO, Void>() {
             @Override
             protected ExerciseResultDTO doInBackground() {
@@ -762,12 +839,24 @@ public class ExerciseAttemptView {
     private void submissionFailed(Throwable failure) {
         LOGGER.log(Level.WARNING, "Could not evaluate the submitted exercise.", failure);
         setInteractionBusy(false);
-        statusLabel.setText(SUBMISSION_ERROR);
+        if (clientAttempt == null) {
+            statusLabel.setText(SUBMISSION_ERROR);
+            return;
+        }
+        if (!UNKNOWN_SUBMISSION.equals(submissionNotice)) {
+            if (failure instanceof RemoteAccessException) {
+                submissionNotice = ((RemoteAccessException) failure).isOutcomeUnknown()
+                        ? UNKNOWN_SUBMISSION : SUBMISSION_NOT_SENT;
+            } else {
+                submissionNotice = SUBMISSION_ERROR;
+            }
+        }
+        statusLabel.setText(submissionNotice);
     }
 
     private void setInteractionBusy(boolean busy) {
         interactionBusy = busy;
-        btnSubmit.setEnabled(!busy);
+        btnSubmit.setEnabled(!busy && (clientAttempt == null || connection != null));
         btnCancel.setEnabled(!busy);
         btnAllChapters.setEnabled(!busy);
         btnPrev.setEnabled(!busy && currentQuestionIndex > 0);
@@ -791,16 +880,25 @@ public class ExerciseAttemptView {
     private void exitExercise(Runnable destination) {
         if (interactionBusy) return;
         saveCurrentResponse();
-        if (attemptForIndex != null && attemptForIndex.getUnansweredCount() < attemptForIndex.getTotalQuestions()
-                && !confirmDiscardAnswers()) {
+        boolean hasAnswers = clientAttempt != null ? clientAttempt.hasAnswers()
+                : attemptForIndex != null && attemptForIndex.getUnansweredCount() < attemptForIndex.getTotalQuestions();
+        if (hasAnswers && !confirmDiscardAnswers()) {
             return;
         }
         if (frame != null) {
             frame.setVisible(false);
         }
+        if (clientAttempt != null) discardClientAttempt();
         if (destination != null) {
             destination.run();
         }
+    }
+
+    private void discardClientAttempt() {
+        questionModel.clear();
+        preparedQuestions.clear();
+        currentQuestions = Collections.emptyList();
+        clientAttempt = null;
     }
 
     JButton getAllChaptersButton() { return btnAllChapters; }
@@ -813,6 +911,7 @@ public class ExerciseAttemptView {
     // Getters for tests
     public int getCurrentQuestionIndex() { return currentQuestionIndex; }
     public List<Question> getCurrentQuestions() { return currentQuestions; }
+    JTextArea getTranslationSourceArea() { return translationSourceArea; }
     JTextArea getIncompleteSentenceArea() { return incompleteSentenceArea; }
     public JTextField getCompletionTextField() { return completionTextField; }
     public JTextField getTranslationTextField() { return translationTextField; }

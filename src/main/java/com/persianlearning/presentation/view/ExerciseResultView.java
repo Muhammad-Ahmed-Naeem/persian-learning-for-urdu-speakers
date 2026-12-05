@@ -14,7 +14,7 @@ import javax.swing.JSplitPane;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
-import com.persianlearning.business.bo.ExerciseResultBO;
+import com.persianlearning.contract.mapper.ExerciseFeedbackMapper;
 import com.persianlearning.business.exception.IncompleteResultException;
 import com.persianlearning.business.exception.InvalidScoreException;
 import com.persianlearning.business.exception.ResultNotAvailableException;
@@ -382,9 +382,9 @@ public class ExerciseResultView implements Observer {
 
     // UC-12: fill the banner and table only after the result is complete
     public void displayResult(ExerciseResultDTO result) {
-        ExerciseResultBO presenter = new ExerciseResultBO();
+        ExerciseFeedbackMapper presenter = new ExerciseFeedbackMapper();
         String summary = presenter.getFormattedSummary(result);
-        List<String[]> rows = presenter.buildFeedbackRows(result);
+        List<String[]> rows = presenter.mapResult(result);
 
         int previousRow = displayedResult == result ? resultsTable.getSelectedRow() : 0;
         resultsTable.clearSelection();
@@ -394,7 +394,7 @@ public class ExerciseResultView implements Observer {
             chapterTitleLabel.setText(result.getChapterTitle());
         }
         summaryLabel.setText(summary);
-        String formattedScore = ExerciseResultBO.formatDisplayScore(result.getOverallScore());
+        String formattedScore = ExerciseFeedbackMapper.formatDisplayScore(result.getOverallScore());
         overallScoreLabel.setText(urduPercent(formattedScore));
         scoreMeter.setValue((int) Math.round(Double.parseDouble(formattedScore) * 10));
         scoreMeter.getAccessibleContext().setAccessibleDescription(overallScoreLabel.getText());

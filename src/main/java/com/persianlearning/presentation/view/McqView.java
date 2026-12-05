@@ -16,7 +16,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 
-import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.McqOption;
@@ -41,13 +41,15 @@ import java.util.List;
 
 public class McqView implements Observer {
 
-    private IBusinessFacade businessFacade;
+    private ExerciseAuthoringFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel chapterTitleLabel;
 
     
     private JTable questionsTable;
+    private boolean restoringSelection;
+    private final JLabel questionListStatus = new JLabel();
     private DefaultTableModel questionsTableModel;
     private List<QuestionDTO> currentQuestions = new ArrayList<>();
 
@@ -88,6 +90,7 @@ public class McqView implements Observer {
             numberLabel.setFont(AppTheme.FONT_BODY);
 
             textField = new JTextField();
+            textField.setName("mcq.option." + number);
             textField.setFont(AppTheme.FONT_RTL);
             textField.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
             textField.setBorder(AppTheme.inputBorder());
@@ -111,7 +114,7 @@ public class McqView implements Observer {
         initUI();
     }
 
-    public void setBusinessFacade(IBusinessFacade businessFacade) {
+    public void setBusinessFacade(ExerciseAuthoringFacade businessFacade) {
         this.businessFacade = businessFacade;
     }
 
@@ -176,7 +179,11 @@ public class McqView implements Observer {
             }
         };
 
+        questionListStatus.setName("mcq.listStatus");
+        questionListStatus.setVisible(false);
+        panel.add(questionListStatus, BorderLayout.NORTH);
         questionsTable = new JTable(questionsTableModel);
+        questionsTable.setName("mcq.questions");
         AppTheme.styleTable(questionsTable);
         questionsTable.setRowHeight(Math.max(28, questionsTable.getFontMetrics(questionsTable.getFont()).getHeight() + 8));
         questionsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -234,6 +241,7 @@ public class McqView implements Observer {
         promptLabel.setAlignmentX(JPanel.LEFT_ALIGNMENT);
 
         promptArea = new JTextArea(3, 20);
+        promptArea.setName("mcq.prompt");
         promptArea.setFont(AppTheme.FONT_RTL);
         promptArea.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         promptArea.setLineWrap(true);
@@ -308,6 +316,7 @@ public class McqView implements Observer {
         saveBtn = AppTheme.primaryButton("Save Question");
 
         clearBtn.addActionListener(e -> clearForm());
+        saveBtn.setName("mcq.save");
         saveBtn.addActionListener(e -> saveQuestion());
 
         bottomActionRow.add(clearBtn);
@@ -366,13 +375,35 @@ public class McqView implements Observer {
     }
 
     private void onQuestionSelected() {
+        if (restoringSelection) return;
         int row = questionsTable.getSelectedRow();
         if (row >= 0 && row < currentQuestions.size()) {
             QuestionDTO selectedDTO = currentQuestions.get(row);
+            List<McqOptionDTO> options = selectedDTO.getOptions();
+            try {
+                if (options == null || options.isEmpty()) {
+                    options = businessFacade.getMcqOptions(selectedDTO.getQuestionId());
+                }
+                if (options == null || options.size() < 2 || options.size() > 8
+                        || options.contains(null)) {
+                    throw new IllegalStateException("The answer options are incomplete.");
+                }
+            } catch (RuntimeException failure) {
+                restoringSelection = true;
+                try {
+                    questionsTable.clearSelection();
+                    highlightQuestionById(selectedQuestionId);
+                } finally {
+                    restoringSelection = false;
+                }
+                showSaveMessage("Could not open the question. " + failure.getMessage(),
+                        "Question details unavailable", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
             selectedQuestionId = selectedDTO.getQuestionId();
 
             questionState.select(row, currentQuestions.size());
-            loadQuestionIntoForm(selectedDTO);
+            loadQuestionIntoForm(selectedDTO, options);
         } else {
             selectedQuestionId = null;
             questionState.clear();
@@ -415,37 +446,17 @@ public class McqView implements Observer {
         return values;
     }
 
-    private void loadQuestionIntoForm(QuestionDTO dto) {
-        if (dto == null) {
-            return;
-        }
+    private void loadQuestionIntoForm(QuestionDTO dto, List<McqOptionDTO> options) {
         promptArea.setText(dto.getPrompt());
+        while (optionRows.size() < options.size()) addOptionRow();
+        while (optionRows.size() > options.size()) removeOptionRow();
 
-
-        List<McqOptionDTO> options = null;
-        if (businessFacade != null) {
-            options = businessFacade.getMcqOptions(dto.getQuestionId());
-        }
-
-        if (options == null || options.isEmpty()) {
-            options = dto.getOptions();
-        }
-
-        if (options != null && !options.isEmpty()) {
-            // adjust row count to match options size
-            while (optionRows.size() < options.size()) {
-                addOptionRow();
-            }
-            while (optionRows.size() > options.size() && optionRows.size() > 2) {
-                removeOptionRow();
-            }
-
-            for (int i = 0; i < options.size() && i < optionRows.size(); i++) {
-                McqOptionDTO optDto = options.get(i);
-                OptionRow row = optionRows.get(i);
-                row.textField.setText(optDto.getOptionText());
-                row.correctRadio.setSelected(optDto.isCorrect());
-            }
+        correctButtonGroup.clearSelection();
+        for (int i = 0; i < options.size(); i++) {
+            McqOptionDTO option = options.get(i);
+            OptionRow row = optionRows.get(i);
+            row.textField.setText(option.getOptionText());
+            row.correctRadio.setSelected(option.isCorrect());
         }
         savedForm = formValues();
     }
@@ -453,6 +464,11 @@ public class McqView implements Observer {
     JPanel getContentPanel() { return mainPanel; }
 
     public void openForChapter(String chapterId, String chapterTitle) {
+        if (!java.util.Objects.equals(currentChapterId, chapterId)) {
+            currentQuestions = new ArrayList<>();
+            questionsTableModel.setRowCount(0);
+            questionListStatus.setVisible(false);
+        }
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
 
@@ -513,8 +529,28 @@ public class McqView implements Observer {
                     });
                 }
             }
+            questionListStatus.setVisible(false);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(mainPanel, "Error loading questions: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            String message = questionsTableModel.getRowCount() == 0
+                    ? "Could not load this chapter's questions."
+                    : "Could not refresh questions. The displayed list may be out of date.";
+            questionListStatus.setText(message + " " + e.getMessage());
+            questionListStatus.setVisible(true);
+        }
+    }
+
+    private void refreshIfConflicted(ValidationResult result) {
+        if (result == null || !"version".equals(result.getField())) return;
+        restoringSelection = true;
+        try {
+            loadQuestions();
+            highlightQuestionById(selectedQuestionId);
+            int row = questionsTable.getSelectedRow();
+            if (row >= 0) questionState.select(row, currentQuestions.size());
+            else questionState.clear();
+            applyMcqState();
+        } finally {
+            restoringSelection = false;
         }
     }
 
@@ -543,16 +579,21 @@ public class McqView implements Observer {
         }
 
         if (result != null && result.isValid()) {
-            JOptionPane.showMessageDialog(mainPanel, "Question saved successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            showSaveMessage("Question saved successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
             loadQuestions();
             clearForm();
         } else {
+            refreshIfConflicted(result);
             String errorMsg = "Failed to save question.";
             if (result != null && result.getMessage() != null) {
                 errorMsg = result.getMessage();
             }
-            JOptionPane.showMessageDialog(mainPanel, errorMsg, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            showSaveMessage(errorMsg, "Question not saved", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void showSaveMessage(String message, String title, int type) {
+        if (!GraphicsEnvironment.isHeadless()) JOptionPane.showMessageDialog(mainPanel, message, title, type);
     }
 
     public void deleteQuestion() {
@@ -560,7 +601,13 @@ public class McqView implements Observer {
             return;
         }
 
-        String warning = businessFacade.getMcqDeleteWarning(selectedQuestionId);
+        String warning;
+        try {
+            warning = businessFacade.getMcqDeleteWarning(selectedQuestionId);
+        } catch (RuntimeException failure) {
+            showSaveMessage("Could not verify the deletion. " + failure.getMessage(), "Deletion unavailable", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         int choice = JOptionPane.showConfirmDialog(
                 frame,
                 warning,
@@ -576,6 +623,7 @@ public class McqView implements Observer {
                 loadQuestions();
                 clearForm();
             } else {
+                refreshIfConflicted(result);
                 String errorMsg = "Could not delete question.";
                 if (result != null && result.getMessage() != null) {
                     errorMsg = result.getMessage();
@@ -594,7 +642,8 @@ public class McqView implements Observer {
             loadQuestions();
             highlightQuestionById(selectedQuestionId);
         } else if (result != null && !result.isValid()) {
-            JOptionPane.showMessageDialog(mainPanel, result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
+            refreshIfConflicted(result);
+            showSaveMessage(result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -607,7 +656,8 @@ public class McqView implements Observer {
             loadQuestions();
             highlightQuestionById(selectedQuestionId);
         } else if (result != null && !result.isValid()) {
-            JOptionPane.showMessageDialog(mainPanel, result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
+            refreshIfConflicted(result);
+            showSaveMessage(result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
         }
     }
 
