@@ -73,9 +73,16 @@ public final class RemoteTaskRunner {
                     service = null;
                     changeStatus(Status.DISCONNECTED);
                 }
-                String message = write ? "Connection lost. The outcome of this change is unknown."
-                        : "Connection lost while reading from the server.";
-                failure.accept(new RemoteAccessException(message, error, write));
+                // Only the top-level transport exception identifies a refused connection.
+                // A server exception may wrap the same cause after the operation has started.
+                boolean refused = error instanceof java.rmi.ConnectException;
+                boolean unknown = write && !refused;
+                String message = "Connection lost while reading from the server.";
+                if (write) {
+                    message = unknown ? "Connection lost. The outcome of this change is unknown."
+                            : "The server refused the connection. Reconnect before sending the change.";
+                }
+                failure.accept(new RemoteAccessException(message, error, unknown));
             } else {
                 failure.accept(error);
             }

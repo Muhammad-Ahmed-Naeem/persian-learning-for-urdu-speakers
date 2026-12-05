@@ -161,6 +161,16 @@ class RemoteLearnerAttemptTest {
                 return null;
             });
             await(() -> exercise.getSubmitButton().isEnabled() && submissions.get() == 1);
+            onEdt(() -> {
+                String unknown = exercise.getStatusLabel().getText();
+                assertTrue(unknown.contains("تصدیق"));
+                exercise.getNextButton().doClick(0);
+                exercise.getPrevButton().doClick(0);
+                exercise.getSubmitButton().doClick(0);
+                assertEquals(unknown, exercise.getStatusLabel().getText());
+                assertEquals(1, submissions.get());
+                return null;
+            });
             javax.swing.JButton reconnect = onEdt(() -> NavigationTestSupport.named(
                     exercise.getSubmitButton().getParent().getParent(), "connection.reconnect", javax.swing.JButton.class));
             onEdt(() -> { assertEquals("My answer", exercise.getTranslationTextField().getText()); reconnect.doClick(0); return null; });

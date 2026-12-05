@@ -80,6 +80,20 @@ class RemoteTaskRunnerTest {
         assertEquals(1, writes.get());
     }
 
+    @Test void refusedConnectionIsKnownUnsentButServerWrappedFailureIsUncertain() throws Exception {
+        connect();
+        java.rmi.ConnectException refused = new java.rmi.ConnectException("Connection refused");
+        SwingUtilities.invokeAndWait(() -> runner.write(service -> { throw refused; }, value -> fail(), this::failed));
+        assertEquals(RemoteTaskRunner.Status.DISCONNECTED, states.poll(3, TimeUnit.SECONDS));
+        assertFalse(((RemoteAccessException) failures.poll(3, TimeUnit.SECONDS)).isOutcomeUnknown());
+
+        connect();
+        SwingUtilities.invokeAndWait(() -> runner.write(service -> {
+            throw new java.rmi.ServerException("Server failed after dispatch", refused);
+        }, value -> fail(), this::failed));
+        assertTrue(((RemoteAccessException) failures.poll(3, TimeUnit.SECONDS)).isOutcomeUnknown());
+    }
+
     @Test void serverRejectionPreservesTheConnectionAndError() throws Exception {
         connect();
         RemoteServiceException rejected = new RemoteServiceException("Invalid change");

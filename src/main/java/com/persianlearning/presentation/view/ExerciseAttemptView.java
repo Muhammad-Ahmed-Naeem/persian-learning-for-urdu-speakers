@@ -83,6 +83,11 @@ public class ExerciseAttemptView {
     private JPanel matchingPanel;
     private List<String> currentLeftItems;
     private ClientAttemptSession clientAttempt;
+    private static final String UNKNOWN_SUBMISSION =
+            "پچھلی کوشش کی تصدیق نہیں ہو سکی۔ آپ کے جواب محفوظ ہیں۔";
+    private static final String SUBMISSION_NOT_SENT =
+            "جوابات بھیجے نہیں جا سکے۔ دوبارہ رابطہ قائم کریں اور پھر مشق جمع کریں۔";
+    private String submissionNotice = "";
     private ConnectionStatusPanel connection;
     private ExerciseResultView remoteResults;
     private JPanel footer;
@@ -456,6 +461,7 @@ public class ExerciseAttemptView {
 
     private void openAttempt(String chapterTitle, ActiveAttemptDTO attempt, List<Question> questions,
                              Runnable renderFirst) {
+        submissionNotice = "";
         attemptForIndex = attempt;
         questionModel.clear();
         for (Question question : questions) questionModel.addElement(question);
@@ -716,7 +722,7 @@ public class ExerciseAttemptView {
         questionList.setSelectedIndex(index);
         questionList.ensureIndexIsVisible(index);
         prepared.run();
-        statusLabel.setText("");
+        statusLabel.setText(submissionNotice);
     }
 
     private void questionLoadFailed(Throwable failure) {
@@ -833,11 +839,19 @@ public class ExerciseAttemptView {
     private void submissionFailed(Throwable failure) {
         LOGGER.log(Level.WARNING, "Could not evaluate the submitted exercise.", failure);
         setInteractionBusy(false);
-        if (failure instanceof RemoteAccessException && ((RemoteAccessException) failure).isOutcomeUnknown()) {
-            statusLabel.setText("رابطہ منقطع ہے۔ تصدیق نہیں ہو سکی۔ آپ کے جواب محفوظ ہیں۔");
-        } else {
+        if (clientAttempt == null) {
             statusLabel.setText(SUBMISSION_ERROR);
+            return;
         }
+        if (!UNKNOWN_SUBMISSION.equals(submissionNotice)) {
+            if (failure instanceof RemoteAccessException) {
+                submissionNotice = ((RemoteAccessException) failure).isOutcomeUnknown()
+                        ? UNKNOWN_SUBMISSION : SUBMISSION_NOT_SENT;
+            } else {
+                submissionNotice = SUBMISSION_ERROR;
+            }
+        }
+        statusLabel.setText(submissionNotice);
     }
 
     private void setInteractionBusy(boolean busy) {
