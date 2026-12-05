@@ -4,6 +4,9 @@ import com.persianlearning.dto.ExercisePresentationDTO;
 import com.persianlearning.dto.ExerciseQuestionDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.LearnerResponseDTO;
+import com.persianlearning.dto.ExerciseSubmissionDTO;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -44,6 +47,20 @@ public final class ClientAttemptSession {
 
     public LearnerResponseDTO getResponse(String questionId) {
         return responses.get(questionId);
+    }
+
+    public ExerciseSubmissionDTO submission() {
+        return new ExerciseSubmissionDTO(presentation.getChapterId(), responses);
+    }
+
+    public List<Integer> unansweredNumbers() {
+        List<Integer> numbers = new ArrayList<>();
+        List<ExerciseQuestionDTO> questions = presentation.getQuestions();
+        for (int i = 0; i < questions.size(); i++) {
+            LearnerResponseDTO response = getResponse(questions.get(i).getQuestionId());
+            if (response == null || !response.isAnswered()) numbers.add(i + 1);
+        }
+        return numbers;
     }
 
     public boolean hasAnswers() {

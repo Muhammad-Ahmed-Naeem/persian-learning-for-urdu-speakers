@@ -27,6 +27,9 @@ import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.LearnerResponseDTO;
 import com.persianlearning.client.ClientAttemptSession;
+import com.persianlearning.client.ConnectionStatusPanel;
+import com.persianlearning.contract.RemoteAccessException;
+import com.persianlearning.dto.ExerciseSubmissionDTO;
 import com.persianlearning.dto.ExerciseQuestionDTO;
 import com.persianlearning.dto.McqChoiceDTO;
 import com.persianlearning.dto.MatchingPairDTO;
@@ -80,6 +83,9 @@ public class ExerciseAttemptView {
     private JPanel matchingPanel;
     private List<String> currentLeftItems;
     private ClientAttemptSession clientAttempt;
+    private ConnectionStatusPanel connection;
+    private ExerciseResultView remoteResults;
+    private JPanel footer;
     private List<JComboBox<String>> matchingCombos;
 
     // 3. Sentence Completion
@@ -191,7 +197,7 @@ public class ExerciseAttemptView {
         mainPanel.add(buildQuestionIndex(), BorderLayout.WEST);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
-        JPanel footer = new JPanel(new BorderLayout(10, 4));
+        footer = new JPanel(new BorderLayout(10, 4));
         footer.setOpaque(false);
         footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_LIGHT));
         statusLabel = AppTheme.captionLabel("");
@@ -420,6 +426,11 @@ public class ExerciseAttemptView {
         };
     }
 
+    void setRemoteSubmission(ConnectionStatusPanel connection, ExerciseResultView results) {
+        this.connection = connection;
+        this.remoteResults = results;
+    }
+
     void openClientAttempt(ClientAttemptSession session) {
         List<Question> questions = new ArrayList<>();
         for (ExerciseQuestionDTO item : session.getPresentation().getQuestions()) {
@@ -428,6 +439,10 @@ public class ExerciseAttemptView {
             question.setIncompleteSentence(item.getIncompleteSentence());
             question.setSourceText(item.getSourceText());
             questions.add(question);
+        }
+        if (connection != null) {
+            footer.add(connection, BorderLayout.SOUTH);
+            footer.revalidate();
         }
         clientAttempt = session;
         openAttempt(session.getPresentation().getChapterTitle(), null, questions, () -> showClientQuestion(0));
@@ -711,16 +726,18 @@ public class ExerciseAttemptView {
 
     // UC-11: FR-EA-08, FR-EA-09 submission confirmation and unanswered warning
     public void promptSubmitConfirmation() {
-        if (interactionBusy || businessFacade == null) {
+        if (interactionBusy || (businessFacade == null && clientAttempt == null)) {
             return;
         }
         saveCurrentResponse();
-        ActiveAttemptDTO attempt = businessFacade.getActiveExerciseAttempt();
-        if (attempt == null) {
-            return;
+        List<Integer> unanswered;
+        if (clientAttempt != null) {
+            unanswered = clientAttempt.unansweredNumbers();
+        } else {
+            ActiveAttemptDTO attempt = businessFacade.getActiveExerciseAttempt();
+            if (attempt == null) return;
+            unanswered = attempt.getUnansweredQuestionNumbers();
         }
-
-        List<Integer> unanswered = attempt.getUnansweredQuestionNumbers();
         String message = "کیا آپ مشق جمع کرنا چاہتے ہیں؟";
         int messageType = JOptionPane.QUESTION_MESSAGE;
         if (!unanswered.isEmpty()) {
@@ -739,7 +756,7 @@ public class ExerciseAttemptView {
         int choice = showSubmissionConfirmation(message, messageType);
         if (choice == JOptionPane.YES_OPTION) {
             submitAttempt();
-        } else {
+        } else if (clientAttempt == null) {
             businessFacade.cancelExerciseSubmission();
         }
     }
@@ -765,6 +782,24 @@ public class ExerciseAttemptView {
     private void submitAttempt() {
         setInteractionBusy(true);
         statusLabel.setText("آپ کے جوابات جانچے جا رہے ہیں…");
+        if (clientAttempt != null) {
+            ExerciseSubmissionDTO submission = clientAttempt.submission();
+            connection.getTasks().write(service -> service.submitExercise(submission), result -> {
+                try {
+                    if (result == null || !submission.getChapterId().equals(result.getChapterId())) {
+                        throw new IllegalStateException("Missing or mismatched chapter result.");
+                    }
+                    remoteResults.displayResult(result);
+                } catch (RuntimeException failure) {
+                    submissionFailed(failure);
+                    return;
+                }
+                setVisible(false);
+                discardClientAttempt();
+                remoteResults.setVisible(true);
+            }, this::submissionFailed);
+            return;
+        }
         new SwingWorker<ExerciseResultDTO, Void>() {
             @Override
             protected ExerciseResultDTO doInBackground() {
@@ -798,12 +833,16 @@ public class ExerciseAttemptView {
     private void submissionFailed(Throwable failure) {
         LOGGER.log(Level.WARNING, "Could not evaluate the submitted exercise.", failure);
         setInteractionBusy(false);
-        statusLabel.setText(SUBMISSION_ERROR);
+        if (failure instanceof RemoteAccessException && ((RemoteAccessException) failure).isOutcomeUnknown()) {
+            statusLabel.setText("رابطہ منقطع ہے۔ تصدیق نہیں ہو سکی۔ آپ کے جواب محفوظ ہیں۔");
+        } else {
+            statusLabel.setText(SUBMISSION_ERROR);
+        }
     }
 
     private void setInteractionBusy(boolean busy) {
         interactionBusy = busy;
-        btnSubmit.setEnabled(!busy && clientAttempt == null);
+        btnSubmit.setEnabled(!busy && (clientAttempt == null || connection != null));
         btnCancel.setEnabled(!busy);
         btnAllChapters.setEnabled(!busy);
         btnPrev.setEnabled(!busy && currentQuestionIndex > 0);
@@ -835,15 +874,17 @@ public class ExerciseAttemptView {
         if (frame != null) {
             frame.setVisible(false);
         }
-        if (clientAttempt != null) {
-            questionModel.clear();
-            preparedQuestions.clear();
-            currentQuestions = Collections.emptyList();
-            clientAttempt = null;
-        }
+        if (clientAttempt != null) discardClientAttempt();
         if (destination != null) {
             destination.run();
         }
+    }
+
+    private void discardClientAttempt() {
+        questionModel.clear();
+        preparedQuestions.clear();
+        currentQuestions = Collections.emptyList();
+        clientAttempt = null;
     }
 
     JButton getAllChaptersButton() { return btnAllChapters; }

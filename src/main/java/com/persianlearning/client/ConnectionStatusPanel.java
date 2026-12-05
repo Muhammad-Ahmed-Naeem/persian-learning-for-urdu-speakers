@@ -22,6 +22,7 @@ public final class ConnectionStatusPanel extends JPanel {
             if (status == RemoteTaskRunner.Status.CONNECTED) connected.run();
         });
         add(label);
+        reconnect.setName("connection.reconnect");
         add(reconnect);
         reconnect.addActionListener(event -> connect());
     }

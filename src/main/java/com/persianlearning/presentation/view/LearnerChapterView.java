@@ -124,6 +124,8 @@ public class LearnerChapterView implements Observer {
 
     private ExerciseLoader onProceedToExercise;
     private ExerciseAttemptView remoteExercise;
+    private ConnectionStatusPanel connection;
+    private JPanel connectionHeader;
     private boolean startingExercise;
     private boolean exerciseAvailable;
     private long selectionVersion;
@@ -151,14 +153,23 @@ public class LearnerChapterView implements Observer {
     }
 
     void openRemoteLibrary(RmiClientGateway gateway, ExerciseAttemptView exercise) {
+        openRemoteLibrary(gateway, exercise, new ExerciseResultView());
+    }
+
+    void openRemoteLibrary(RmiClientGateway gateway, ExerciseAttemptView exercise, ExerciseResultView results) {
         remoteExercise = exercise;
+        results.setOnReturnToChapter(this::showSelectedChapter);
+        results.setOnAllChapters(this::showAllChapters);
         exercise.setOnBackToChapter(this::showSelectedChapter);
         exercise.setOnAllChapters(this::showAllChapters);
-        ConnectionStatusPanel connection = new ConnectionStatusPanel(gateway, this::loadChapters);
+        connection = new ConnectionStatusPanel(gateway, () -> {
+            if (portalOpen) loadChapters();
+        });
+        exercise.setRemoteSubmission(connection, results);
         remoteTasks = connection.getTasks();
         JPanel top = new JPanel(new BorderLayout());
         top.add(((BorderLayout) mainPanel.getLayout()).getLayoutComponent(BorderLayout.NORTH), BorderLayout.CENTER);
-        top.add(connection, BorderLayout.SOUTH);
+        connectionHeader = top;
         mainPanel.add(top, BorderLayout.NORTH);
         showPage(false);
         setVisible(true);
@@ -439,6 +450,11 @@ public class LearnerChapterView implements Observer {
 
     public void setVisible(boolean visible) {
         portalOpen = visible;
+        if (visible && connection != null && connection.getParent() != connectionHeader) {
+            connectionHeader.add(connection, BorderLayout.SOUTH);
+            connectionHeader.revalidate();
+            connectionHeader.repaint();
+        }
         if (!visible) {
             cancelChapterLoad();
             cancelGlossaryLoad();

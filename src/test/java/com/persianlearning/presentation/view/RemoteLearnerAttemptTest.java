@@ -104,6 +104,80 @@ class RemoteLearnerAttemptTest {
         }
     }
 
+    @Test void uncertainSubmissionKeepsDraftAndReconnectRequiresFreshConfirmation() throws Exception {
+        AtomicInteger submissions = new AtomicInteger();
+        AtomicInteger confirmations = new AtomicInteger();
+        BusinessFacade delegate = new BusinessFacade(null, null, null, null) {
+            @Override public List<Chapter> getLearnerChapters() {
+                return Collections.singletonList(new Chapter("a", "Chapter A"));
+            }
+            @Override public List<ChapterComponent> getLearnerChapterComponents(String id) { return Collections.emptyList(); }
+            @Override public List<GlossaryEntry> getLearnerChapterGlossary(String id) { return Collections.emptyList(); }
+            @Override public boolean canAttemptExercise(String id) { return true; }
+            @Override public ExercisePresentationDTO getExercisePresentation(String id) {
+                return new ExercisePresentationDTO(id, "Chapter A", Arrays.asList(
+                        new ExerciseQuestionDTO("q1", id, ExerciseType.TRANSLATION, "Translate", 1),
+                        new ExerciseQuestionDTO("q2", id, ExerciseType.PERSIAN_TYPING, "Type", 2)));
+            }
+        };
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
+        Registry registry = LocateRegistry.createRegistry(port);
+        BusinessFacadeRmiService service = new BusinessFacadeRmiService(delegate, 0, false) {
+            @Override public ExerciseResultDTO submitExercise(ExerciseSubmissionDTO submission) throws java.rmi.RemoteException {
+                if (submissions.incrementAndGet() == 1) throw new java.rmi.RemoteException("Simulated lost reply");
+                String text = submission.getResponse("q1").getTypedAnswer();
+                return new ExerciseResultDTO(submission.getChapterId(), "Server result", 50.0, 2, 1, 1, Arrays.asList(
+                        new QuestionResultDTO("q1", ExerciseType.TRANSLATION, "Translate", 1, text, text, 100, QuestionStatus.CORRECT, null),
+                        new QuestionResultDTO("q2", ExerciseType.PERSIAN_TYPING, "Type", 2, "", "word", 0, QuestionStatus.UNANSWERED, null)));
+            }
+        };
+        LearnerChapterView reader = onEdt(LearnerChapterView::new);
+        ExerciseResultView results = onEdt(ExerciseResultView::new);
+        ExerciseAttemptView exercise = onEdt(() -> new ExerciseAttemptView() {
+            @Override int showSubmissionConfirmation(String message, int type) {
+                assertEquals(javax.swing.JOptionPane.WARNING_MESSAGE, type);
+                return confirmations.incrementAndGet() == 1 ? javax.swing.JOptionPane.NO_OPTION : javax.swing.JOptionPane.YES_OPTION;
+            }
+        });
+        try {
+            registry.rebind("Submit", service);
+            Path config = directory.resolve("client.properties");
+            Files.write(config, Arrays.asList("rmi.registry.port=" + port, "rmi.service.name=Submit"), StandardCharsets.UTF_8);
+            RmiClientGateway gateway = new RmiClientGateway(ClientConfig.load(config));
+            onEdt(() -> { reader.openRemoteLibrary(gateway, exercise, results); return null; });
+            await(() -> reader.getChaptersModel().size() == 1);
+            onEdt(() -> { reader.getChaptersList().setSelectedIndex(0); return null; });
+            await(() -> reader.getProceedButton().isEnabled());
+            onEdt(() -> { reader.getProceedButton().doClick(0); return null; });
+            await(() -> exercise.getCurrentQuestions() != null);
+            onEdt(() -> {
+                exercise.getTranslationTextField().setText("My answer");
+                exercise.getSubmitButton().doClick(0);
+                assertEquals(0, submissions.get());
+                exercise.getSubmitButton().doClick(0);
+                assertFalse(exercise.getSubmitButton().isEnabled());
+                return null;
+            });
+            await(() -> exercise.getSubmitButton().isEnabled() && submissions.get() == 1);
+            javax.swing.JButton reconnect = onEdt(() -> NavigationTestSupport.named(
+                    exercise.getSubmitButton().getParent().getParent(), "connection.reconnect", javax.swing.JButton.class));
+            onEdt(() -> { assertEquals("My answer", exercise.getTranslationTextField().getText()); reconnect.doClick(0); return null; });
+            // The connection panel reports Connected only after its version handshake.
+            await(() -> "Connected".equals(((javax.swing.JLabel) reconnect.getParent().getComponent(0)).getText()));
+            assertEquals(1, submissions.get());
+            onEdt(() -> { exercise.getSubmitButton().doClick(0); return null; });
+            await(() -> results.getResultsModel().getRowCount() == 2);
+            assertEquals("Server result", onEdt(results::getChapterTitle));
+            assertEquals("My answer", onEdt(() -> results.getLearnerAnswerArea().getText()));
+            assertEquals(2, submissions.get());
+        } finally {
+            onEdt(() -> { reader.setVisible(false); exercise.setVisible(false); results.setVisible(false); return null; });
+            UnicastRemoteObject.unexportObject(service, true);
+            UnicastRemoteObject.unexportObject(registry, true);
+        }
+    }
+
     private void await(BooleanSupplier condition) throws Exception {
         long deadline = System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
         while (System.nanoTime()<deadline) {
