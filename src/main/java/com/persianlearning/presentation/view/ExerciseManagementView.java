@@ -63,6 +63,11 @@ public class ExerciseManagementView implements Observer {
     private JPanel chooserRow;
     private JPanel header;
     private Runnable onWorkspaceClose;
+    private final JButton saveConfigBtn = AppTheme.secondaryButton("Save settings");
+    private final JButton retryConfig = AppTheme.secondaryButton("Retry settings");
+    private final JLabel configStatus = AppTheme.captionLabel("");
+    private String loadedSettingsChapter;
+
     private List<ExerciseType> savedTypes = Collections.emptyList();
 
     public ExerciseManagementView() {
@@ -202,13 +207,19 @@ public class ExerciseManagementView implements Observer {
         checkGrid.add(translationCheckBox);
         checkGrid.add(persianTypingCheckBox);
 
-        JButton saveConfigBtn = AppTheme.secondaryButton("Save settings");
+        setSettingsEditable(false);
         saveConfigBtn.setName("exercises.saveConfiguration");
         saveConfigBtn.addActionListener(e -> saveConfiguration());
 
         JPanel configBottom = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
         configBottom.setOpaque(false);
         configBottom.add(saveConfigBtn);
+        retryConfig.setName("exercises.retryConfiguration");
+        retryConfig.addActionListener(e -> loadConfiguration());
+        retryConfig.setVisible(false);
+        configBottom.add(retryConfig);
+        configStatus.setName("exercises.configurationStatus");
+        configBox.add(configStatus, BorderLayout.SOUTH);
 
         JPanel options = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
         options.setOpaque(false);
@@ -281,16 +292,55 @@ public class ExerciseManagementView implements Observer {
     }
 
     private void loadConfiguration() {
-        List<ExerciseType> activeTypes = Collections.emptyList();
-        if (businessFacade != null && currentChapterId != null) {
-            try {
-                activeTypes = businessFacade.getConfiguredExerciseTypes(currentChapterId);
-            } catch (RuntimeException failure) {
-                showConfigurationMessage("Could not load the saved exercise configuration.", "Error",
-                        JOptionPane.ERROR_MESSAGE);
-            }
+        boolean cached = currentChapterId != null && currentChapterId.equals(loadedSettingsChapter);
+        if (!cached) {
+            loadedSettingsChapter = null;
+            applySavedConfiguration(Collections.emptyList());
+        }
+        List<ExerciseType> draft = selectedTypes();
+        List<ExerciseType> baseline = savedTypes;
+        setSettingsEditable(false);
+        retryConfig.setVisible(false);
+        configStatus.setText("");
+        if (businessFacade == null || currentChapterId == null) return;
+
+        List<ExerciseType> activeTypes;
+        try {
+            activeTypes = businessFacade.getConfiguredExerciseTypes(currentChapterId);
+            if (activeTypes == null) throw new IllegalStateException("Missing exercise configuration.");
+        } catch (RuntimeException failure) {
+            configStatus.setText(cached ? "Settings may be out of date. Your edits have been kept."
+                    : "Exercise settings could not be loaded.");
+            retryConfig.setVisible(true);
+            return;
         }
         applySavedConfiguration(activeTypes);
+        loadedSettingsChapter = currentChapterId;
+        // Reapply only the boxes the administrator changed, keeping fresh values for the others.
+        if (cached) {
+            for (ExerciseType type : ExerciseType.values()) {
+                if (draft.contains(type) != baseline.contains(type)) {
+                    settingFor(type).setSelected(draft.contains(type));
+                }
+            }
+        }
+        setSettingsEditable(true);
+    }
+
+    private JCheckBox settingFor(ExerciseType type) {
+        switch (type) {
+            case MULTIPLE_CHOICE: return mcqCheckBox;
+            case VOCABULARY_MATCHING: return matchingCheckBox;
+            case SENTENCE_COMPLETION: return sentenceCompletionCheckBox;
+            case TRANSLATION: return translationCheckBox;
+            case PERSIAN_TYPING: return persianTypingCheckBox;
+            default: throw new IllegalArgumentException("Unknown exercise type: " + type);
+        }
+    }
+
+    private void setSettingsEditable(boolean editable) {
+        for (ExerciseType type : ExerciseType.values()) settingFor(type).setEnabled(editable);
+        saveConfigBtn.setEnabled(editable);
     }
 
     private void applySavedConfiguration(List<ExerciseType> activeTypes) {
@@ -300,13 +350,8 @@ public class ExerciseManagementView implements Observer {
 
         savedTypes = new ArrayList<>(activeTypes);
         // Buttons sirf save ki hui settings se enable hon.
-        mcqCheckBox.setSelected(activeTypes.contains(ExerciseType.MULTIPLE_CHOICE));
-        matchingCheckBox.setSelected(activeTypes.contains(ExerciseType.VOCABULARY_MATCHING));
-        sentenceCompletionCheckBox.setSelected(activeTypes.contains(ExerciseType.SENTENCE_COMPLETION));
-        translationCheckBox.setSelected(activeTypes.contains(ExerciseType.TRANSLATION));
-        persianTypingCheckBox.setSelected(activeTypes.contains(ExerciseType.PERSIAN_TYPING));
-
         for (ExerciseType type : ExerciseType.values()) {
+            settingFor(type).setSelected(activeTypes.contains(type));
             int index = type.ordinal() + 1;
             boolean enabled = loaders.containsKey(type) && typeGate(activeTypes.contains(type)).allowsOpen();
             if (!enabled) {
@@ -328,7 +373,7 @@ public class ExerciseManagementView implements Observer {
     }
 
     private void saveConfiguration() {
-        if (businessFacade == null || currentChapterId == null) {
+        if (!saveConfigBtn.isEnabled() || businessFacade == null || currentChapterId == null) {
             return;
         }
         List<ExerciseType> types = selectedTypes();
@@ -394,6 +439,10 @@ public class ExerciseManagementView implements Observer {
             if (!canLeaveChapter()) return;
             sections.setSelectedIndex(0);
             opened.clear();
+            loadedSettingsChapter = null;
+            setSettingsEditable(false);
+            retryConfig.setVisible(false);
+            configStatus.setText("");
             currentChapterId = null;
             currentChapterTitle = null;
             chapterChooser.setSelectedIndex(-1);
@@ -449,6 +498,10 @@ public class ExerciseManagementView implements Observer {
             chapterChooser.setSelectedIndex(-1);
             sections.setSelectedIndex(0);
             opened.clear();
+            loadedSettingsChapter = null;
+            setSettingsEditable(false);
+            retryConfig.setVisible(false);
+            configStatus.setText("");
             currentChapterId = null;
             currentChapterTitle = null;
             if (currentChapterLabel != null) {

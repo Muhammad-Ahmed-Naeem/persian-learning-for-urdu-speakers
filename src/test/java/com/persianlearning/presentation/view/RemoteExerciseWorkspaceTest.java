@@ -32,12 +32,21 @@ class RemoteExerciseWorkspaceTest {
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 3, 4, 5})
     void questionDraftSurvivesRejectionAndSuccessReloadsListOnce(int tab) throws Exception {
+        AtomicInteger settingsReads = new AtomicInteger();
+        AtomicInteger settingsWrites = new AtomicInteger();
         BusinessFacade facade = new BusinessFacade(null, null, null, null) {
             public List<ChapterDTO> getAllChapters() {
                 return Collections.singletonList(new ChapterDTO("a", "Chapter A"));
             }
             public List<ExerciseType> getConfiguredExerciseTypes(String id) {
+                if (settingsReads.incrementAndGet() == 1) {
+                    throw new com.persianlearning.dal.exception.DataAccessException("Settings read failed", null);
+                }
                 return Arrays.asList(ExerciseType.values());
+            }
+            public ValidationResult saveConfiguredExerciseTypes(String id, List<ExerciseType> types) {
+                settingsWrites.incrementAndGet();
+                return ValidationResult.ok();
             }
             public List<GlossaryEntryDTO> getGlossaryEntryDTOs(String id) { return Collections.emptyList(); }
 
@@ -102,7 +111,17 @@ class RemoteExerciseWorkspaceTest {
             onEdt(() -> {
                 list("chapter.list").setSelectedIndex(0);
                 named(panel, "chapter.tabs", JTabbedPane.class).setSelectedIndex(4);
-                named(panel, "exercises.tabs", JTabbedPane.class).setSelectedIndex(tab);
+                JTabbedPane exerciseTabs = named(panel, "exercises.tabs", JTabbedPane.class);
+                assertFalse(exerciseTabs.isEnabledAt(tab));
+                assertTrue(button("exercises.retryConfiguration").isVisible());
+                assertFalse(button("exercises.saveConfiguration").isEnabled());
+                button("exercises.saveConfiguration").doClick(0);
+                button("exercises.retryConfiguration").doClick(0);
+                assertEquals(2, settingsReads.get());
+                assertEquals(0, settingsWrites.get());
+                assertTrue(button("exercises.saveConfiguration").isEnabled());
+                assertTrue(exerciseTabs.isEnabledAt(tab));
+                exerciseTabs.setSelectedIndex(tab);
                 return null;
             });
             await(() -> reads.get() == 1);
