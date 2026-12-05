@@ -15,7 +15,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 import com.persianlearning.business.bo.ChapterBO;
-import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.state.TypeGate;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.Chapter;
@@ -37,7 +37,7 @@ import java.util.List;
 
 public class ExerciseManagementView implements Observer {
 
-    private IBusinessFacade businessFacade;
+    private ExerciseAuthoringFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel currentChapterLabel;
@@ -69,7 +69,7 @@ public class ExerciseManagementView implements Observer {
         initUI();
     }
 
-    public void setBusinessFacade(IBusinessFacade businessFacade) {
+    public void setBusinessFacade(ExerciseAuthoringFacade businessFacade) {
         this.businessFacade = businessFacade;
     }
 

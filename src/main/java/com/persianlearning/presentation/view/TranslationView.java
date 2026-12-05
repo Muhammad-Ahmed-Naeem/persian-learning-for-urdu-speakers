@@ -3,7 +3,7 @@ package com.persianlearning.presentation.view;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
-import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.AlternativeTranslation;
@@ -21,7 +21,7 @@ import java.util.List;
 // UC-08 View - Translation Questions (Member 4)
 public class TranslationView implements Observer {
 
-    private IBusinessFacade businessFacade;
+    private ExerciseAuthoringFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel chapterTitleLabel;
@@ -62,7 +62,7 @@ public class TranslationView implements Observer {
         initUI();
     }
 
-    public void setBusinessFacade(IBusinessFacade businessFacade) {
+    public void setBusinessFacade(ExerciseAuthoringFacade businessFacade) {
         this.businessFacade = businessFacade;
     }
 
@@ -168,6 +168,7 @@ public class TranslationView implements Observer {
         lblPrompt.setFont(AppTheme.FONT_BODY);
         lblPrompt.setAlignmentX(Component.LEFT_ALIGNMENT);
         promptField = new JTextField();
+        promptField.setName("translation.prompt");
         promptField.setFont(AppTheme.FONT_RTL);
         promptField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         promptField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
@@ -181,6 +182,7 @@ public class TranslationView implements Observer {
         lblSource.setFont(AppTheme.FONT_BODY);
         lblSource.setAlignmentX(Component.LEFT_ALIGNMENT);
         sourceTextField = new JTextField();
+        sourceTextField.setName("translation.source");
         sourceTextField.setFont(AppTheme.FONT_RTL);
         sourceTextField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         sourceTextField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
@@ -194,6 +196,7 @@ public class TranslationView implements Observer {
         lblModel.setFont(AppTheme.FONT_BODY);
         lblModel.setAlignmentX(Component.LEFT_ALIGNMENT);
         modelTranslationField = new JTextField();
+        modelTranslationField.setName("translation.model");
         modelTranslationField.setFont(AppTheme.FONT_RTL);
         modelTranslationField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         modelTranslationField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
@@ -237,9 +240,11 @@ public class TranslationView implements Observer {
         altInputRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
 
         newAltField = new JTextField();
+        newAltField.setName("translation.alternative");
         newAltField.setFont(AppTheme.FONT_RTL);
         newAltField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         btnAddAlt = AppTheme.secondaryButton("+ Add Alternative");
+        btnAddAlt.setName("translation.addAlternative");
         btnAddAlt.addActionListener(e -> addAlternativeFromField());
 
         altInputRow.add(newAltField, BorderLayout.CENTER);
@@ -284,6 +289,7 @@ public class TranslationView implements Observer {
         btnClear.addActionListener(e -> clearForm());
 
         btnSave = AppTheme.primaryButton("Save Question");
+        btnSave.setName("translation.save");
         btnSave.addActionListener(e -> saveQuestion());
 
         actionButtons.add(btnClear);

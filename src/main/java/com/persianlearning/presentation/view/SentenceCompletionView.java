@@ -16,7 +16,7 @@ import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
 
-import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.AlternativeCompletion;
@@ -48,7 +48,7 @@ public class SentenceCompletionView implements Observer {
     private final JList<String> alternativeList = new JList<>(alternatives);
     private final DefaultListCellRenderer questionRenderer = plainTextRenderer();
 
-    private IBusinessFacade businessFacade;
+    private ExerciseAuthoringFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel chapterTitleLabel;
@@ -82,7 +82,7 @@ public class SentenceCompletionView implements Observer {
         initUI();
     }
 
-    public void setBusinessFacade(IBusinessFacade businessFacade) {
+    public void setBusinessFacade(ExerciseAuthoringFacade businessFacade) {
         this.businessFacade = businessFacade;
     }
 
@@ -329,7 +329,7 @@ public class SentenceCompletionView implements Observer {
         clearQuestionDetails();
 
         String chapterId = currentChapterId;
-        IBusinessFacade facade = businessFacade;
+        ExerciseAuthoringFacade facade = businessFacade;
         if (chapterId == null || chapterId.trim().isEmpty()) {
             statusLabel.setText("Select a chapter to load questions.");
             return;
@@ -410,7 +410,7 @@ public class SentenceCompletionView implements Observer {
         }
 
         String questionId = selected.getQuestionId();
-        IBusinessFacade facade = businessFacade;
+        ExerciseAuthoringFacade facade = businessFacade;
         statusLabel.setText(LOADING_DETAILS);
         detailLoader = new SwingWorker<SentenceCompletionQuestion, Void>() {
             @Override
@@ -563,7 +563,7 @@ public class SentenceCompletionView implements Observer {
             return;
         }
 
-        IBusinessFacade facade = businessFacade;
+        ExerciseAuthoringFacade facade = businessFacade;
         String chapterId = currentChapterId;
         String questionId = editingQuestionId;
         String prompt = editor.getPrompt();
@@ -617,7 +617,7 @@ public class SentenceCompletionView implements Observer {
             return;
         }
 
-        IBusinessFacade facade = businessFacade;
+        ExerciseAuthoringFacade facade = businessFacade;
         String questionId = selectedQuestion.getQuestionId();
         deletingQuestion = true;
         updateQuestionActions();
@@ -667,7 +667,7 @@ public class SentenceCompletionView implements Observer {
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
-    private void deleteConfirmedQuestion(IBusinessFacade facade, String questionId) {
+    private void deleteConfirmedQuestion(ExerciseAuthoringFacade facade, String questionId) {
         statusLabel.setText("Deleting question...");
         new SwingWorker<ValidationResult, Void>() {
             @Override
@@ -722,7 +722,7 @@ public class SentenceCompletionView implements Observer {
     }
 
     private void moveQuestion(int direction) {
-        IBusinessFacade facade = businessFacade;
+        ExerciseAuthoringFacade facade = businessFacade;
         String chapterId = currentChapterId;
         String questionId = selectedQuestion.getQuestionId();
 

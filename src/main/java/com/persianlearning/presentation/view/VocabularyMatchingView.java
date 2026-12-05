@@ -22,7 +22,7 @@ import com.persianlearning.business.exception.IncompletePairException;
 import com.persianlearning.business.exception.InsufficientPairsException;
 import com.persianlearning.business.exception.InvalidDisplayOrderException;
 import com.persianlearning.business.exception.QuestionNotFoundException;
-import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.GlossaryEntry;
@@ -46,7 +46,7 @@ import java.util.List;
 
 public class VocabularyMatchingView implements Observer {
 
-    private IBusinessFacade businessFacade;
+    private ExerciseAuthoringFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel chapterTitleLabel;
@@ -89,7 +89,7 @@ public class VocabularyMatchingView implements Observer {
         initUI();
     }
 
-    public void setBusinessFacade(IBusinessFacade businessFacade) {
+    public void setBusinessFacade(ExerciseAuthoringFacade businessFacade) {
         this.businessFacade = businessFacade;
     }
 
@@ -134,8 +134,11 @@ public class VocabularyMatchingView implements Observer {
         glossaryScroll.setBorder(BorderFactory.createTitledBorder("Chapter glossary"));
 
         promptField = rtlField();
+        promptField.setName("matching.prompt");
         leftField = rtlField();
+        leftField.setName("matching.left");
         rightField = rtlField();
+        rightField.setName("matching.right");
         pairModel = new DefaultListModel<String>();
         pairList = new JList<String>(pairModel);
         pairList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -163,6 +166,7 @@ public class VocabularyMatchingView implements Observer {
         pairUpButton = AppTheme.secondaryButton("Pair up");
         pairDownButton = AppTheme.secondaryButton("Pair down");
         useGlossaryButton = AppTheme.secondaryButton("Use glossary term");
+        addPairButton.setName("matching.addPair");
         addPairButton.addActionListener(e -> addDraftPair());
         updatePairButton.addActionListener(e -> updateDraftPair());
         removePairButton.addActionListener(e -> removeDraftPair());
@@ -203,6 +207,7 @@ public class VocabularyMatchingView implements Observer {
         confirmDeleteButton = AppTheme.dangerButton("Confirm delete");
         cancelDeleteButton = AppTheme.secondaryButton("Cancel delete");
         newQuestionButton.addActionListener(e -> clearForm());
+        saveQuestionButton.setName("matching.save");
         saveQuestionButton.addActionListener(e -> saveQuestion());
         questionUpButton.addActionListener(e -> moveQuestionUp());
         questionDownButton.addActionListener(e -> moveQuestionDown());

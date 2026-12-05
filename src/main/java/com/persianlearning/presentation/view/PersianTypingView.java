@@ -18,7 +18,7 @@ import javax.swing.table.DefaultTableModel;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.TextNormalizer;
 import com.persianlearning.business.validation.ValidationResult;
@@ -41,7 +41,7 @@ import java.awt.event.WindowEvent;
 
 public class PersianTypingView implements Observer {
 
-    private IBusinessFacade businessFacade;
+    private ExerciseAuthoringFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel chapterTitleLabel;
@@ -80,7 +80,7 @@ public class PersianTypingView implements Observer {
         initUI();
     }
 
-    public void setBusinessFacade(IBusinessFacade businessFacade) {
+    public void setBusinessFacade(ExerciseAuthoringFacade businessFacade) {
         this.businessFacade = businessFacade;
     }
 
@@ -182,6 +182,7 @@ public class PersianTypingView implements Observer {
         lblPrompt.setFont(AppTheme.FONT_BODY);
         lblPrompt.setAlignmentX(Component.LEFT_ALIGNMENT);
         promptField = new JTextField();
+        promptField.setName("typing.prompt");
         promptField.setFont(AppTheme.FONT_RTL);
         promptField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         promptField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
@@ -194,6 +195,7 @@ public class PersianTypingView implements Observer {
         lblModel.setFont(AppTheme.FONT_BODY);
         lblModel.setAlignmentX(Component.LEFT_ALIGNMENT);
         modelAnswerField = new JTextField();
+        modelAnswerField.setName("typing.model");
         modelAnswerField.setFont(AppTheme.FONT_RTL);
         modelAnswerField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         modelAnswerField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
@@ -235,10 +237,12 @@ public class PersianTypingView implements Observer {
         addAltPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         newAltField = new JTextField();
+        newAltField.setName("typing.alternative");
         newAltField.setFont(AppTheme.FONT_RTL);
         newAltField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 
         btnAddAlt = AppTheme.secondaryButton("+ Add Alternative");
+        btnAddAlt.setName("typing.addAlternative");
         btnAddAlt.addActionListener(e -> addAlternativeFromField());
 
         addAltPanel.add(newAltField, BorderLayout.CENTER);
@@ -291,6 +295,7 @@ public class PersianTypingView implements Observer {
         btnClear.addActionListener(e -> clearForm());
 
         btnSave = AppTheme.primaryButton("Save Question");
+        btnSave.setName("typing.save");
         btnSave.addActionListener(e -> saveQuestion());
 
         actionButtons.add(btnClear);

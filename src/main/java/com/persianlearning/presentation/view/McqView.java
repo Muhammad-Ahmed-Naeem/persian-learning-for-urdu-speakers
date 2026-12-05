@@ -16,7 +16,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 
-import com.persianlearning.business.facade.IBusinessFacade;
+import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.ValidationResult;
 import com.persianlearning.dto.McqOption;
@@ -41,7 +41,7 @@ import java.util.List;
 
 public class McqView implements Observer {
 
-    private IBusinessFacade businessFacade;
+    private ExerciseAuthoringFacade businessFacade;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel chapterTitleLabel;
@@ -88,6 +88,7 @@ public class McqView implements Observer {
             numberLabel.setFont(AppTheme.FONT_BODY);
 
             textField = new JTextField();
+            textField.setName("mcq.option." + number);
             textField.setFont(AppTheme.FONT_RTL);
             textField.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
             textField.setBorder(AppTheme.inputBorder());
@@ -111,7 +112,7 @@ public class McqView implements Observer {
         initUI();
     }
 
-    public void setBusinessFacade(IBusinessFacade businessFacade) {
+    public void setBusinessFacade(ExerciseAuthoringFacade businessFacade) {
         this.businessFacade = businessFacade;
     }
 
@@ -234,6 +235,7 @@ public class McqView implements Observer {
         promptLabel.setAlignmentX(JPanel.LEFT_ALIGNMENT);
 
         promptArea = new JTextArea(3, 20);
+        promptArea.setName("mcq.prompt");
         promptArea.setFont(AppTheme.FONT_RTL);
         promptArea.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         promptArea.setLineWrap(true);
@@ -308,6 +310,7 @@ public class McqView implements Observer {
         saveBtn = AppTheme.primaryButton("Save Question");
 
         clearBtn.addActionListener(e -> clearForm());
+        saveBtn.setName("mcq.save");
         saveBtn.addActionListener(e -> saveQuestion());
 
         bottomActionRow.add(clearBtn);
@@ -543,7 +546,7 @@ public class McqView implements Observer {
         }
 
         if (result != null && result.isValid()) {
-            JOptionPane.showMessageDialog(mainPanel, "Question saved successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+            showSaveMessage("Question saved successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
             loadQuestions();
             clearForm();
         } else {
@@ -551,8 +554,12 @@ public class McqView implements Observer {
             if (result != null && result.getMessage() != null) {
                 errorMsg = result.getMessage();
             }
-            JOptionPane.showMessageDialog(mainPanel, errorMsg, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            showSaveMessage(errorMsg, "Validation Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void showSaveMessage(String message, String title, int type) {
+        if (!GraphicsEnvironment.isHeadless()) JOptionPane.showMessageDialog(mainPanel, message, title, type);
     }
 
     public void deleteQuestion() {

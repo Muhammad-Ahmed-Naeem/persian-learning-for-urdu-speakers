@@ -20,7 +20,7 @@ import com.persianlearning.patterns.observer.Observer;
  * Unified business facade acting as the single entry point from the
  * Presentation Layer into the Business Logic Layer.
  */
-public interface IBusinessFacade {
+public interface IBusinessFacade extends ExerciseAuthoringFacade {
 
     // UC-01: Chapter Management
     ValidationResult createChapter(String title);
@@ -64,7 +64,6 @@ public interface IBusinessFacade {
     // UC-04: Glossary Management
     List<Chapter> getGlossaryChapters();
     ValidationResult addGlossaryEntry(String chapterId, String persian, String urdu);
-    List<GlossaryEntry> getGlossaryEntries(String chapterId);
     List<GlossaryEntryDTO> getGlossaryEntryDTOs(String chapterId);
     GlossaryEntry getGlossaryEntry(String entryId);
     GlossaryEntryDTO getGlossaryEntryDTO(String entryId);
@@ -74,61 +73,25 @@ public interface IBusinessFacade {
 
     // Chapter Exercise Configuration
     List<com.persianlearning.dto.ExerciseType> getSupportedExerciseTypes();
-    List<com.persianlearning.dto.ExerciseType> getConfiguredExerciseTypes(String chapterId);
-    ValidationResult saveConfiguredExerciseTypes(String chapterId, List<com.persianlearning.dto.ExerciseType> types);
 
     // UC-05: Multiple Choice Questions
-    List<com.persianlearning.dto.QuestionDTO> getMcqQuestions(String chapterId);
     com.persianlearning.dto.MultipleChoiceQuestion getMcqQuestion(String questionId);
-    List<com.persianlearning.dto.McqOptionDTO> getMcqOptions(String questionId);
-    ValidationResult createMcq(String chapterId, String prompt, List<com.persianlearning.dto.McqOption> options);
-    ValidationResult updateMcq(String questionId, String prompt, List<com.persianlearning.dto.McqOption> options);
-    String getMcqDeleteWarning(String questionId);
-    ValidationResult deleteMcq(String questionId, boolean confirmed);
-    ValidationResult reorderMcq(String chapterId, String questionId, boolean moveUp);
 
     // UC-06: Vocabulary Matching Questions
-    List<com.persianlearning.dto.QuestionDTO> getMatchingQuestions(String chapterId);
-    com.persianlearning.dto.VocabularyMatchingQuestion getMatchingQuestion(String questionId);
     List<com.persianlearning.dto.MatchingPairDTO> getMatchingPairs(String questionId);
-    ValidationResult createMatchingQuestion(String chapterId, String prompt, List<com.persianlearning.dto.MatchingPair> pairs);
-    ValidationResult updateMatchingQuestion(String questionId, String prompt, List<com.persianlearning.dto.MatchingPair> pairs);
-    String getMatchingDeleteWarning(String questionId);
-    ValidationResult deleteMatchingQuestion(String questionId, boolean confirmed);
 
-    ValidationResult reorderMatchingQuestion(String chapterId, String questionId, boolean moveUp);
-    com.persianlearning.dto.MatchingPair pairFromGlossary(String chapterId, String entryId);
     
     
     // UC-07: Sentence Completion Questions
-    List<com.persianlearning.dto.QuestionDTO> getSentenceCompletionQuestions(String chapterId);
-    com.persianlearning.dto.SentenceCompletionQuestion getSentenceCompletionQuestion(String questionId);
     List<com.persianlearning.dto.AlternativeAnswerDTO> getSentenceCompletionAlternatives(String questionId);
-    ValidationResult createSentenceCompletion(String chapterId, String prompt, String sentence, String modelCompletion, List<com.persianlearning.dto.AlternativeCompletion> alternatives);
-    ValidationResult updateSentenceCompletion(String questionId, String prompt, String sentence, String modelCompletion, List<com.persianlearning.dto.AlternativeCompletion> alternatives);
-    String getSentenceCompletionDeleteWarning(String questionId);
-    ValidationResult deleteSentenceCompletion(String questionId, boolean confirmed);
-    ValidationResult moveSentenceCompletionQuestion(String chapterId, String questionId, int direction);
 
     // UC-08: Translation Questions
-    List<com.persianlearning.dto.QuestionDTO> getTranslationQuestions(String chapterId);
-    com.persianlearning.dto.TranslationQuestion getTranslationQuestion(String questionId);
     List<com.persianlearning.dto.AlternativeAnswerDTO> getTranslationAlternatives(String questionId);
-    ValidationResult createTranslationQuestion(String chapterId, String prompt, String sourceText, String modelTranslation, List<com.persianlearning.dto.AlternativeTranslation> alternatives);
-    ValidationResult updateTranslationQuestion(String questionId, String prompt, String sourceText, String modelTranslation, List<com.persianlearning.dto.AlternativeTranslation> alternatives);
-    String getTranslationDeleteWarning(String questionId);
-    ValidationResult deleteTranslationQuestion(String questionId, boolean confirmed);
     default boolean moveTranslationQuestionUp(String chapterId, String questionId) { return false; }
     default boolean moveTranslationQuestionDown(String chapterId, String questionId) { return false; }
 
     // UC-09: Persian-Typing Questions
-    List<com.persianlearning.dto.QuestionDTO> getPersianTypingQuestions(String chapterId);
-    com.persianlearning.dto.PersianTypingQuestion getPersianTypingQuestion(String questionId);
     List<com.persianlearning.dto.AlternativeAnswerDTO> getPersianTypingAlternatives(String questionId);
-    ValidationResult createPersianTypingQuestion(String chapterId, String prompt, String modelAnswer, List<com.persianlearning.dto.AlternativePersianTyping> alternatives);
-    ValidationResult updatePersianTypingQuestion(String questionId, String prompt, String modelAnswer, List<com.persianlearning.dto.AlternativePersianTyping> alternatives);
-    String getPersianTypingDeleteWarning(String questionId);
-    ValidationResult deletePersianTypingQuestion(String questionId, boolean confirmed);
     default boolean movePersianTypingQuestionUp(String chapterId, String questionId) { return false; }
     default boolean movePersianTypingQuestionDown(String chapterId, String questionId) { return false; }
 

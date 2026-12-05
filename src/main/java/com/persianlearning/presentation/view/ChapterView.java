@@ -368,6 +368,27 @@ public class ChapterView implements Observer {
         setStructureEditor(structure);
         setContentEditor(content);
         setGlossaryEditor(glossary);
+        com.persianlearning.client.RmiExerciseAuthoringFacade authoring =
+                new com.persianlearning.client.RmiExerciseAuthoringFacade(connection.getTasks(),
+                        locked -> { if (frame != null) frame.setEnabled(!locked); }, status::setText);
+        ExerciseManagementView exercises = new ExerciseManagementView();
+        exercises.setBusinessFacade(authoring);
+        McqView mcq = new McqView();
+        mcq.setBusinessFacade(authoring);
+        exercises.setMcqView(mcq);
+        VocabularyMatchingView vocabularyMatching = new VocabularyMatchingView();
+        vocabularyMatching.setBusinessFacade(authoring);
+        exercises.setVocabularyMatchingView(vocabularyMatching);
+        SentenceCompletionView sentenceCompletion = new SentenceCompletionView();
+        sentenceCompletion.setBusinessFacade(authoring);
+        exercises.setSentenceCompletionView(sentenceCompletion);
+        TranslationView translation = new TranslationView();
+        translation.setBusinessFacade(authoring);
+        exercises.setTranslationView(translation);
+        PersianTypingView persianTyping = new PersianTypingView();
+        persianTyping.setBusinessFacade(authoring);
+        exercises.setPersianTypingView(persianTyping);
+        setExerciseEditor(exercises);
         setVisible(true);
         connection.connect();
     }
