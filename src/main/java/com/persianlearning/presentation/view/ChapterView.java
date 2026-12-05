@@ -70,6 +70,9 @@ public class ChapterView implements Observer {
     private ExerciseManagementView exerciseEditor;
     private boolean exercisesOpen;
     private List<ChapterDTO> currentChapters;
+    private JLabel chaptersLabel;
+    private JLabel remoteStatus;
+    private JButton refreshButton;
     private String selectedChapterId;
     private Runnable onBack;
     private JButton createButton;
@@ -96,11 +99,10 @@ public class ChapterView implements Observer {
         renameButton  = AppTheme.secondaryButton("Rename");
         deleteButton  = AppTheme.dangerButton("Delete");
         applyChapterState();
-        JButton refreshButton = new JButton();
+        refreshButton = AppTheme.secondaryButton("Refresh chapters");
         refreshButton.setName("chapter.refresh");
         refreshButton.setVisible(false);
-        refreshButton.addActionListener(e -> {
-        });
+        refreshButton.addActionListener(e -> { if (remote != null) refreshRemoteChapters(); });
 
         createButton.setName("chapter.create");
         renameButton.setName("chapter.rename");
@@ -112,7 +114,7 @@ public class ChapterView implements Observer {
                 remote.save(service -> service.createChapter(draftTitle), service -> service.getAllChapters(), rows -> {
                     displayChapterList(rows);
                     titleField.setText("");
-                });
+                }, this::chapterRefreshFailed);
                 return;
             }
             if (businessFacade != null) {
@@ -133,7 +135,7 @@ public class ChapterView implements Observer {
                 String id = selectedChapterId;
                 String draftTitle = titleField.getText();
                 if (id != null) remote.save(service -> service.renameChapter(id, draftTitle),
-                        service -> service.getAllChapters(), this::displayChapterList);
+                        service -> service.getAllChapters(), this::displayChapterList, this::chapterRefreshFailed);
                 return;
             }
             if (businessFacade != null) {
@@ -182,7 +184,6 @@ public class ChapterView implements Observer {
 
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actionPanel.setOpaque(false);
-        actionPanel.add(refreshButton);
         actionPanel.add(renameButton);
         actionPanel.add(deleteButton);
         actionPanel.add(createButton);
@@ -216,11 +217,13 @@ public class ChapterView implements Observer {
         JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
         centerPanel.setOpaque(false);
         centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
-        JLabel chaptersLabel = AppTheme.captionLabel("All chapters");
+        chaptersLabel = AppTheme.captionLabel("All chapters");
+        chaptersLabel.setName("chapter.listHeading");
         chaptersLabel.setLabelFor(chapterList);
         chaptersLabel.setDisplayedMnemonic('L');
         centerPanel.add(chaptersLabel, BorderLayout.NORTH);
         centerPanel.add(listScroll, BorderLayout.CENTER);
+        centerPanel.add(refreshButton, BorderLayout.SOUTH);
 
         chapterList.getAccessibleContext().setAccessibleName("Chapters");
         centerPanel.setPreferredSize(new Dimension(250, 320));
@@ -351,14 +354,15 @@ public class ChapterView implements Observer {
     public void openRemoteWorkspace(com.persianlearning.client.RmiClientGateway gateway) {
         com.persianlearning.client.ConnectionStatusPanel connection =
                 new com.persianlearning.client.ConnectionStatusPanel(gateway,
-                        () -> remote.read(service -> service.getAllChapters(), this::displayChapterList));
-        JLabel status = new JLabel(" ");
-        status.setName("admin.remoteStatus");
-        connection.add(status);
+                        this::refreshRemoteChapters);
+        remoteStatus = new JLabel(" ");
+        refreshButton.setVisible(true);
+        remoteStatus.setName("admin.remoteStatus");
+        connection.add(remoteStatus);
         mainPanel.add(connection, BorderLayout.SOUTH);
         setRemoteSession(new RemoteAdminSession(connection.getTasks(), locked -> {
             if (frame != null) frame.setEnabled(!locked);
-        }, status::setText));
+        }, remoteStatus::setText));
         ChapterStructureView structure = new ChapterStructureView();
         ChapterContentView content = new ChapterContentView();
         GlossaryView glossary = new GlossaryView();
@@ -370,7 +374,7 @@ public class ChapterView implements Observer {
         setGlossaryEditor(glossary);
         com.persianlearning.client.RmiExerciseAuthoringFacade authoring =
                 new com.persianlearning.client.RmiExerciseAuthoringFacade(connection.getTasks(),
-                        locked -> { if (frame != null) frame.setEnabled(!locked); }, status::setText);
+                        locked -> { if (frame != null) frame.setEnabled(!locked); }, remoteStatus::setText);
         ExerciseManagementView exercises = new ExerciseManagementView();
         exercises.setBusinessFacade(authoring);
         McqView mcq = new McqView();
@@ -551,7 +555,24 @@ public class ChapterView implements Observer {
     }
 
     // Display list using ChapterDTO (Presentation Layer decouples from Chapter domain model)
+    private void refreshRemoteChapters() {
+        remote.read(service -> service.getAllChapters(), rows -> {
+            displayChapterList(rows);
+            remoteStatus.setText("Chapter list refreshed.");
+        }, reason -> {
+            chapterRefreshFailed(reason);
+            remoteStatus.setText("Could not load chapters. " + reason);
+        });
+    }
+
+    private void chapterRefreshFailed(String reason) {
+        chaptersLabel.setText(currentChapters == null ? "Chapters unavailable" : "Chapters (possibly out of date)");
+        chaptersLabel.setToolTipText(reason);
+    }
+
     public void displayChapterList(List<ChapterDTO> chapters) {
+        chaptersLabel.setText("All chapters");
+        chaptersLabel.setToolTipText(null);
         String previousId = selectedChapterId;
         String draft = titleField.getText();
         boolean editingTitle = hasTitleDraft();
@@ -610,7 +631,7 @@ public class ChapterView implements Observer {
         if (remote != null) {
             String id = selectedChapterId;
             if (confirmed && id != null) remote.save(service -> service.deleteChapter(id, true),
-                    service -> service.getAllChapters(), this::displayChapterList);
+                    service -> service.getAllChapters(), this::displayChapterList, this::chapterRefreshFailed);
             return;
         }
         if (businessFacade != null && selectedChapterId != null) {

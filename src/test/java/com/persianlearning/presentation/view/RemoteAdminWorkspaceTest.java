@@ -132,6 +132,70 @@ class RemoteAdminWorkspaceTest {
         }
     }
 
+    @org.junit.jupiter.api.Test
+    void failedChapterReadsKeepCachedListAndRetryNeverRepeatsRename() throws Exception {
+        BusinessFacade facade = new BusinessFacade(null, null, null, null) {
+            private String title = "Before";
+            @Override public List<ChapterDTO> getAllChapters() {
+                int read = reads.incrementAndGet();
+                if (read == 1 || read == 3 || read == 4) {
+                    throw new com.persianlearning.dal.exception.DataAccessException("Read failed", null);
+                }
+                return Collections.singletonList(new ChapterDTO("a", title));
+            }
+            @Override public ValidationResult renameChapter(String id, String draft) {
+                writes.incrementAndGet();
+                title = draft;
+                return ValidationResult.ok();
+            }
+        };
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
+        Registry registry = LocateRegistry.createRegistry(port);
+        BusinessFacadeRmiService service = new BusinessFacadeRmiService(facade, 0, false);
+        ChapterView view = onEdt(ChapterView::new);
+        try {
+            registry.rebind("AdminTest", service);
+            Path config = directory.resolve("client.properties");
+            Files.write(config, Arrays.asList("rmi.registry.port=" + port, "rmi.service.name=AdminTest"));
+            RmiClientGateway gateway = new RmiClientGateway(ClientConfig.load(config));
+            onEdt(() -> {
+                panel = view.getChapterPanel();
+                view.openRemoteWorkspace(gateway);
+                return null;
+            });
+            await(() -> "Chapters unavailable".equals(listHeading()));
+            assertTrue(onEdt(() -> button("chapter.refresh").isVisible()));
+            click(panel, "chapter.refresh");
+            await(() -> list("chapter.list").getModel().getSize() == 1);
+            onEdt(() -> {
+                list("chapter.list").setSelectedIndex(0);
+                field("chapter.title").setText("After");
+                return null;
+            });
+            click(panel, "chapter.rename");
+            await(() -> status().startsWith("Saved, but refresh failed."));
+            assertEquals("Chapters (possibly out of date)", onEdt(this::listHeading));
+            click(panel, "chapter.refresh");
+            await(() -> status().startsWith("Could not load chapters."));
+            assertEquals("Before", onEdt(() -> list("chapter.list").getSelectedValue()));
+            assertEquals("After", onEdt(() -> field("chapter.title").getText()));
+            onEdt(() -> { field("chapter.title").setText("Next draft"); return null; });
+            click(panel, "chapter.refresh");
+            await(() -> "After".equals(list("chapter.list").getSelectedValue()));
+            assertEquals("All chapters", onEdt(this::listHeading));
+            assertEquals("Next draft", onEdt(() -> field("chapter.title").getText()));
+            assertEquals(5, reads.get());
+            assertEquals(1, writes.get());
+        } finally {
+            onEdt(() -> { view.setVisible(false); return null; });
+            UnicastRemoteObject.unexportObject(service, true);
+            UnicastRemoteObject.unexportObject(registry, true);
+        }
+    }
+
+    private String listHeading() { return named(panel, "chapter.listHeading", JLabel.class).getText(); }
+
     private JTextField field(String name) { return named(panel, name, JTextField.class); }
     private JList<?> list(String name) { return named(panel, name, JList.class); }
     private JButton button(String name) { return named(panel, name, JButton.class); }

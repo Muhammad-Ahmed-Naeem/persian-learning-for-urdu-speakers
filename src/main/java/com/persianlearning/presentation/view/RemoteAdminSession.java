@@ -43,6 +43,11 @@ final class RemoteAdminSession {
     }
 
     <T> void save(Operation<ValidationResult> command, Operation<T> query, Consumer<T> display) {
+        save(command, query, display, null);
+    }
+
+    <T> void save(Operation<ValidationResult> command, Operation<T> query, Consumer<T> display,
+                  Consumer<String> refreshFailed) {
         if (busy) return;
         setBusy(true);
         status.accept("Saving...");
@@ -55,7 +60,10 @@ final class RemoteAdminSession {
             read(query, rows -> {
                 display.accept(rows);
                 status.accept("Changes saved.");
-            }, message -> status.accept("Saved, but refresh failed. " + message));
+            }, message -> {
+                status.accept("Saved, but refresh failed. " + message);
+                if (refreshFailed != null) refreshFailed.accept(message);
+            });
         }, error -> {
             setBusy(false);
             status.accept(error.getMessage());
