@@ -27,7 +27,7 @@ import javax.swing.JTextPane;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
+import com.persianlearning.client.ClientAttemptSession;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.text.BadLocationException;
@@ -58,7 +58,6 @@ import java.util.stream.Collectors;
 import com.persianlearning.client.RemoteTaskRunner;
 import com.persianlearning.client.ConnectionStatusPanel;
 import com.persianlearning.client.RmiClientGateway;
-import java.util.concurrent.ExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -124,6 +123,7 @@ public class LearnerChapterView implements Observer {
     }
 
     private ExerciseLoader onProceedToExercise;
+    private ExerciseAttemptView remoteExercise;
     private boolean startingExercise;
     private boolean exerciseAvailable;
     private long selectionVersion;
@@ -147,6 +147,13 @@ public class LearnerChapterView implements Observer {
     }
 
     public void openRemoteLibrary(RmiClientGateway gateway) {
+        openRemoteLibrary(gateway, new ExerciseAttemptView());
+    }
+
+    void openRemoteLibrary(RmiClientGateway gateway, ExerciseAttemptView exercise) {
+        remoteExercise = exercise;
+        exercise.setOnBackToChapter(this::showSelectedChapter);
+        exercise.setOnAllChapters(this::showAllChapters);
         ConnectionStatusPanel connection = new ConnectionStatusPanel(gateway, this::loadChapters);
         remoteTasks = connection.getTasks();
         JPanel top = new JPanel(new BorderLayout());
@@ -717,10 +724,6 @@ public class LearnerChapterView implements Observer {
             exerciseAvailable = value;
             exerciseStatusLabel.setText(value ? " " : EXERCISE_UNAVAILABLE);
             btnProceedToExercise.setEnabled(value && !startingExercise);
-            if (remoteTasks != null && onProceedToExercise == null && value) {
-                exerciseStatusLabel.setText("اس سبق کی مشق دستیاب ہے۔");
-                btnProceedToExercise.setEnabled(false);
-            }
         }, error -> {
             if (exerciseAvailabilityLoader != request) return;
             exerciseAvailabilityLoader = null;
@@ -739,7 +742,7 @@ public class LearnerChapterView implements Observer {
 
     public void proceedToExercises() {
         if (!portalOpen || !btnProceedToExercise.isEnabled() || selectedChapterId == null
-                || onProceedToExercise == null) {
+                || (remoteExercise == null && onProceedToExercise == null)) {
             return;
         }
         final String chapterId = selectedChapterId;
@@ -748,32 +751,31 @@ public class LearnerChapterView implements Observer {
         startingExercise = true;
         btnProceedToExercise.setEnabled(false);
         exerciseStatusLabel.setText("مشق کے سوالات لوڈ ہو رہے ہیں…");
-        new SwingWorker<Runnable, Void>() {
-            @Override
-            protected Runnable doInBackground() {
-                return onProceedToExercise.load(chapterId, title);
+        read(() -> onProceedToExercise.load(chapterId, title), service -> {
+            ClientAttemptSession session = new ClientAttemptSession(chapterId, service.getExercisePresentation(chapterId));
+            return (Runnable) () -> remoteExercise.openClientAttempt(session);
+        }, open -> {
+            startingExercise = false;
+            if (version != selectionVersion || !portalOpen) {
+                btnProceedToExercise.setEnabled(portalOpen && exerciseAvailable);
+                return;
             }
+            try {
+                open.run();
+                setVisible(false);
+            } catch (RuntimeException failure) {
+                exerciseStartFailed(version, failure);
+            }
+        }, failure -> exerciseStartFailed(version, failure));
+    }
 
-            @Override
-            protected void done() {
-                startingExercise = false;
-                if (version != selectionVersion || !portalOpen) {
-                    btnProceedToExercise.setEnabled(portalOpen && exerciseAvailable);
-                    return;
-                }
-                try {
-                    get().run();
-                    setVisible(false);
-                    return;
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                } catch (ExecutionException | RuntimeException failure) {
-                    LOGGER.log(Level.WARNING, "Could not open the selected chapter exercise.", failure);
-                }
-                exerciseStatusLabel.setText(EXERCISE_START_ERROR);
-                btnProceedToExercise.setEnabled(true);
-            }
-        }.execute();
+    private void exerciseStartFailed(long version, Exception failure) {
+        startingExercise = false;
+        btnProceedToExercise.setEnabled(portalOpen && exerciseAvailable);
+        if (version == selectionVersion && portalOpen) {
+            LOGGER.log(Level.WARNING, "Could not open the selected chapter exercise.", failure);
+            exerciseStatusLabel.setText(EXERCISE_START_ERROR);
+        }
     }
 
     private void goBack() {
