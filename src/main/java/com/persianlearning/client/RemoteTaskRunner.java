@@ -1,0 +1,121 @@
+package com.persianlearning.client;
+
+import com.persianlearning.contract.RemoteAccessException;
+import com.persianlearning.contract.RemoteBusinessFacade;
+import java.rmi.RemoteException;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+
+/** UI commands and status changes are confined to the Swing event thread. */
+public final class RemoteTaskRunner {
+    public enum Status { DISCONNECTED, CONNECTING, CONNECTED }
+
+    @FunctionalInterface
+    public interface Operation<T> {
+        T invoke(RemoteBusinessFacade service) throws RemoteException;
+    }
+
+    private final Supplier<RemoteBusinessFacade> lookup;
+    private final Consumer<Status> statusChanged;
+    private Status status = Status.DISCONNECTED;
+    private RemoteBusinessFacade service;
+    private long generation;
+
+    public RemoteTaskRunner(RmiClientGateway gateway, Consumer<Status> statusChanged) {
+        this(gateway::connect, statusChanged);
+    }
+
+    RemoteTaskRunner(Supplier<RemoteBusinessFacade> lookup, Consumer<Status> statusChanged) {
+        this.lookup = lookup;
+        this.statusChanged = statusChanged;
+    }
+
+    public void connect(Consumer<Exception> failure) {
+        requireEdt();
+        if (status != Status.DISCONNECTED) {
+            return;
+        }
+        generation++;
+        changeStatus(Status.CONNECTING);
+        background(lookup::get, connected -> {
+            service = connected;
+            changeStatus(Status.CONNECTED);
+        }, error -> {
+            changeStatus(Status.DISCONNECTED);
+            failure.accept(error);
+        });
+    }
+
+    public <T> void read(Operation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
+        invoke(operation, false, success, failure);
+    }
+
+    public <T> void write(Operation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
+        invoke(operation, true, success, failure);
+    }
+
+    private <T> void invoke(Operation<T> operation, boolean write, Consumer<T> success, Consumer<Exception> failure) {
+        requireEdt();
+        if (status != Status.CONNECTED) {
+            failure.accept(new RemoteAccessException("Connect to the server before trying this operation."));
+            return;
+        }
+        RemoteBusinessFacade target = service;
+        long started = generation;
+        background(() -> operation.invoke(target), success, error -> {
+            if (error instanceof RemoteException) {
+                if (generation == started && status == Status.CONNECTED) {
+                    service = null;
+                    changeStatus(Status.DISCONNECTED);
+                }
+                String message = write ? "Connection lost. The outcome of this change is unknown."
+                        : "Connection lost while reading from the server.";
+                failure.accept(new RemoteAccessException(message, error, write));
+            } else {
+                failure.accept(error);
+            }
+        });
+    }
+
+    private void changeStatus(Status value) {
+        status = value;
+        statusChanged.accept(value);
+    }
+
+    private static void requireEdt() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            throw new IllegalStateException("Start client UI commands on the Swing event thread.");
+        }
+    }
+
+    private static <T> void background(Callable<T> task, Consumer<T> success, Consumer<Exception> failure) {
+        new SwingWorker<T, Void>() {
+            protected T doInBackground() throws Exception {
+                return task.call();
+            }
+
+            protected void done() {
+                T result;
+                try {
+                    result = get();
+                } catch (ExecutionException error) {
+                    Throwable cause = error.getCause();
+                    if (cause instanceof Error) {
+                        throw (Error) cause;
+                    }
+                    failure.accept((Exception) cause);
+                    return;
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    failure.accept(error);
+                    return;
+                }
+                success.accept(result);
+            }
+        }.execute();
+    }
+}

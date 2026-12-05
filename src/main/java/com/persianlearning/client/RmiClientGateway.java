@@ -39,6 +39,8 @@ public final class RmiClientGateway {
             throw new RemoteAccessException("Incompatible contract versions (client " + ContractVersion.CURRENT
                     + ", server " + version + ").");
         }
+        java.util.logging.Logger.getLogger(RmiClientGateway.class.getName()).info(
+                "RMI connection established: client contract " + ContractVersion.CURRENT + ", server contract " + version);
         return remote;
     }
 }
