@@ -144,7 +144,10 @@ class RemoteExerciseWorkspaceTest {
             ValidationResult save(String chapter, String prompt) {
                 assertEquals("a", chapter);
                 assertEquals("Draft prompt", prompt);
-                return writes.incrementAndGet() == 1 ? ValidationResult.error("prompt", "Rejected") : ValidationResult.ok();
+                int call = writes.incrementAndGet();
+                if (call == 1) return ValidationResult.error("prompt", "Rejected");
+                if (call == 2) throw new com.persianlearning.contract.ConcurrencyConflictException("Newer revision");
+                return ValidationResult.ok();
             }
             List<QuestionDTO> questions() {
                 reads.incrementAndGet();
@@ -252,7 +255,11 @@ class RemoteExerciseWorkspaceTest {
             click(panel, prefix + ".save");
             await(() -> reads.get() == 2);
             assertEquals(2, writes.get());
-            assertEquals(2, reads.get(), "Initial load plus a single successful save refresh");
+            assertEquals("Draft prompt", onEdt(prompt::getText));
+            click(panel, prefix + ".save");
+            await(() -> reads.get() == 3);
+            assertEquals(3, writes.get());
+            assertEquals(3, reads.get(), "Initial load, conflict refresh and successful save refresh");
         } finally {
             onEdt(() -> { view.setVisible(false); return null; });
             UnicastRemoteObject.unexportObject(service, true);

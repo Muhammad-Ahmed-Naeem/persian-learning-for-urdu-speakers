@@ -64,9 +64,13 @@ public final class RmiExerciseAuthoringFacade implements ExerciseAuthoringFacade
 
     private ValidationResult save(Operation<ValidationResult> command) {
         try {
-            return call(command, true);
+            ValidationResult result = call(command, true);
+            return result != null ? result : ValidationResult.error("server",
+                    "The server did not confirm the change. Refresh before trying again.");
+        } catch (com.persianlearning.contract.ConcurrencyConflictException conflict) {
+            return ValidationResult.error("version", RemoteTaskRunner.failureMessage(conflict));
         } catch (RuntimeException failure) {
-            return ValidationResult.error("question", failure.getMessage());
+            return ValidationResult.error("request", RemoteTaskRunner.failureMessage(failure));
         }
     }
 

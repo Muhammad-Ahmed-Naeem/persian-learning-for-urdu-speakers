@@ -560,7 +560,12 @@ public class ChapterStructureView implements Observer {
         List<ComponentType> requested = draftTypes();
         if (remote != null) {
             remote.save(service -> service.configureStructure(id, requested), service -> service.getStructureDTO(id),
-                    rows -> displayStructure(RemoteAdminSession.components(rows)));
+                    rows -> displayStructure(RemoteAdminSession.components(rows)), null, rows -> {
+                        displayStructure(RemoteAdminSession.components(rows));
+                        selectedModel.clear();
+                        for (ComponentType type : requested) selectedModel.addElement(type);
+                        draftChanged();
+                    });
             return;
         }
         IBusinessFacade activeFacade = businessFacade;

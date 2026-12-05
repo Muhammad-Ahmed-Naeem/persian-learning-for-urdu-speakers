@@ -322,6 +322,9 @@ public class TranslationView implements Observer {
     JPanel getContentPanel() { return mainPanel; }
 
     public void openForChapter(String chapterId, String chapterTitle) {
+        if (!java.util.Objects.equals(currentChapterId, chapterId)) {
+            questionsModel.setRowCount(0);
+        }
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
         if (chapterTitleLabel != null) {
@@ -346,16 +349,19 @@ public class TranslationView implements Observer {
     }
 
     public void loadQuestions() {
-        if (questionsModel == null || currentChapterId == null) {
-            return;
-        }
+        refreshQuestions();
+    }
 
+    private boolean refreshQuestions() {
+        if (questionsModel == null || currentChapterId == null || businessFacade == null) return false;
+        List<QuestionDTO> questions;
+        try {
+            questions = businessFacade.getTranslationQuestions(currentChapterId);
+        } catch (RuntimeException failure) {
+            showError("Could not refresh questions. Any displayed rows may be out of date. " + failure.getMessage());
+            return false;
+        }
         questionsModel.setRowCount(0);
-        if (businessFacade == null) {
-            return;
-        }
-
-        List<QuestionDTO> questions = businessFacade.getTranslationQuestions(currentChapterId);
         if (questions != null) {
             for (QuestionDTO q : questions) {
                 int altsCount = (q.getAlternativeTranslations() != null) ? q.getAlternativeTranslations().size() : 0;
@@ -370,6 +376,7 @@ public class TranslationView implements Observer {
             }
         }
         restoreTranslationSelection();
+        return true;
     }
 
     private void restoreTranslationSelection() {
@@ -386,6 +393,19 @@ public class TranslationView implements Observer {
         }
         translationState.ready();
         applyTranslationState();
+    }
+
+    private void refreshAfterConflict() {
+        restoringDraftSelection = true;
+        try {
+            if (refreshQuestions()) {
+                int row = questionsTable.getSelectedRow();
+                if (row >= 0) translationState.select(row, questionsModel.getRowCount());
+                applyTranslationState();
+            }
+        } finally {
+            restoringDraftSelection = false;
+        }
     }
 
     private void applyTranslationState() {
@@ -409,40 +429,53 @@ public class TranslationView implements Observer {
         btnAltDown.setEnabled(translationState.canMoveChildDown());
     }
 
+    private boolean restoringDraftSelection;
+
     private void onQuestionSelected() {
+        if (restoringDraftSelection) return;
         int row = questionsTable.getSelectedRow();
         if (row < 0 || row >= questionsModel.getRowCount()) {
             translationState.ready();
             applyTranslationState();
             return;
         }
-        translationState.select(row, questionsModel.getRowCount());
-
         String qId = (String) questionsModel.getValueAt(row, 0);
-        editingQuestionId = qId;
-
         if (businessFacade == null) return;
-        com.persianlearning.dto.TranslationQuestion q = businessFacade.getTranslationQuestion(qId);
-        if (q != null) {
-            promptField.setText(q.getPrompt());
-            sourceTextField.setText(q.getSourceText());
-            modelTranslationField.setText(q.getModelTranslation());
+        com.persianlearning.dto.TranslationQuestion q;
+        try {
+            q = businessFacade.getTranslationQuestion(qId);
+            if (q == null) throw new IllegalStateException("This question is no longer available.");
+        } catch (RuntimeException failure) {
+            restoringDraftSelection = true;
+            try {
+                questionsTable.clearSelection();
+                restoreTranslationSelection();
+            } finally {
+                restoringDraftSelection = false;
+            }
+            showError("Could not open the question. " + failure.getMessage());
+            return;
+        }
+        editingQuestionId = qId;
+        translationState.select(row, questionsModel.getRowCount());
+        promptField.setText(q.getPrompt());
+        sourceTextField.setText(q.getSourceText());
+        modelTranslationField.setText(q.getModelTranslation());
 
-            alternativesModel.setRowCount(0);
-            List<AlternativeTranslation> alts = q.getAlternatives();
-            if (alts != null) {
-                for (AlternativeTranslation a : alts) {
-                    alternativesModel.addRow(new Object[]{
-                            a.getOrderIndex() + 1,
-                            a.getAlternativeText()
-                    });
-                }
+        alternativesModel.setRowCount(0);
+        List<AlternativeTranslation> alts = q.getAlternatives();
+        if (alts != null) {
+            for (AlternativeTranslation a : alts) {
+                alternativesModel.addRow(new Object[]{
+                        a.getOrderIndex() + 1,
+                        a.getAlternativeText()
+                });
             }
-            newAltField.setText("");
-            savedForm = formValues();
-            if (statusLabel != null) {
-                statusLabel.setText("Editing Question #" + q.getDisplayOrder());
-            }
+        }
+        newAltField.setText("");
+        savedForm = formValues();
+        if (statusLabel != null) {
+            statusLabel.setText("Editing Question #" + q.getDisplayOrder());
         }
         applyTranslationState();
     }
@@ -546,6 +579,7 @@ public class TranslationView implements Observer {
             clearForm();
             loadQuestions();
         } else {
+            if ("version".equals(result.getField())) refreshAfterConflict();
             showError(result.getMessage());
         }
     }
@@ -558,9 +592,14 @@ public class TranslationView implements Observer {
         }
 
         String qId = (String) questionsModel.getValueAt(row, 0);
-        String warning = (businessFacade != null)
-                ? businessFacade.getTranslationDeleteWarning(qId)
-                : "Are you sure you want to delete this question?";
+        if (businessFacade == null) return;
+        String warning;
+        try {
+            warning = businessFacade.getTranslationDeleteWarning(qId);
+        } catch (RuntimeException failure) {
+            showError("Could not verify the deletion. " + failure.getMessage());
+            return;
+        }
 
         int choice = JOptionPane.showConfirmDialog(
                 frame,
@@ -580,11 +619,11 @@ public class TranslationView implements Observer {
             }
             if (res.isValid()) {
                 clearForm();
-                loadQuestions();
-                if (statusLabel != null) {
+                if (refreshQuestions() && statusLabel != null) {
                     statusLabel.setText("Question deleted successfully.");
                 }
             } else {
+                if ("version".equals(res.getField())) refreshAfterConflict();
                 showError(res.getMessage());
             }
         }
@@ -598,10 +637,16 @@ public class TranslationView implements Observer {
 
         String qId = (String) questionsModel.getValueAt(row, 0);
         if (businessFacade != null) {
-            boolean moved = businessFacade.moveTranslationQuestionUp(currentChapterId, qId);
-            if (moved) {
-                loadQuestions();
-                questionsTable.setRowSelectionInterval(row - 1, row - 1);
+            try {
+                if (businessFacade.moveTranslationQuestionUp(currentChapterId, qId)) {
+                    editingQuestionId = qId;
+                    refreshQuestions();
+                }
+            } catch (com.persianlearning.contract.ConcurrencyConflictException conflict) {
+                refreshAfterConflict();
+                showError(conflict.getMessage());
+            } catch (RuntimeException failure) {
+                showError(failure.getMessage());
             }
         }
     }
@@ -614,10 +659,16 @@ public class TranslationView implements Observer {
 
         String qId = (String) questionsModel.getValueAt(row, 0);
         if (businessFacade != null) {
-            boolean moved = businessFacade.moveTranslationQuestionDown(currentChapterId, qId);
-            if (moved) {
-                loadQuestions();
-                questionsTable.setRowSelectionInterval(row + 1, row + 1);
+            try {
+                if (businessFacade.moveTranslationQuestionDown(currentChapterId, qId)) {
+                    editingQuestionId = qId;
+                    refreshQuestions();
+                }
+            } catch (com.persianlearning.contract.ConcurrencyConflictException conflict) {
+                refreshAfterConflict();
+                showError(conflict.getMessage());
+            } catch (RuntimeException failure) {
+                showError(failure.getMessage());
             }
         }
     }
@@ -655,7 +706,7 @@ public class TranslationView implements Observer {
 
     private void showError(String message) {
         if (!GraphicsEnvironment.isHeadless() && frame != null) {
-            JOptionPane.showMessageDialog(mainPanel, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, message, "Question editor", JOptionPane.ERROR_MESSAGE);
         }
         if (statusLabel != null) {
             statusLabel.setText("Error: " + message);

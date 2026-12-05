@@ -415,7 +415,18 @@ public class ChapterContentView implements Observer {
     private void saveRemoteContent(com.persianlearning.client.RemoteTaskRunner.Operation<ValidationResult> command) {
         String chapter = chapterId;
         remote.save(command, service -> service.getConfiguredComponentDTOs(chapter),
-                rows -> displayConfiguredComponents(RemoteAdminSession.components(rows)));
+                rows -> displayConfiguredComponents(RemoteAdminSession.components(rows)), null, rows -> {
+                    String id = selectedComponentId;
+                    String draft = contentArea.getText();
+                    displayConfiguredComponents(RemoteAdminSession.components(rows));
+                    for (int i = 0; i < currentComponents.size(); i++) {
+                        if (currentComponents.get(i).getComponentId().equals(id)) {
+                            componentList.setSelectedIndex(i);
+                            break;
+                        }
+                    }
+                    contentArea.setText(draft);
+                });
     }
 
     private void loadComponents(String message) {

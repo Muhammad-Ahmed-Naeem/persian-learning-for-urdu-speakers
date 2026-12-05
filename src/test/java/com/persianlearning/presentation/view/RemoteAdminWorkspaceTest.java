@@ -33,7 +33,10 @@ class RemoteAdminWorkspaceTest {
     void rejectedSaveKeepsDraftAndAcceptedSaveRefreshesOnce(int tab) throws Exception {
         BusinessFacade facade = new BusinessFacade(null, null, null, null) {
             ValidationResult save() {
-                return writes.incrementAndGet() == 1 ? ValidationResult.error("draft", "Rejected draft") : ValidationResult.ok();
+                int call = writes.incrementAndGet();
+                if (call == 1) return ValidationResult.error("draft", "Rejected draft");
+                if (call == 2) throw new com.persianlearning.contract.ConcurrencyConflictException("Newer revision");
+                return ValidationResult.ok();
             }
             public List<ChapterDTO> getAllChapters() {
                 if (tab == 0) reads.incrementAndGet();
@@ -122,9 +125,22 @@ class RemoteAdminWorkspaceTest {
                 return null;
             });
             click(panel, buttons[tab]);
-            await(() -> "Changes saved.".equals(status()));
-            assertEquals(2, reads.get(), "One initial load and one refresh");
+            await(() -> status().contains("Review the refreshed data"));
+            assertEquals(2, reads.get());
             assertEquals(2, writes.get());
+            onEdt(() -> {
+                switch (tab) {
+                    case 0: assertEquals("Draft title", field("chapter.title").getText()); break;
+                    case 1: assertEquals(2, list("structure.selected").getModel().getSize()); break;
+                    case 2: assertEquals("Draft content", named(panel, "content.editor", JTextArea.class).getText()); break;
+                    case 3: assertEquals("meaning", field("glossary.meaning").getText()); break;
+                }
+                return null;
+            });
+            click(panel, buttons[tab]);
+            await(() -> "Changes saved.".equals(status()));
+            assertEquals(3, reads.get(), "Initial load, conflict refresh and confirmed save refresh");
+            assertEquals(3, writes.get());
         } finally {
             onEdt(() -> { view.setVisible(false); return null; });
             UnicastRemoteObject.unexportObject(service, true);

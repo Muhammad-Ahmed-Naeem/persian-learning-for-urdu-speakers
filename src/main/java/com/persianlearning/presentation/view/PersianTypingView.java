@@ -330,6 +330,9 @@ public class PersianTypingView implements Observer {
     JPanel getContentPanel() { return mainPanel; }
 
     public void openForChapter(String chapterId, String chapterTitle) {
+        if (!java.util.Objects.equals(currentChapterId, chapterId)) {
+            questionsModel.setRowCount(0);
+        }
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
         if (chapterTitleLabel != null) {
@@ -354,16 +357,19 @@ public class PersianTypingView implements Observer {
 
     // loading questions into JTable from facade..
     public void loadQuestions() {
-        if (questionsModel == null || currentChapterId == null) {
-            return;
-        }
+        refreshQuestions();
+    }
 
+    private boolean refreshQuestions() {
+        if (questionsModel == null || currentChapterId == null || businessFacade == null) return false;
+        List<QuestionDTO> questions;
+        try {
+            questions = businessFacade.getPersianTypingQuestions(currentChapterId);
+        } catch (RuntimeException failure) {
+            showError("Could not refresh questions. Any displayed rows may be out of date. " + failure.getMessage());
+            return false;
+        }
         questionsModel.setRowCount(0);
-        if (businessFacade == null) {
-            return;
-        }
-
-        List<QuestionDTO> questions = businessFacade.getPersianTypingQuestions(currentChapterId);
         if (questions != null) {
             for (QuestionDTO q : questions) {
                 int altsCount = 0;
@@ -380,6 +386,7 @@ public class PersianTypingView implements Observer {
             }
         }
         restoreSelection();
+        return true;
     }
 
     private void restoreSelection() {
@@ -399,6 +406,19 @@ public class PersianTypingView implements Observer {
     }
 
     // UC-09: update button states using Noor state pattern ScreenContext
+    private void refreshAfterConflict() {
+        restoringDraftSelection = true;
+        try {
+            if (refreshQuestions()) {
+                int row = questionsTable.getSelectedRow();
+                if (row >= 0) screenState.select(row, questionsModel.getRowCount());
+                applyScreenState();
+            }
+        } finally {
+            restoringDraftSelection = false;
+        }
+    }
+
     private void applyScreenState() {
         int altRow = -1;
         if (alternativesTable != null) {
@@ -428,7 +448,10 @@ public class PersianTypingView implements Observer {
     }
 
     // row selection
+    private boolean restoringDraftSelection;
+
     private void onQuestionSelected() {
+        if (restoringDraftSelection) return;
         int row = -1;
         if (questionsTable != null) {
             row = questionsTable.getSelectedRow();
@@ -438,34 +461,42 @@ public class PersianTypingView implements Observer {
             applyScreenState();
             return;
         }
-        screenState.select(row, questionsModel.getRowCount());
-
         String qId = (String) questionsModel.getValueAt(row, 0);
-        editingQuestionId = qId;
-
-        if (businessFacade == null) {
+        if (businessFacade == null) return;
+        com.persianlearning.dto.PersianTypingQuestion q;
+        try {
+            q = businessFacade.getPersianTypingQuestion(qId);
+            if (q == null) throw new IllegalStateException("This question is no longer available.");
+        } catch (RuntimeException failure) {
+            restoringDraftSelection = true;
+            try {
+                questionsTable.clearSelection();
+                restoreSelection();
+            } finally {
+                restoringDraftSelection = false;
+            }
+            showError("Could not open the question. " + failure.getMessage());
             return;
         }
-        PersianTypingQuestion q = businessFacade.getPersianTypingQuestion(qId);
-        if (q != null) {
-            promptField.setText(q.getPrompt());
-            modelAnswerField.setText(q.getModelAnswer());
+        editingQuestionId = qId;
+        screenState.select(row, questionsModel.getRowCount());
+        promptField.setText(q.getPrompt());
+        modelAnswerField.setText(q.getModelAnswer());
 
-            alternativesModel.setRowCount(0);
-            List<AlternativePersianTyping> alts = q.getAlternatives();
-            if (alts != null) {
-                for (AlternativePersianTyping a : alts) {
-                    alternativesModel.addRow(new Object[]{
-                            a.getOrderIndex() + 1,
-                            a.getAlternativeText()
-                    });
-                }
+        alternativesModel.setRowCount(0);
+        List<AlternativePersianTyping> alts = q.getAlternatives();
+        if (alts != null) {
+            for (AlternativePersianTyping a : alts) {
+                alternativesModel.addRow(new Object[]{
+                        a.getOrderIndex() + 1,
+                        a.getAlternativeText()
+                });
             }
-            newAltField.setText("");
-            savedForm = formValues();
-            if (statusLabel != null) {
-                statusLabel.setText("Editing Question #" + q.getDisplayOrder());
-            }
+        }
+        newAltField.setText("");
+        savedForm = formValues();
+        if (statusLabel != null) {
+            statusLabel.setText("Editing Question #" + q.getDisplayOrder());
         }
         applyScreenState();
     }
@@ -613,6 +644,7 @@ public class PersianTypingView implements Observer {
             clearForm();
             loadQuestions();
         } else {
+            if ("version".equals(result.getField())) refreshAfterConflict();
             showError(result.getMessage());
         }
     }
@@ -629,9 +661,13 @@ public class PersianTypingView implements Observer {
         }
 
         String qId = (String) questionsModel.getValueAt(row, 0);
-        String warning = "Are you sure you want to delete this Persian-typing question?";
-        if (businessFacade != null) {
+        if (businessFacade == null) return;
+        String warning;
+        try {
             warning = businessFacade.getPersianTypingDeleteWarning(qId);
+        } catch (RuntimeException failure) {
+            showError("Could not verify the deletion. " + failure.getMessage());
+            return;
         }
 
         int choice = JOptionPane.showConfirmDialog(
@@ -652,11 +688,11 @@ public class PersianTypingView implements Observer {
             }
             if (res.isValid()) {
                 clearForm();
-                loadQuestions();
-                if (statusLabel != null) {
+                if (refreshQuestions() && statusLabel != null) {
                     statusLabel.setText("Question deleted successfully.");
                 }
             } else {
+                if ("version".equals(res.getField())) refreshAfterConflict();
                 showError(res.getMessage());
             }
         }
@@ -674,10 +710,16 @@ public class PersianTypingView implements Observer {
 
         String qId = (String) questionsModel.getValueAt(row, 0);
         if (businessFacade != null) {
-            boolean moved = businessFacade.movePersianTypingQuestionUp(currentChapterId, qId);
-            if (moved) {
-                loadQuestions();
-                questionsTable.setRowSelectionInterval(row - 1, row - 1);
+            try {
+                if (businessFacade.movePersianTypingQuestionUp(currentChapterId, qId)) {
+                    editingQuestionId = qId;
+                    refreshQuestions();
+                }
+            } catch (com.persianlearning.contract.ConcurrencyConflictException conflict) {
+                refreshAfterConflict();
+                showError(conflict.getMessage());
+            } catch (RuntimeException failure) {
+                showError(failure.getMessage());
             }
         }
     }
@@ -694,17 +736,23 @@ public class PersianTypingView implements Observer {
 
         String qId = (String) questionsModel.getValueAt(row, 0);
         if (businessFacade != null) {
-            boolean moved = businessFacade.movePersianTypingQuestionDown(currentChapterId, qId);
-            if (moved) {
-                loadQuestions();
-                questionsTable.setRowSelectionInterval(row + 1, row + 1);
+            try {
+                if (businessFacade.movePersianTypingQuestionDown(currentChapterId, qId)) {
+                    editingQuestionId = qId;
+                    refreshQuestions();
+                }
+            } catch (com.persianlearning.contract.ConcurrencyConflictException conflict) {
+                refreshAfterConflict();
+                showError(conflict.getMessage());
+            } catch (RuntimeException failure) {
+                showError(failure.getMessage());
             }
         }
     }
 
     private void showError(String message) {
         if (!GraphicsEnvironment.isHeadless()) {
-            JOptionPane.showMessageDialog(mainPanel, message, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(mainPanel, message, "Question editor", JOptionPane.ERROR_MESSAGE);
         }
         if (statusLabel != null) {
             statusLabel.setText("Error: " + message);

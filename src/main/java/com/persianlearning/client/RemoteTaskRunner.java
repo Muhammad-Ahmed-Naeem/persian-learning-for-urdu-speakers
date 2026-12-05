@@ -72,7 +72,13 @@ public final class RemoteTaskRunner {
         }
         RemoteBusinessFacade target = service;
         long started = generation;
-        return background(() -> operation.invoke(target), success, error -> {
+        return background(() -> operation.invoke(target), result -> {
+            if (!write && (started != generation || status != Status.CONNECTED)) {
+                failure.accept(new RemoteAccessException("The connection changed. Refresh to load current data."));
+            } else {
+                success.accept(result);
+            }
+        }, error -> {
             if (error instanceof RemoteException) {
                 if (generation == started && status == Status.CONNECTED) {
                     service = null;
@@ -92,6 +98,19 @@ public final class RemoteTaskRunner {
                 failure.accept(error);
             }
         });
+    }
+
+    public static String failureMessage(Exception error) {
+        if (error instanceof com.persianlearning.contract.ConcurrencyConflictException) {
+            return "Another administrator changed this item. " + error.getMessage();
+        }
+        if (error instanceof com.persianlearning.contract.RemoteServiceException) {
+            return "Server error: " + error.getMessage();
+        }
+        if (error instanceof com.persianlearning.business.exception.BusinessException) {
+            return "Request rejected: " + error.getMessage();
+        }
+        return error.getMessage();
     }
 
     private void changeStatus(Status value) {

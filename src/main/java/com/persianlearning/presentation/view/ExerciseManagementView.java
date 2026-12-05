@@ -385,6 +385,7 @@ public class ExerciseManagementView implements Observer {
         } else {
             String error = "Failed to save configuration";
             if (result != null) {
+                if ("version".equals(result.getField())) loadConfiguration();
                 error = result.getMessage();
             }
             showConfigurationMessage(error, "Error", JOptionPane.ERROR_MESSAGE);

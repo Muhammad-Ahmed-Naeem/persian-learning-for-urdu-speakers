@@ -114,7 +114,7 @@ public class ChapterView implements Observer {
                 remote.save(service -> service.createChapter(draftTitle), service -> service.getAllChapters(), rows -> {
                     displayChapterList(rows);
                     titleField.setText("");
-                }, this::chapterRefreshFailed);
+                }, this::chapterRefreshFailed, this::displayChapterList);
                 return;
             }
             if (businessFacade != null) {
@@ -135,7 +135,7 @@ public class ChapterView implements Observer {
                 String id = selectedChapterId;
                 String draftTitle = titleField.getText();
                 if (id != null) remote.save(service -> service.renameChapter(id, draftTitle),
-                        service -> service.getAllChapters(), this::displayChapterList, this::chapterRefreshFailed);
+                        service -> service.getAllChapters(), this::displayChapterList, this::chapterRefreshFailed, this::displayChapterList);
                 return;
             }
             if (businessFacade != null) {
@@ -352,6 +352,11 @@ public class ChapterView implements Observer {
     }
 
     public void openRemoteWorkspace(com.persianlearning.client.RmiClientGateway gateway) {
+        if (remote != null) {
+            setVisible(true);
+            refreshRemoteChapters();
+            return;
+        }
         com.persianlearning.client.ConnectionStatusPanel connection =
                 new com.persianlearning.client.ConnectionStatusPanel(gateway,
                         this::refreshRemoteChapters);
@@ -631,7 +636,7 @@ public class ChapterView implements Observer {
         if (remote != null) {
             String id = selectedChapterId;
             if (confirmed && id != null) remote.save(service -> service.deleteChapter(id, true),
-                    service -> service.getAllChapters(), this::displayChapterList, this::chapterRefreshFailed);
+                    service -> service.getAllChapters(), this::displayChapterList, this::chapterRefreshFailed, this::displayChapterList);
             return;
         }
         if (businessFacade != null && selectedChapterId != null) {

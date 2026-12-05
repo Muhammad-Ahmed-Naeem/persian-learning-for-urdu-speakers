@@ -539,6 +539,21 @@ public class McqView implements Observer {
         }
     }
 
+    private void refreshIfConflicted(ValidationResult result) {
+        if (result == null || !"version".equals(result.getField())) return;
+        restoringSelection = true;
+        try {
+            loadQuestions();
+            highlightQuestionById(selectedQuestionId);
+            int row = questionsTable.getSelectedRow();
+            if (row >= 0) questionState.select(row, currentQuestions.size());
+            else questionState.clear();
+            applyMcqState();
+        } finally {
+            restoringSelection = false;
+        }
+    }
+
     public void saveQuestion() {
         if (businessFacade == null || currentChapterId == null) {
             return;
@@ -568,11 +583,12 @@ public class McqView implements Observer {
             loadQuestions();
             clearForm();
         } else {
+            refreshIfConflicted(result);
             String errorMsg = "Failed to save question.";
             if (result != null && result.getMessage() != null) {
                 errorMsg = result.getMessage();
             }
-            showSaveMessage(errorMsg, "Validation Error", JOptionPane.ERROR_MESSAGE);
+            showSaveMessage(errorMsg, "Question not saved", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -585,7 +601,13 @@ public class McqView implements Observer {
             return;
         }
 
-        String warning = businessFacade.getMcqDeleteWarning(selectedQuestionId);
+        String warning;
+        try {
+            warning = businessFacade.getMcqDeleteWarning(selectedQuestionId);
+        } catch (RuntimeException failure) {
+            showSaveMessage("Could not verify the deletion. " + failure.getMessage(), "Deletion unavailable", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         int choice = JOptionPane.showConfirmDialog(
                 frame,
                 warning,
@@ -601,6 +623,7 @@ public class McqView implements Observer {
                 loadQuestions();
                 clearForm();
             } else {
+                refreshIfConflicted(result);
                 String errorMsg = "Could not delete question.";
                 if (result != null && result.getMessage() != null) {
                     errorMsg = result.getMessage();
@@ -619,7 +642,8 @@ public class McqView implements Observer {
             loadQuestions();
             highlightQuestionById(selectedQuestionId);
         } else if (result != null && !result.isValid()) {
-            JOptionPane.showMessageDialog(mainPanel, result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
+            refreshIfConflicted(result);
+            showSaveMessage(result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -632,7 +656,8 @@ public class McqView implements Observer {
             loadQuestions();
             highlightQuestionById(selectedQuestionId);
         } else if (result != null && !result.isValid()) {
-            JOptionPane.showMessageDialog(mainPanel, result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
+            refreshIfConflicted(result);
+            showSaveMessage(result.getMessage(), "Reorder Error", JOptionPane.WARNING_MESSAGE);
         }
     }
 

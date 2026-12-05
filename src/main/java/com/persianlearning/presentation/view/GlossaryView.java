@@ -118,7 +118,20 @@ public class GlossaryView implements Observer {
     private void saveRemoteEntry(com.persianlearning.client.RemoteTaskRunner.Operation<ValidationResult> command) {
         String id = selectedChapterId;
         remote.save(command, service -> service.getGlossaryEntryDTOs(id),
-                rows -> displayGlossary(RemoteAdminSession.entries(rows)));
+                rows -> displayGlossary(RemoteAdminSession.entries(rows)), null, rows -> {
+                    String selected = getSelectedEntryId();
+                    String word = persianField.getText();
+                    String meaning = urduField.getText();
+                    displayGlossary(RemoteAdminSession.entries(rows));
+                    for (int i = 0; i < currentEntries.size(); i++) {
+                        if (currentEntries.get(i).getEntryId().equals(selected)) {
+                            table.setRowSelectionInterval(i, i);
+                            break;
+                        }
+                    }
+                    persianField.setText(word);
+                    urduField.setText(meaning);
+                });
     }
 
     private void loadEntries() {

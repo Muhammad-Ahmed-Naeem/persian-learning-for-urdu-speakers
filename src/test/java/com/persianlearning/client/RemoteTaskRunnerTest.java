@@ -62,6 +62,32 @@ class RemoteTaskRunnerTest {
         assertEquals("chapter", results.poll(3, TimeUnit.SECONDS));
     }
 
+    @Test void lateReadFromPreviousConnectionCannotReplaceCurrentData() throws Exception {
+        connect();
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+        BlockingQueue<String> results = new LinkedBlockingQueue<>();
+        SwingUtilities.invokeAndWait(() -> runner.read(service -> {
+            running.countDown();
+            try {
+                if (!finish.await(5, TimeUnit.SECONDS)) throw new AssertionError("Read timed out");
+            } catch (InterruptedException error) { throw new AssertionError(error); }
+            return "old";
+        }, results::add, this::failed));
+        try {
+            assertTrue(running.await(3, TimeUnit.SECONDS));
+            SwingUtilities.invokeAndWait(() -> runner.read(service -> { throw new RemoteException(); },
+                    value -> fail(), this::failed));
+            assertEquals(RemoteTaskRunner.Status.DISCONNECTED, states.poll(3, TimeUnit.SECONDS));
+            assertNotNull(failures.poll(3, TimeUnit.SECONDS));
+            connect();
+        } finally {
+            finish.countDown();
+        }
+        assertInstanceOf(RemoteAccessException.class, failures.poll(3, TimeUnit.SECONDS));
+        assertTrue(results.isEmpty());
+    }
+
     @Test void reconnectDoesNotReplayAnUncertainWrite() throws Exception {
         connect();
         AtomicInteger writes = new AtomicInteger();

@@ -591,6 +591,7 @@ public class SentenceCompletionView implements Observer {
                     ValidationResult result = get();
                     if (!result.isValid()) {
                         // Ghalti par form ka matn aur jawabat sambhal kar rakho.
+                        if ("version".equals(result.getField())) loadQuestions();
                         editor.showValidationError(result);
                         return;
                     }
@@ -684,6 +685,7 @@ public class SentenceCompletionView implements Observer {
                         loadQuestions("Question deleted.");
                     } else {
                         finishDeletion(result.getMessage());
+                        if ("version".equals(result.getField())) loadQuestions(result.getMessage());
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
@@ -747,6 +749,7 @@ public class SentenceCompletionView implements Observer {
                         loadQuestions("Question order saved.", questionId);
                     } else {
                         statusLabel.setText(result.getMessage());
+                        if ("version".equals(result.getField())) loadQuestions(result.getMessage());
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();

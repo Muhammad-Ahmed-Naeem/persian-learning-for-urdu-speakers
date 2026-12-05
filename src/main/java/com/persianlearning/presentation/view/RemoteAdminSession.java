@@ -38,21 +38,21 @@ final class RemoteAdminSession {
             display.accept(rows);
         }, error -> {
             setBusy(false);
-            failure.accept(error.getMessage());
+            failure.accept(RemoteTaskRunner.failureMessage(error));
         });
     }
 
-    <T> void save(Operation<ValidationResult> command, Operation<T> query, Consumer<T> display) {
-        save(command, query, display, null);
-    }
-
     <T> void save(Operation<ValidationResult> command, Operation<T> query, Consumer<T> display,
-                  Consumer<String> refreshFailed) {
+                  Consumer<String> refreshFailed, Consumer<T> displayConflict) {
         if (busy) return;
         setBusy(true);
         status.accept("Saving...");
         tasks.write(command, result -> {
             setBusy(false);
+            if (result == null) {
+                status.accept("The server did not confirm the change. Refresh before trying again.");
+                return;
+            }
             if (!result.isValid()) {
                 status.accept(result.getMessage());
                 return;
@@ -61,12 +61,23 @@ final class RemoteAdminSession {
                 display.accept(rows);
                 status.accept("Changes saved.");
             }, message -> {
-                status.accept("Saved, but refresh failed. " + message);
+                status.accept("Saved, but refresh failed. Displayed data may be out of date. " + message);
                 if (refreshFailed != null) refreshFailed.accept(message);
             });
         }, error -> {
             setBusy(false);
-            status.accept(error.getMessage());
+            String message = RemoteTaskRunner.failureMessage(error);
+            if (error instanceof com.persianlearning.contract.ConcurrencyConflictException) {
+                read(query, rows -> {
+                    displayConflict.accept(rows);
+                    status.accept(message + " Review the refreshed data before saving again.");
+                }, reason -> {
+                    if (refreshFailed != null) refreshFailed.accept(reason);
+                    status.accept(message + " Refresh failed. Displayed data may be out of date. " + reason);
+                });
+            } else {
+                status.accept(message);
+            }
         });
     }
 

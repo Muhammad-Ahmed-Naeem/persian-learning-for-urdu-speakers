@@ -150,6 +150,10 @@ public class LearnerChapterView implements Observer {
     }
 
     public void openRemoteLibrary(RmiClientGateway gateway) {
+        if (remoteTasks != null) {
+            showAllChapters();
+            return;
+        }
         openRemoteLibrary(gateway, new ExerciseAttemptView());
     }
 

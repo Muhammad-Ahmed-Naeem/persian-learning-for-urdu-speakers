@@ -320,6 +320,7 @@ public class VocabularyMatchingView implements Observer {
                 show(selectedQuestionId == null ? "Question saved successfully." : "Question updated successfully.");
                 loadQuestions();
             } else if (result != null) {
+                if ("version".equals(result.getField())) loadQuestions();
                 show(result.getMessage());
             }
         } catch (RuntimeException exception) {
@@ -428,6 +429,7 @@ public class VocabularyMatchingView implements Observer {
                 clearForm();
                 loadQuestions();
             } else if (result != null) {
+                if ("version".equals(result.getField())) loadQuestions();
                 show(result.getMessage());
             }
         } catch (RuntimeException exception) {
@@ -449,6 +451,7 @@ public class VocabularyMatchingView implements Observer {
                 show("Question order saved successfully.");
                 loadQuestions();
             } else if (result != null) {
+                if ("version".equals(result.getField())) loadQuestions();
                 show(result.getMessage());
             }
         } catch (RuntimeException exception) {
@@ -479,6 +482,18 @@ public class VocabularyMatchingView implements Observer {
             savedForm = formValues();
             applyMatchingState();
         } catch (RuntimeException exception) {
+            suppressSelection = true;
+            try {
+                questionList.clearSelection();
+                for (int i = 0; i < questions.size(); i++) {
+                    if (questions.get(i).getQuestionId().equals(selectedQuestionId)) {
+                        questionList.setSelectedIndex(i);
+                        break;
+                    }
+                }
+            } finally {
+                suppressSelection = false;
+            }
             showFailure(exception);
         }
     }
