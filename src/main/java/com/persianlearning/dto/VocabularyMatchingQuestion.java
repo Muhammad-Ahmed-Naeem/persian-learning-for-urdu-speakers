@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class VocabularyMatchingQuestion extends Question {
+    private static final long serialVersionUID = 1L;
+
     private List<MatchingPair> pairs = new ArrayList<>();
 
     public VocabularyMatchingQuestion() {

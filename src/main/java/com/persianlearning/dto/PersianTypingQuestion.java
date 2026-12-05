@@ -5,6 +5,8 @@ import java.util.List;
 
 // question domain class for persian typing authoring uc09
 public class PersianTypingQuestion extends Question {
+    private static final long serialVersionUID = 1L;
+
     private List<AlternativePersianTyping> alternatives = new ArrayList<>();
 
     public PersianTypingQuestion() {

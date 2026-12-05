@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class TranslationQuestion extends Question {
+    private static final long serialVersionUID = 1L;
+
     private List<AlternativeTranslation> alternatives = new ArrayList<>();
 
     public TranslationQuestion() {

@@ -1,6 +1,10 @@
 package com.persianlearning.dto;
 
-public class ChapterComponent {
+import java.io.Serializable;
+
+public class ChapterComponent implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String componentId;
     private String chapterId;
     private ComponentType type;

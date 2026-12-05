@@ -1,7 +1,11 @@
 package com.persianlearning.dto;
 
+import java.io.Serializable;
+
 // per question evaluation result and corrective feedback dto
-public class QuestionResultDTO {
+public class QuestionResultDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String questionId;
     private ExerciseType exerciseType;
     private String prompt;

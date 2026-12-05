@@ -1,6 +1,10 @@
 package com.persianlearning.dto;
 
-public class AlternativeAnswerDTO {
+import java.io.Serializable;
+
+public class AlternativeAnswerDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String altId;
     private String alternativeText;
     private int orderIndex;

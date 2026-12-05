@@ -1,10 +1,13 @@
 package com.persianlearning.dto;
 
+import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 
 // dto holding learner response during active exercise attempt
-public class LearnerResponseDTO {
+public class LearnerResponseDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String questionId;
     private ExerciseType exerciseType;
 

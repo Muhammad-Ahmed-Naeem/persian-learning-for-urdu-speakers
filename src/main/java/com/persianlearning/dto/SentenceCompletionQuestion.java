@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SentenceCompletionQuestion extends Question {
+    private static final long serialVersionUID = 1L;
+
     private List<AlternativeCompletion> alternatives = new ArrayList<>();
 
     public SentenceCompletionQuestion() {

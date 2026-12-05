@@ -1,6 +1,10 @@
 package com.persianlearning.dto;
 
-public class MatchingPair {
+import java.io.Serializable;
+
+public class MatchingPair implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String pairId;
     private String questionId;
     private String leftItem;
