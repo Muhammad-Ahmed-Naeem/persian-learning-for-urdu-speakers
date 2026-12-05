@@ -8,6 +8,7 @@ import com.persianlearning.dto.LearnerResponseDTO;
 import com.persianlearning.dto.ExerciseSubmissionDTO;
 import com.persianlearning.dto.ExerciseResultDTO;
 import com.persianlearning.dto.QuestionResultDTO;
+import com.persianlearning.dto.QuestionStatus;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
@@ -87,16 +88,24 @@ public final class ClientAttemptSession {
 
     public boolean matchesResult(ExerciseResultDTO result) {
         if (result == null || !presentation.getChapterId().equals(result.getChapterId())
-                || result.getQuestionResults() == null) return false;
+                || result.getQuestionResults() == null || !validPercentage(result.getOverallScore())
+                || result.getTotalQuestions() != presentation.getQuestions().size()) return false;
         Map<String, ExerciseType> expected = new HashMap<>();
         for (ExerciseQuestionDTO question : presentation.getQuestions()) {
             expected.put(question.getQuestionId(), question.getExerciseType());
         }
+        int unanswered = 0;
         for (QuestionResultDTO row : result.getQuestionResults()) {
-            if (row == null || row.getExerciseType() == null
+            if (row == null || row.getExerciseType() == null || row.getStatus() == null || !validPercentage(row.getScore())
                     || expected.remove(row.getQuestionId()) != row.getExerciseType()) return false;
+            if (row.getStatus() == QuestionStatus.UNANSWERED) unanswered++;
         }
-        return expected.isEmpty();
+        return expected.isEmpty() && result.getUnansweredCount() == unanswered
+                && result.getAnsweredCount() == result.getTotalQuestions() - unanswered;
+    }
+
+    private static boolean validPercentage(double score) {
+        return score >= 0 && score <= 100;
     }
 
     public ExerciseSubmissionDTO submission() {

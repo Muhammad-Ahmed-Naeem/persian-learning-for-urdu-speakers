@@ -134,7 +134,7 @@ class RemoteLearnerAttemptTest {
                 int call = submissions.incrementAndGet();
                 if (call == 1) throw new java.rmi.RemoteException("Simulated lost reply");
                 String text = submission.getResponse("q1").getTypedAnswer();
-                return new ExerciseResultDTO(submission.getChapterId(), "Server result", 50.0, 2, 1, 1, Arrays.asList(
+                return new ExerciseResultDTO(submission.getChapterId(), "Server result", call == 3 ? Double.NaN : 50.0, 2, 1, 1, Arrays.asList(
                         new QuestionResultDTO("q1", ExerciseType.TRANSLATION, "Translate", 1, text, text, 100, QuestionStatus.CORRECT, null),
                         new QuestionResultDTO(call == 2 ? "another-question" : "q2", ExerciseType.PERSIAN_TYPING, "Type", 2, "", "word", 0, QuestionStatus.UNANSWERED, null)));
             }
@@ -188,10 +188,14 @@ class RemoteLearnerAttemptTest {
             assertEquals(0, (int) onEdt(() -> results.getResultsModel().getRowCount()));
             assertEquals("My answer", onEdt(() -> exercise.getTranslationTextField().getText()));
             onEdt(() -> { exercise.getSubmitButton().doClick(0); return null; });
+            await(() -> exercise.getSubmitButton().isEnabled() && submissions.get() == 3);
+            assertEquals(0, (int) onEdt(() -> results.getResultsModel().getRowCount()));
+            assertEquals("My answer", onEdt(() -> exercise.getTranslationTextField().getText()));
+            onEdt(() -> { exercise.getSubmitButton().doClick(0); return null; });
             await(() -> results.getResultsModel().getRowCount() == 2);
             assertEquals("Server result", onEdt(results::getChapterTitle));
             assertEquals("My answer", onEdt(() -> results.getLearnerAnswerArea().getText()));
-            assertEquals(3, submissions.get());
+            assertEquals(4, submissions.get());
         } finally {
             onEdt(() -> { reader.setVisible(false); exercise.setVisible(false); results.setVisible(false); return null; });
             UnicastRemoteObject.unexportObject(service, true);
