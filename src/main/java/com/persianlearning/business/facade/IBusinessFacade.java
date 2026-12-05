@@ -159,6 +159,9 @@ public interface IBusinessFacade {
     com.persianlearning.dto.ExerciseResultDTO getLatestExerciseResult();
     void clearExerciseResult();
 
+    // Temporary defaults so existing code compiles before WP-02/WP-03 wire these up.
+    // WP02: override getExercisePresentation (strip answers) and submitExercise in BusinessFacade.
+    // WP03: override both in BusinessFacadeRmiClient to call RemoteBusinessFacade.
     default String getContractVersion() {
         return ContractVersion.CURRENT;
     }
