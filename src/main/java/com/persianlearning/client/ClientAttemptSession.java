@@ -5,6 +5,8 @@ import com.persianlearning.dto.ExerciseQuestionDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.LearnerResponseDTO;
 import com.persianlearning.dto.ExerciseSubmissionDTO;
+import com.persianlearning.dto.ExerciseResultDTO;
+import com.persianlearning.dto.QuestionResultDTO;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
@@ -47,6 +49,20 @@ public final class ClientAttemptSession {
 
     public LearnerResponseDTO getResponse(String questionId) {
         return responses.get(questionId);
+    }
+
+    public boolean matchesResult(ExerciseResultDTO result) {
+        if (result == null || !presentation.getChapterId().equals(result.getChapterId())
+                || result.getQuestionResults() == null) return false;
+        Map<String, ExerciseType> expected = new HashMap<>();
+        for (ExerciseQuestionDTO question : presentation.getQuestions()) {
+            expected.put(question.getQuestionId(), question.getExerciseType());
+        }
+        for (QuestionResultDTO row : result.getQuestionResults()) {
+            if (row == null || row.getExerciseType() == null
+                    || expected.remove(row.getQuestionId()) != row.getExerciseType()) return false;
+        }
+        return expected.isEmpty();
     }
 
     public ExerciseSubmissionDTO submission() {

@@ -786,8 +786,8 @@ public class ExerciseAttemptView {
             ExerciseSubmissionDTO submission = clientAttempt.submission();
             connection.getTasks().write(service -> service.submitExercise(submission), result -> {
                 try {
-                    if (result == null || !submission.getChapterId().equals(result.getChapterId())) {
-                        throw new IllegalStateException("Missing or mismatched chapter result.");
+                    if (!clientAttempt.matchesResult(result)) {
+                        throw new IllegalStateException("Result does not match the submitted exercise.");
                     }
                     remoteResults.displayResult(result);
                 } catch (RuntimeException failure) {

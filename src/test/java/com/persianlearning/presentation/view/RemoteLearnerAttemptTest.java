@@ -125,11 +125,12 @@ class RemoteLearnerAttemptTest {
         Registry registry = LocateRegistry.createRegistry(port);
         BusinessFacadeRmiService service = new BusinessFacadeRmiService(delegate, 0, false) {
             @Override public ExerciseResultDTO submitExercise(ExerciseSubmissionDTO submission) throws java.rmi.RemoteException {
-                if (submissions.incrementAndGet() == 1) throw new java.rmi.RemoteException("Simulated lost reply");
+                int call = submissions.incrementAndGet();
+                if (call == 1) throw new java.rmi.RemoteException("Simulated lost reply");
                 String text = submission.getResponse("q1").getTypedAnswer();
                 return new ExerciseResultDTO(submission.getChapterId(), "Server result", 50.0, 2, 1, 1, Arrays.asList(
                         new QuestionResultDTO("q1", ExerciseType.TRANSLATION, "Translate", 1, text, text, 100, QuestionStatus.CORRECT, null),
-                        new QuestionResultDTO("q2", ExerciseType.PERSIAN_TYPING, "Type", 2, "", "word", 0, QuestionStatus.UNANSWERED, null)));
+                        new QuestionResultDTO(call == 2 ? "another-question" : "q2", ExerciseType.PERSIAN_TYPING, "Type", 2, "", "word", 0, QuestionStatus.UNANSWERED, null)));
             }
         };
         LearnerChapterView reader = onEdt(LearnerChapterView::new);
@@ -167,10 +168,14 @@ class RemoteLearnerAttemptTest {
             await(() -> "Connected".equals(((javax.swing.JLabel) reconnect.getParent().getComponent(0)).getText()));
             assertEquals(1, submissions.get());
             onEdt(() -> { exercise.getSubmitButton().doClick(0); return null; });
+            await(() -> exercise.getSubmitButton().isEnabled() && submissions.get() == 2);
+            assertEquals(0, (int) onEdt(() -> results.getResultsModel().getRowCount()));
+            assertEquals("My answer", onEdt(() -> exercise.getTranslationTextField().getText()));
+            onEdt(() -> { exercise.getSubmitButton().doClick(0); return null; });
             await(() -> results.getResultsModel().getRowCount() == 2);
             assertEquals("Server result", onEdt(results::getChapterTitle));
             assertEquals("My answer", onEdt(() -> results.getLearnerAnswerArea().getText()));
-            assertEquals(2, submissions.get());
+            assertEquals(3, submissions.get());
         } finally {
             onEdt(() -> { reader.setVisible(false); exercise.setVisible(false); results.setVisible(false); return null; });
             UnicastRemoteObject.unexportObject(service, true);
