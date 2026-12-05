@@ -36,6 +36,7 @@ ON DUPLICATE KEY UPDATE display_name = VALUES(display_name);
 CREATE TABLE IF NOT EXISTS chapter (
     chapter_id      VARCHAR(36)  NOT NULL,
     title           VARCHAR(255) NOT NULL,
+    version         INT          NOT NULL DEFAULT 1,
     created_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (chapter_id)
@@ -53,6 +54,7 @@ CREATE TABLE IF NOT EXISTS chapter_component (
     component_type  VARCHAR(50)  NOT NULL,
     order_index     INT          NOT NULL,
     content         MEDIUMTEXT   NOT NULL DEFAULT (''),
+    version         INT          NOT NULL DEFAULT 1,
     created_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (component_id),
@@ -83,6 +85,7 @@ CREATE TABLE IF NOT EXISTS glossary_entry (
     chapter_id      VARCHAR(36)  NOT NULL,
     persian_word    VARCHAR(255) NOT NULL,
     urdu_meaning    TEXT         NOT NULL,
+    version         INT          NOT NULL DEFAULT 1,
     created_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (entry_id),
@@ -142,6 +145,7 @@ CREATE TABLE IF NOT EXISTS question (
     incomplete_sentence TEXT         NULL,
     model_answer        TEXT         NULL,
     source_text         TEXT         NULL,
+    version             INT          NOT NULL DEFAULT 1,
     created_at          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (question_id),
