@@ -18,6 +18,7 @@ import com.persianlearning.business.bo.PersianTypingBO;
 import com.persianlearning.business.bo.SentenceCompletionBO;
 import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.contract.ContractVersion;
 import com.persianlearning.dal.exception.DataAccessException;
 import com.persianlearning.dto.ActiveAttemptDTO;
 import com.persianlearning.dto.AlternativeAnswerDTO;
@@ -29,7 +30,9 @@ import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ComponentType;
+import com.persianlearning.dto.ExercisePresentationDTO;
 import com.persianlearning.dto.ExerciseResultDTO;
+import com.persianlearning.dto.ExerciseSubmissionDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.GlossaryEntryDTO;
@@ -947,5 +950,27 @@ public class BusinessFacade implements IBusinessFacade {
         } else if (exerciseAttemptBO != null) {
             exerciseAttemptBO.clearResult();
         }
+    }
+
+    // WP-02: Stateless distributed contract methods (AR-SV-03, AR-RC-06, AR-FP-05)
+    @Override
+    public String getContractVersion() {
+        return ContractVersion.CURRENT;
+    }
+
+    @Override
+    public ExercisePresentationDTO getExercisePresentation(String chapterId) {
+        if (exerciseAttemptBO == null) {
+            throw new IllegalStateException("ExerciseAttemptBO is not configured.");
+        }
+        return exerciseAttemptBO.getExercisePresentation(chapterId);
+    }
+
+    @Override
+    public ExerciseResultDTO submitExercise(ExerciseSubmissionDTO submission) {
+        if (exerciseAttemptBO == null) {
+            throw new IllegalStateException("ExerciseAttemptBO is not configured.");
+        }
+        return exerciseAttemptBO.submitExercise(submission);
     }
 }
