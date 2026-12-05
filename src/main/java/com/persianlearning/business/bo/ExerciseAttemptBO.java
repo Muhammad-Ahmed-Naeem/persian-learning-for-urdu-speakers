@@ -11,12 +11,17 @@ import com.persianlearning.business.exception.EvaluationException;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dto.ActiveAttemptDTO;
 import com.persianlearning.dto.Chapter;
+import com.persianlearning.dto.ExercisePresentationDTO;
 import com.persianlearning.dto.ExerciseResultDTO;
+import com.persianlearning.dto.ExerciseSubmissionDTO;
 import com.persianlearning.dto.LearnerResponseDTO;
 import com.persianlearning.dto.Question;
 import com.persianlearning.dto.QuestionDTO;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
+import com.persianlearning.server.SubmissionValidator;
+import com.persianlearning.server.mapper.ServerExercisePresentationMapper;
+import com.persianlearning.server.mapper.ServerSubmissionMapper;
 
 // UC-11 BO: Attempt a Chapter Exercise
 // Responsible for managing active exercise session response preservation and submission confirmation
@@ -186,6 +191,76 @@ public class ExerciseAttemptBO extends Observable {
         this.cachedQuestions = null;
         notifyObservers();
         return result;
+    }
+
+    // WP-02: Stateless, thread-safe exercise presentation builder (strips model answers & correctness flags)
+    public ExercisePresentationDTO getExercisePresentation(String chapterId) {
+        if (chapterId == null || chapterId.trim().isEmpty()) {
+            throw new ChapterNotFoundException("chapterId", "Chapter ID cannot be blank.");
+        }
+        String trimmedChId = chapterId.trim();
+        Chapter ch = (dalFacade != null) ? dalFacade.getChapterById(trimmedChId) : null;
+        if (ch == null) {
+            throw new ChapterNotFoundException("chapterId", "Selected chapter does not exist.");
+        }
+
+        List<Question> configuredQuestions = (dalFacade != null)
+                ? dalFacade.loadConfiguredQuestionsForAttempt(trimmedChId)
+                : Collections.<Question>emptyList();
+        List<Question> filtered = filterAndSortQuestions(trimmedChId, configuredQuestions);
+        if (filtered.isEmpty()) {
+            throw new EmptyAttemptException("chapterId", "Chapter has no configured questions to attempt.");
+        }
+
+        return new ServerExercisePresentationMapper(dalFacade)
+                .toPresentation(trimmedChId, ch.getTitle(), filtered);
+    }
+
+    // WP-02: Stateless, thread-safe authoritative submission validation & evaluation (AR-DB-02, AR-CC-05)
+    public ExerciseResultDTO submitExercise(ExerciseSubmissionDTO submission) {
+        String chapterId = (submission != null && submission.getChapterId() != null)
+                ? submission.getChapterId().trim()
+                : "";
+        Chapter ch = (!chapterId.isEmpty() && dalFacade != null)
+                ? dalFacade.getChapterById(chapterId)
+                : null;
+        List<Question> configuredQuestions = (ch != null && dalFacade != null)
+                ? dalFacade.loadConfiguredQuestionsForAttempt(chapterId)
+                : Collections.<Question>emptyList();
+        List<Question> filtered = filterAndSortQuestions(chapterId, configuredQuestions);
+
+        SubmissionValidator.validate(submission, ch != null, filtered);
+
+        if (evaluationBO == null) {
+            throw new EvaluationException("evaluationBO is not available for evaluation.");
+        }
+
+        ActiveAttemptDTO mappedAttempt = new ServerSubmissionMapper().fromSubmission(submission);
+        ExerciseResultDTO result;
+        try {
+            result = evaluationBO.evaluateAttempt(mappedAttempt, filtered, ch.getTitle());
+        } catch (RuntimeException failure) {
+            throw new EvaluationException(failure);
+        }
+
+        if (result == null) {
+            throw new EvaluationException("Evaluation returned no result.");
+        }
+        return result;
+    }
+
+    private List<Question> filterAndSortQuestions(String chapterId, List<Question> configuredQuestions) {
+        List<Question> filtered = new ArrayList<>();
+        if (configuredQuestions != null) {
+            for (Question question : configuredQuestions) {
+                if (question != null && question.getExerciseType() != null
+                        && chapterId.equals(question.getChapterId())) {
+                    filtered.add(question);
+                }
+            }
+        }
+        filtered.sort(Comparator.comparingInt(Question::getDisplayOrder));
+        return filtered;
     }
 
     // UC-12 getter for latest evaluation result
