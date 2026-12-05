@@ -27,6 +27,7 @@ public interface IBusinessFacade extends ExerciseAuthoringFacade {
     List<ChapterDTO> getAllChapters();
     ChapterDTO getChapter(String id);
     ValidationResult renameChapter(String id, String title);
+    ValidationResult renameChapter(String id, String title, int expectedVersion);
     String getDeleteWarning(String id);
     ValidationResult deleteChapter(String id, boolean confirmed);
     void addChapterObserver(Observer observer);

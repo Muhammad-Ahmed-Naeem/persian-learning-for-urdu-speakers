@@ -42,7 +42,7 @@ class RmiClientGatewayTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.0", "1.8", "2.0", "invalid", "failed-call"})
+    @ValueSource(strings = {"1.0", "2.8", "2.0", "invalid", "failed-call"})
     void checksVersionThroughExportedService(String version) throws Exception {
         exerciseRegistry(version);
     }
@@ -84,7 +84,7 @@ class RmiClientGatewayTest {
             if (!version.equals("missing")) {
                 registry.rebind("TestFacade", stub);
             }
-            if (version.startsWith("1.")) {
+            if (version.startsWith("2.")) {
                 assertEquals(version, gateway.connect().getContractVersion());
             } else {
                 RemoteAccessException failure = assertThrows(RemoteAccessException.class, gateway::connect);

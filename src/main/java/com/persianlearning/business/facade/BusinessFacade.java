@@ -152,6 +152,11 @@ public class BusinessFacade implements IBusinessFacade {
     }
 
     @Override
+    public ValidationResult renameChapter(String id, String title, int expectedVersion) {
+        return chapterBO.renameChapter(id, title, expectedVersion);
+    }
+
+    @Override
     public String getDeleteWarning(String id) {
         return chapterBO.getDeleteWarning(id);
     }

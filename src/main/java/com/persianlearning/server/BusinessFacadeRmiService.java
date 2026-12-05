@@ -109,11 +109,11 @@ public class BusinessFacadeRmiService extends UnicastRemoteObject implements Rem
     }
 
     @Override
-    public ValidationResult renameChapter(final String id, final String title) throws RemoteException {
+    public ValidationResult renameChapter(final String id, final String title, final int expectedVersion) throws RemoteException {
         return executeWriteValidation("renameChapter", new Operation<ValidationResult>() {
             @Override
             public ValidationResult run() {
-                return delegate.renameChapter(id, title);
+                return delegate.renameChapter(id, title, expectedVersion);
             }
         });
     }

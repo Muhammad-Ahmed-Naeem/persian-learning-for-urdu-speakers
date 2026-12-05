@@ -34,7 +34,8 @@ public class ContractVersionAndMapperTest {
 
     @Test
     public void contractVersionChecksMajorCompatibilityAndRejectsMalformedStrings() {
-        ContractVersion v10 = ContractVersion.current();
+        ContractVersion v10 = ContractVersion.parse("1.0");
+        assertEquals("2.0", ContractVersion.current().asString());
         assertEquals("1.0", v10.asString());
         assertTrue(v10.isCompatibleWith(ContractVersion.parse("1.3")));
         assertFalse(v10.isCompatibleWith(ContractVersion.parse("2.0")));

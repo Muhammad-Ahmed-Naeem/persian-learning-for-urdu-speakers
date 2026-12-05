@@ -8,6 +8,8 @@ Start the WP-02 server, then run `com.persianlearning.client.ClientMain` as a Ja
 
 For a server on another computer, copy `client.properties.example` to `client.properties` in the client working directory and set the host, registry port and service name to match the server. The defaults are `localhost`, `1099` and `PersianLearningFacade`. Use the client configuration file for network coordinates only.
 
+Chapter renames require RMI contract 2.0. Deploy the client and server together. Fresh databases already include the chapter revision in `database/schema.sql`. For an existing installation, select the application database in MySQL Workbench and run `database/migrations/iteration-4-chapter-version.sql` before starting the new server. Running the migration again preserves existing revision numbers.
+
 ## Overview
 
 Learning a new language becomes easier when explanations are available in a learner's native language. This project aims to help Urdu-speaking learners study Persian through organized instructional content, Urdu explanations, vocabulary, and automatically evaluated exercises.

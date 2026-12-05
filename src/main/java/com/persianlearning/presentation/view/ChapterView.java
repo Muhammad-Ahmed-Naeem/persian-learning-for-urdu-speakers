@@ -73,6 +73,7 @@ public class ChapterView implements Observer {
     private JLabel chaptersLabel;
     private JLabel remoteStatus;
     private JButton refreshButton;
+    private int titleRevision;
     private String selectedChapterId;
     private Runnable onBack;
     private JButton createButton;
@@ -134,8 +135,10 @@ public class ChapterView implements Observer {
             if (remote != null) {
                 String id = selectedChapterId;
                 String draftTitle = titleField.getText();
-                if (id != null) remote.save(service -> service.renameChapter(id, draftTitle),
-                        service -> service.getAllChapters(), this::displayChapterList, this::chapterRefreshFailed, this::displayChapterList);
+                int expectedVersion = titleRevision;
+                if (id != null) remote.save(service -> service.renameChapter(id, draftTitle, expectedVersion),
+                        service -> service.getAllChapters(), rows -> displayChapterList(rows, true), this::chapterRefreshFailed,
+                        rows -> displayChapterList(rows, true));
                 return;
             }
             if (businessFacade != null) {
@@ -339,6 +342,7 @@ public class ChapterView implements Observer {
         if (index >= 0) {
             ChapterDTO chapter = currentChapters.get(index);
             selectedChapterId = chapter.getChapterId();
+            titleRevision = chapter.getVersion();
             chapterHeading.setText(chapter.getTitle());
             titleField.setText(chapter.getTitle());
             chapterState.select(index, currentChapters.size());
@@ -576,6 +580,11 @@ public class ChapterView implements Observer {
     }
 
     public void displayChapterList(List<ChapterDTO> chapters) {
+        displayChapterList(chapters, false);
+    }
+
+    private void displayChapterList(List<ChapterDTO> chapters, boolean useLatestRevision) {
+        int previousRevision = titleRevision;
         chaptersLabel.setText("All chapters");
         chaptersLabel.setToolTipText(null);
         String previousId = selectedChapterId;
@@ -589,6 +598,7 @@ public class ChapterView implements Observer {
             int index = indexOfChapter(previousId);
             chapterList.setSelectedIndex(index);
             showChapterSelection(index);
+            if (editingTitle && index >= 0 && !useLatestRevision) titleRevision = previousRevision;
             if ((editingTitle && index >= 0) || previousId == null) titleField.setText(draft);
         } finally {
             syncingChapterList = false;

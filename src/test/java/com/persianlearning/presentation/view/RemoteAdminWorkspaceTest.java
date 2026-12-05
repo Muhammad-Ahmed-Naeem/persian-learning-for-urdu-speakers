@@ -152,15 +152,21 @@ class RemoteAdminWorkspaceTest {
     void failedChapterReadsKeepCachedListAndRetryNeverRepeatsRename() throws Exception {
         BusinessFacade facade = new BusinessFacade(null, null, null, null) {
             private String title = "Before";
+            private int version = 1;
             @Override public List<ChapterDTO> getAllChapters() {
                 int read = reads.incrementAndGet();
                 if (read == 1 || read == 3 || read == 4) {
                     throw new com.persianlearning.dal.exception.DataAccessException("Read failed", null);
                 }
-                return Collections.singletonList(new ChapterDTO("a", title));
+                return Collections.singletonList(new ChapterDTO("a", title, version));
             }
-            @Override public ValidationResult renameChapter(String id, String draft) {
+            @Override public ValidationResult renameChapter(String id, String draft, int expectedVersion) {
                 writes.incrementAndGet();
+                if (expectedVersion != version) {
+                    throw new com.persianlearning.contract.ConcurrencyConflictException(
+                            "title", "Chapter", id, expectedVersion, version, "Old chapter revision");
+                }
+                version++;
                 title = draft;
                 return ValidationResult.ok();
             }
@@ -203,6 +209,15 @@ class RemoteAdminWorkspaceTest {
             assertEquals("Next draft", onEdt(() -> field("chapter.title").getText()));
             assertEquals(5, reads.get());
             assertEquals(1, writes.get());
+            // Refreshing the displayed list must not silently rebase the retained draft.
+            click(panel, "chapter.rename");
+            await(() -> status().contains("Review the refreshed data"));
+            assertEquals("Next draft", onEdt(() -> field("chapter.title").getText()));
+            assertEquals("After", onEdt(() -> list("chapter.list").getSelectedValue()));
+            assertEquals(2, writes.get());
+            click(panel, "chapter.rename");
+            await(() -> "Next draft".equals(list("chapter.list").getSelectedValue()));
+            assertEquals(3, writes.get());
         } finally {
             onEdt(() -> { view.setVisible(false); return null; });
             UnicastRemoteObject.unexportObject(service, true);
