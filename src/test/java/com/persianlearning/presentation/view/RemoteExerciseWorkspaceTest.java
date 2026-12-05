@@ -29,6 +29,68 @@ class RemoteExerciseWorkspaceTest {
     private JPanel panel;
 
 
+    @org.junit.jupiter.api.Test
+    void failedMcqReadKeepsOnlyTheCurrentChaptersCachedQuestions() throws Exception {
+        AtomicInteger listReads = new AtomicInteger();
+        BusinessFacade facade = new BusinessFacade(null, null, null, null) {
+            @Override public List<QuestionDTO> getMcqQuestions(String chapterId) {
+                int read = listReads.incrementAndGet();
+                if (read == 2 || read == 3) {
+                    throw new com.persianlearning.dal.exception.DataAccessException("Temporary read failure", null);
+                }
+                return Collections.singletonList(new QuestionDTO("q-" + chapterId, chapterId,
+                        ExerciseType.MULTIPLE_CHOICE, "Prompt " + chapterId, 1));
+            }
+        };
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
+        Registry registry = LocateRegistry.createRegistry(port);
+        BusinessFacadeRmiService service = new BusinessFacadeRmiService(facade, 0, false);
+        McqView view = onEdt(McqView::new);
+        try {
+            registry.rebind("McqRead", service);
+            Path config = directory.resolve("client.properties");
+            Files.write(config, Arrays.asList("rmi.registry.port=" + port, "rmi.service.name=McqRead"));
+            RmiClientGateway gateway = new RmiClientGateway(ClientConfig.load(config));
+            java.util.concurrent.CountDownLatch connected = new java.util.concurrent.CountDownLatch(1);
+            onEdt(() -> {
+                com.persianlearning.client.ConnectionStatusPanel connection =
+                        new com.persianlearning.client.ConnectionStatusPanel(gateway, connected::countDown);
+                view.setBusinessFacade(new com.persianlearning.client.RmiExerciseAuthoringFacade(
+                        connection.getTasks(), busy -> {}, message -> {}));
+                connection.connect();
+                return null;
+            });
+            assertTrue(connected.await(5, TimeUnit.SECONDS));
+            onEdt(() -> {
+                view.openForChapter("a", "Chapter A");
+                JPanel editor = view.getContentPanel();
+                JTable table = named(editor, "mcq.questions", JTable.class);
+                JLabel notice = named(editor, "mcq.listStatus", JLabel.class);
+                JTextArea draft = named(editor, "mcq.prompt", JTextArea.class);
+                assertEquals("Prompt a", table.getValueAt(0, 1));
+                draft.setText("Unsaved prompt");
+                view.loadQuestions();
+                assertTrue(notice.isVisible());
+                assertTrue(notice.getText().contains("out of date"));
+                assertEquals("Prompt a", table.getValueAt(0, 1));
+                assertEquals("Unsaved prompt", draft.getText());
+                view.openForChapter("b", "Chapter B");
+                assertEquals(0, table.getRowCount());
+                assertTrue(notice.isVisible());
+                assertTrue(notice.getText().contains("Could not load"));
+                view.loadQuestions();
+                assertFalse(notice.isVisible());
+                assertEquals("Prompt b", table.getValueAt(0, 1));
+                return null;
+            });
+        } finally {
+            onEdt(() -> { view.setVisible(false); return null; });
+            UnicastRemoteObject.unexportObject(service, true);
+            UnicastRemoteObject.unexportObject(registry, true);
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 3, 4, 5})
     void questionDraftSurvivesRejectionAndSuccessReloadsListOnce(int tab) throws Exception {

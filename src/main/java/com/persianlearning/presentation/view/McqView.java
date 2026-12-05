@@ -48,6 +48,7 @@ public class McqView implements Observer {
 
     
     private JTable questionsTable;
+    private final JLabel questionListStatus = new JLabel();
     private DefaultTableModel questionsTableModel;
     private List<QuestionDTO> currentQuestions = new ArrayList<>();
 
@@ -177,7 +178,11 @@ public class McqView implements Observer {
             }
         };
 
+        questionListStatus.setName("mcq.listStatus");
+        questionListStatus.setVisible(false);
+        panel.add(questionListStatus, BorderLayout.NORTH);
         questionsTable = new JTable(questionsTableModel);
+        questionsTable.setName("mcq.questions");
         AppTheme.styleTable(questionsTable);
         questionsTable.setRowHeight(Math.max(28, questionsTable.getFontMetrics(questionsTable.getFont()).getHeight() + 8));
         questionsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -456,6 +461,11 @@ public class McqView implements Observer {
     JPanel getContentPanel() { return mainPanel; }
 
     public void openForChapter(String chapterId, String chapterTitle) {
+        if (!java.util.Objects.equals(currentChapterId, chapterId)) {
+            currentQuestions = new ArrayList<>();
+            questionsTableModel.setRowCount(0);
+            questionListStatus.setVisible(false);
+        }
         this.currentChapterId = chapterId;
         this.currentChapterTitle = chapterTitle;
 
@@ -516,8 +526,13 @@ public class McqView implements Observer {
                     });
                 }
             }
+            questionListStatus.setVisible(false);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(mainPanel, "Error loading questions: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            String message = questionsTableModel.getRowCount() == 0
+                    ? "Could not load this chapter's questions."
+                    : "Could not refresh questions. The displayed list may be out of date.";
+            questionListStatus.setText(message + " " + e.getMessage());
+            questionListStatus.setVisible(true);
         }
     }
 
