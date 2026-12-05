@@ -3,11 +3,15 @@ package com.persianlearning.business.facade;
 import java.util.List;
 
 import com.persianlearning.business.validation.ValidationResult;
+import com.persianlearning.contract.ContractVersion;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ComponentType;
+import com.persianlearning.dto.ExercisePresentationDTO;
+import com.persianlearning.dto.ExerciseResultDTO;
+import com.persianlearning.dto.ExerciseSubmissionDTO;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.GlossaryEntryDTO;
 import com.persianlearning.patterns.observer.Observer;
@@ -154,4 +158,16 @@ public interface IBusinessFacade {
     /** Reads the current completed result, or null when no result is available. */
     com.persianlearning.dto.ExerciseResultDTO getLatestExerciseResult();
     void clearExerciseResult();
+
+    default String getContractVersion() {
+        return ContractVersion.CURRENT;
+    }
+
+    default ExercisePresentationDTO getExercisePresentation(String chapterId) {
+        throw new UnsupportedOperationException("getExercisePresentation is not implemented.");
+    }
+
+    default ExerciseResultDTO submitExercise(ExerciseSubmissionDTO submission) {
+        throw new UnsupportedOperationException("submitExercise is not implemented.");
+    }
 }
