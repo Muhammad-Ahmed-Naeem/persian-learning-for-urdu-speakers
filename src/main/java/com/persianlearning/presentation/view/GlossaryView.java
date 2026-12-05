@@ -38,6 +38,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class GlossaryView implements Observer {
+    private RemoteAdminSession remote;
+
+    void setRemoteSession(RemoteAdminSession session) {
+        this.remote = session;
+    }
+
     private IBusinessFacade businessFacade;
     private GlossaryController controller;
 
@@ -102,17 +108,29 @@ public class GlossaryView implements Observer {
 
         showView();
 
-        if (businessFacade != null) {
+        if (remote != null || businessFacade != null) {
             loadEntries();
         } else if (controller != null) {
             controller.showGlossary(selectedChapterId);
         }
     }
 
+    private void saveRemoteEntry(com.persianlearning.client.RemoteTaskRunner.Operation<ValidationResult> command) {
+        String id = selectedChapterId;
+        remote.save(command, service -> service.getGlossaryEntryDTOs(id),
+                rows -> displayGlossary(RemoteAdminSession.entries(rows)));
+    }
+
     private void loadEntries() {
         String id = selectedChapterId;
         if (id == null) return;
         resetEntryLoad();
+        if (remote != null) {
+            setEntryInputEnabled(false);
+            remote.read(service -> service.getGlossaryEntryDTOs(id),
+                    rows -> displayGlossary(RemoteAdminSession.entries(rows)), message -> showLoadFailure());
+            return;
+        }
         if (onWorkspaceClose == null) {
             try {
                 displayGlossary(businessFacade.getGlossaryEntries(id));
@@ -435,7 +453,9 @@ public class GlossaryView implements Observer {
             }
             if (getSelectedEntryId() != null) {
                 entryState.select(table.getSelectedRow(), table.getRowCount());
-                if (businessFacade != null) {
+                if (remote != null) {
+                    displayEntry(currentEntries.get(table.getSelectedRow()));
+                } else if (businessFacade != null) {
                     GlossaryEntry entry = businessFacade.getGlossaryEntry(getSelectedEntryId());
                     if (entry != null) {
                         displayEntry(entry);
@@ -486,6 +506,12 @@ public class GlossaryView implements Observer {
         addButton.addActionListener(e -> {
             String chapterId = getSelectedChapterId();
             if (chapterId == null) { displayMessage("Please select a chapter first."); return; }
+            if (remote != null) {
+                String word = persianField.getText();
+                String meaning = urduField.getText();
+                saveRemoteEntry(service -> service.addGlossaryEntry(chapterId, word, meaning));
+                return;
+            }
             if (businessFacade != null) {
                 ValidationResult result = businessFacade.addGlossaryEntry(chapterId, persianField.getText(), urduField.getText());
                 if (result.isValid()) {
@@ -500,6 +526,12 @@ public class GlossaryView implements Observer {
         editButton.addActionListener(e -> {
             String entryId = getSelectedEntryId();
             if (entryId == null) { displayMessage("Please select a glossary entry from the table to edit."); return; }
+            if (remote != null) {
+                String word = persianField.getText();
+                String meaning = urduField.getText();
+                saveRemoteEntry(service -> service.updateGlossaryEntry(entryId, word, meaning));
+                return;
+            }
             if (businessFacade != null) {
                 ValidationResult result = businessFacade.updateGlossaryEntry(entryId, persianField.getText(), urduField.getText());
                 if (result.isValid()) {
@@ -514,6 +546,14 @@ public class GlossaryView implements Observer {
         deleteButton.addActionListener(e -> {
             String entryId = getSelectedEntryId();
             if (entryId == null) { displayMessage("Please select a glossary entry to delete."); return; }
+            if (remote != null) {
+                remote.read(service -> service.getGlossaryDeleteWarning(entryId), warning -> {
+                    int choice = JOptionPane.showConfirmDialog(mainPanel, warning, "Confirm Delete",
+                            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                    if (choice == JOptionPane.YES_OPTION) saveRemoteEntry(service -> service.deleteGlossaryEntry(entryId, true));
+                });
+                return;
+            }
             if (businessFacade != null) {
                 String warning = businessFacade.getGlossaryDeleteWarning(entryId);
                 int choice = JOptionPane.showConfirmDialog(mainPanel, warning,

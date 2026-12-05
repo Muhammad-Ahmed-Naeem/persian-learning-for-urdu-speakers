@@ -48,6 +48,12 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 
 public class ChapterStructureView implements Observer {
+    private RemoteAdminSession remote;
+
+    void setRemoteSession(RemoteAdminSession session) {
+        this.remote = session;
+    }
+
     private IBusinessFacade businessFacade;
     private ChapterStructureController controller;
     private JFrame frame;
@@ -142,7 +148,7 @@ public class ChapterStructureView implements Observer {
         }
         runOnEdt(() -> {
             ensureEditor();
-            if (businessFacade == null && controller == null) {
+            if (remote == null && businessFacade == null && controller == null) {
                 throw new IllegalStateException("Connect the business facade before opening the editor.");
             }
             if (busy || selectingChapter) {
@@ -512,11 +518,19 @@ public class ChapterStructureView implements Observer {
     }
 
     private void loadChapter() {
-        if (chapterId == null || (businessFacade == null && controller == null) || busy || selectingChapter) {
+        if (chapterId == null || (remote == null && businessFacade == null && controller == null) || busy || selectingChapter) {
             return;
         }
         loaded = false;
         String id = chapterId;
+        if (remote != null) {
+            remote.read(service -> service.getSupportedComponents(), supported -> {
+                displaySupportedComponents(supported);
+                remote.read(service -> service.getStructureDTO(id),
+                        rows -> displayStructure(RemoteAdminSession.components(rows)), this::displayMessage);
+            }, this::displayMessage);
+            return;
+        }
         IBusinessFacade activeFacade = businessFacade;
         ChapterStructureController activeController = controller;
         runTask("Loading chapter structure...", () -> {
@@ -539,11 +553,16 @@ public class ChapterStructureView implements Observer {
     }
 
     private void saveDraft() {
-        if (!loaded || busy || selectingChapter || chapterId == null || (businessFacade == null && controller == null)) {
+        if (!loaded || busy || selectingChapter || chapterId == null || (remote == null && businessFacade == null && controller == null)) {
             return;
         }
         String id = chapterId;
         List<ComponentType> requested = draftTypes();
+        if (remote != null) {
+            remote.save(service -> service.configureStructure(id, requested), service -> service.getStructureDTO(id),
+                    rows -> displayStructure(RemoteAdminSession.components(rows)));
+            return;
+        }
         IBusinessFacade activeFacade = businessFacade;
         ChapterStructureController activeController = controller;
         runTask("Saving chapter structure...", () -> {
@@ -680,8 +699,8 @@ public class ChapterStructureView implements Observer {
     }
 
     private void updateControls() {
-        boolean editable = loaded && !busy && !selectingChapter && chapterId != null && (businessFacade != null || controller != null);
-        boolean reload = !busy && !selectingChapter && chapterId != null && (businessFacade != null || controller != null);
+        boolean editable = loaded && !busy && !selectingChapter && chapterId != null && (remote != null || businessFacade != null || controller != null);
+        boolean reload = !busy && !selectingChapter && chapterId != null && (remote != null || businessFacade != null || controller != null);
         boolean cancel = !busy && !selectingChapter;
         if (editable) {
             structureState.editable();

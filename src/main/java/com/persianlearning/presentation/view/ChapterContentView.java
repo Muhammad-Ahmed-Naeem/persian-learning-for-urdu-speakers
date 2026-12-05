@@ -38,6 +38,12 @@ import java.util.List;
 
 public class ChapterContentView implements Observer {
 
+    private RemoteAdminSession remote;
+
+    void setRemoteSession(RemoteAdminSession session) {
+        this.remote = session;
+    }
+
     private IBusinessFacade businessFacade;
     private ChapterContentController controller;
     private JFrame frame;
@@ -199,6 +205,12 @@ public class ChapterContentView implements Observer {
         applyContentState();
 
         saveButton.addActionListener(e -> {
+            if (remote != null) {
+                String id = selectedComponentId;
+                String draft = contentArea.getText();
+                if (id != null) saveRemoteContent(service -> service.saveContent(id, draft));
+                return;
+            }
             if (businessFacade != null && selectedComponentId != null) {
                 ValidationResult result = businessFacade.saveContent(selectedComponentId, contentArea.getText());
                 if (result.isValid()) {
@@ -219,6 +231,10 @@ public class ChapterContentView implements Observer {
                     "Remove Content", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                     null, options, options[1]);
             if (choice != 0 || !componentId.equals(selectedComponentId)) return;
+            if (remote != null) {
+                saveRemoteContent(service -> service.removeContent(componentId));
+                return;
+            }
 
             if (businessFacade != null) {
                 ValidationResult result = businessFacade.removeContent(componentId);
@@ -346,7 +362,7 @@ public class ChapterContentView implements Observer {
         displayConfiguredComponents(Collections.emptyList());
         statusLabel.setText("Loading components...");
         showView();
-        if (businessFacade == null && controller == null) {
+        if (remote == null && businessFacade == null && controller == null) {
             statusLabel.setText("Business facade is not connected.");
             return;
         }
@@ -396,10 +412,21 @@ public class ChapterContentView implements Observer {
         loadComponents(message);
     }
 
+    private void saveRemoteContent(com.persianlearning.client.RemoteTaskRunner.Operation<ValidationResult> command) {
+        String chapter = chapterId;
+        remote.save(command, service -> service.getConfiguredComponentDTOs(chapter),
+                rows -> displayConfiguredComponents(RemoteAdminSession.components(rows)));
+    }
+
     private void loadComponents(String message) {
         final int version = ++loadVersion;
         final String requestedId = chapterId;
-        if ((businessFacade == null && controller == null) || chapterId == null) {
+        if (remote != null) {
+            remote.read(service -> service.getConfiguredComponentDTOs(requestedId),
+                    rows -> displayConfiguredComponents(RemoteAdminSession.components(rows)), statusLabel::setText);
+            return;
+        }
+        if ((remote == null && businessFacade == null && controller == null) || chapterId == null) {
             return;
         }
 

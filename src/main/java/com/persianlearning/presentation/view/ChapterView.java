@@ -39,6 +39,12 @@ import java.util.List;
 
 public class ChapterView implements Observer {
 
+    private RemoteAdminSession remote;
+
+    void setRemoteSession(RemoteAdminSession session) {
+        this.remote = session;
+    }
+
     private IBusinessFacade businessFacade;
     private ChapterController controller;
 
@@ -101,6 +107,14 @@ public class ChapterView implements Observer {
         deleteButton.setName("chapter.delete");
 
         createButton.addActionListener(e -> {
+            if (remote != null) {
+                String draftTitle = titleField.getText();
+                remote.save(service -> service.createChapter(draftTitle), service -> service.getAllChapters(), rows -> {
+                    displayChapterList(rows);
+                    titleField.setText("");
+                });
+                return;
+            }
             if (businessFacade != null) {
                 ValidationResult result = businessFacade.createChapter(titleField.getText());
                 if (result.isValid()) {
@@ -115,6 +129,13 @@ public class ChapterView implements Observer {
         });
 
         renameButton.addActionListener(e -> {
+            if (remote != null) {
+                String id = selectedChapterId;
+                String draftTitle = titleField.getText();
+                if (id != null) remote.save(service -> service.renameChapter(id, draftTitle),
+                        service -> service.getAllChapters(), this::displayChapterList);
+                return;
+            }
             if (businessFacade != null) {
                 if (selectedChapterId != null) {
                     ValidationResult result = businessFacade.renameChapter(selectedChapterId, titleField.getText());
@@ -133,6 +154,11 @@ public class ChapterView implements Observer {
         });
 
         deleteButton.addActionListener(e -> {
+            if (remote != null) {
+                String id = selectedChapterId;
+                if (id != null) remote.read(service -> service.getDeleteWarning(id), this::displayDeleteWarning);
+                return;
+            }
             if (businessFacade != null) {
                 if (selectedChapterId != null) {
                     String warning = businessFacade.getDeleteWarning(selectedChapterId);
@@ -320,6 +346,30 @@ public class ChapterView implements Observer {
             chapterState.clear();
         }
         applyChapterState();
+    }
+
+    public void openRemoteWorkspace(com.persianlearning.client.RmiClientGateway gateway) {
+        com.persianlearning.client.ConnectionStatusPanel connection =
+                new com.persianlearning.client.ConnectionStatusPanel(gateway,
+                        () -> remote.read(service -> service.getAllChapters(), this::displayChapterList));
+        JLabel status = new JLabel(" ");
+        status.setName("admin.remoteStatus");
+        connection.add(status);
+        mainPanel.add(connection, BorderLayout.SOUTH);
+        setRemoteSession(new RemoteAdminSession(connection.getTasks(), locked -> {
+            if (frame != null) frame.setEnabled(!locked);
+        }, status::setText));
+        ChapterStructureView structure = new ChapterStructureView();
+        ChapterContentView content = new ChapterContentView();
+        GlossaryView glossary = new GlossaryView();
+        structure.setRemoteSession(remote);
+        content.setRemoteSession(remote);
+        glossary.setRemoteSession(remote);
+        setStructureEditor(structure);
+        setContentEditor(content);
+        setGlossaryEditor(glossary);
+        setVisible(true);
+        connection.connect();
     }
 
     public void setStructureEditor(ChapterStructureView editor) {
@@ -536,6 +586,12 @@ public class ChapterView implements Observer {
                 JOptionPane.WARNING_MESSAGE
         );
         boolean confirmed = (choice == JOptionPane.YES_OPTION);
+        if (remote != null) {
+            String id = selectedChapterId;
+            if (confirmed && id != null) remote.save(service -> service.deleteChapter(id, true),
+                    service -> service.getAllChapters(), this::displayChapterList);
+            return;
+        }
         if (businessFacade != null && selectedChapterId != null) {
             ValidationResult result = businessFacade.deleteChapter(selectedChapterId, confirmed);
             if (result.isValid()) {
