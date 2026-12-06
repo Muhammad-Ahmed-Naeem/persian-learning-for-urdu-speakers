@@ -74,15 +74,91 @@
                 <include>com/persianlearning/contract/**</include>
                 <include>com/persianlearning/dto/**</include>
                 <include>com/persianlearning/patterns/observer/**</include>
+                <include>com/persianlearning/deploy/**</include>
                 <include>com/persianlearning/business/state/**</include>
                 <include>com/persianlearning/business/exception/**</include>
                 <include>com/persianlearning/business/facade/IBusinessFacade.class</include>
                 <include>com/persianlearning/business/facade/ExerciseAuthoringFacade.class</include>
                 <include>com/persianlearning/business/validation/ValidationResult.class</include>
                 <include>com/persianlearning/business/validation/TextNormalizer.class</include>
+                <include>client.properties.example</include>
                 <include>fonts/**</include>
                 <include>images/**</include>
               </includes>
+              <excludes>
+                <exclude>config.properties</exclude>
+                <exclude>com/persianlearning/dal/**</exclude>
+                <exclude>com/persianlearning/business/bo/**</exclude>
+                <exclude>com/persianlearning/business/evaluation/**</exclude>
+                <exclude>com/persianlearning/server/**</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>rmi-server</id>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier>server</classifier>
+              <archive><manifest><mainClass>com.persianlearning.server.ServerMain</mainClass></manifest></archive>
+              <includes>
+                <include>com/persianlearning/server/**</include>
+                <include>com/persianlearning/business/**</include>
+                <include>com/persianlearning/dal/**</include>
+                <include>com/persianlearning/contract/**</include>
+                <include>com/persianlearning/dto/**</include>
+                <include>com/persianlearning/patterns/**</include>
+                <include>com/persianlearning/deploy/**</include>
+                <include>server.properties.example</include>
+              </includes>
+              <excludes>
+                <exclude>config.properties</exclude>
+                <exclude>com/persianlearning/presentation/**</exclude>
+                <exclude>com/persianlearning/client/**</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>shared-contract</id>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier>contract</classifier>
+              <includes>
+                <include>com/persianlearning/contract/**</include>
+                <include>com/persianlearning/dto/**</include>
+                <include>com/persianlearning/business/validation/ValidationResult.class</include>
+                <include>com/persianlearning/business/exception/**</include>
+              </includes>
+              <excludes>
+                <exclude>config.properties</exclude>
+                <exclude>com/persianlearning/dal/**</exclude>
+                <exclude>com/persianlearning/business/bo/**</exclude>
+                <exclude>com/persianlearning/business/evaluation/**</exclude>
+                <exclude>com/persianlearning/presentation/**</exclude>
+                <exclude>com/persianlearning/server/**</exclude>
+                <exclude>com/persianlearning/client/**</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <id>copy-server-driver</id>
+            <phase>package</phase>
+            <goals><goal>copy</goal></goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>com.mysql</groupId>
+                  <artifactId>mysql-connector-j</artifactId>
+                  <version>8.0.33</version>
+                  <outputDirectory>${project.build.directory}/lib</outputDirectory>
+                </artifactItem>
+              </artifactItems>
             </configuration>
           </execution>
         </executions>
