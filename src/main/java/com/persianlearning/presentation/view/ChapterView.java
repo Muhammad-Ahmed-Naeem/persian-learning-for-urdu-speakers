@@ -354,7 +354,7 @@ public class ChapterView implements Observer {
         applyChapterState();
     }
 
-    public void openRemoteWorkspace(com.persianlearning.client.RmiClientGateway gateway) {
+    public void openRemoteWorkspace(com.persianlearning.client.ClientGateway gateway) {
         if (remote != null) {
             setVisible(true);
             refreshRemoteChapters();

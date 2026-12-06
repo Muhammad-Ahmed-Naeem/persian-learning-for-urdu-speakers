@@ -7,7 +7,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
@@ -20,18 +19,14 @@ public final class RemoteTaskRunner {
         T invoke(RemoteBusinessFacade service) throws RemoteException;
     }
 
-    private final Supplier<RemoteBusinessFacade> lookup;
+    private final ClientGateway gateway;
     private final Consumer<Status> statusChanged;
     private Status status = Status.DISCONNECTED;
     private RemoteBusinessFacade service;
     private long generation;
 
-    public RemoteTaskRunner(RmiClientGateway gateway, Consumer<Status> statusChanged) {
-        this(gateway::connect, statusChanged);
-    }
-
-    RemoteTaskRunner(Supplier<RemoteBusinessFacade> lookup, Consumer<Status> statusChanged) {
-        this.lookup = lookup;
+    public RemoteTaskRunner(ClientGateway gateway, Consumer<Status> statusChanged) {
+        this.gateway = gateway;
         this.statusChanged = statusChanged;
     }
 
@@ -47,7 +42,7 @@ public final class RemoteTaskRunner {
         }
         generation++;
         changeStatus(Status.CONNECTING);
-        background(lookup::get, connected -> {
+        background(gateway::connect, connected -> {
             service = connected;
             changeStatus(Status.CONNECTED);
         }, error -> {

@@ -10,7 +10,7 @@ import javax.swing.SwingUtilities;
 public final class ClientMain {
     public static void main(String[] args) {
         try {
-            RmiClientGateway gateway = new RmiClientGateway(ClientConfig.load());
+            ClientGateway gateway = new RmiClientGateway(ClientConfig.load());
             SwingUtilities.invokeLater(() -> open(gateway));
         } catch (Exception error) {
             SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(null, error.getMessage(),
@@ -18,7 +18,7 @@ public final class ClientMain {
         }
     }
 
-    private static void open(RmiClientGateway gateway) {
+    private static void open(ClientGateway gateway) {
         RoleSelectionView portals = new RoleSelectionView();
         ChapterView admin = new ChapterView();
         LearnerChapterView learner = new LearnerChapterView();
