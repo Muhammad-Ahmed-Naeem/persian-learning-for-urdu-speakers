@@ -29,9 +29,9 @@ public class AppTheme {
     /** Light inner focus ring against dark buttons. */
     public static final Color FOCUS_HAZE    = new Color(0xF3D9AB);
 
-    public static final Color TEXT_PRIMARY   = new Color(0x203E38);
-    public static final Color TEXT_SECONDARY = new Color(0x526B61);
-    public static final Color TEXT_DISABLED  = new Color(0x68726C);
+    public static final Color TEXT_PRIMARY   = new Color(0x18302B);
+    public static final Color TEXT_SECONDARY = new Color(0x2A433A);
+    public static final Color TEXT_DISABLED  = new Color(0x465851);
     public static final Color TEXT_ON_ACCENT = Color.WHITE;
 
     public static final Color BORDER_LIGHT  = new Color(0xCBCFC2);
@@ -110,12 +110,7 @@ public class AppTheme {
         btn.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_BUTTON);
         btn.setForeground(TEXT_ON_ACCENT);
         btn.setBackground(ACCENT);
-        btn.setBorderPainted(false);
-        btn.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
-        btn.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent e) { btn.setBackground(ACCENT_HOVER); }
-            public void mouseExited (java.awt.event.MouseEvent e) { btn.setBackground(ACCENT); }
-        });
+        btn.setBorder(BorderFactory.createEmptyBorder(9, 20, 9, 20));
         return btn;
     }
 
@@ -123,16 +118,9 @@ public class AppTheme {
     public static JButton secondaryButton(String text) {
         ThemedButton btn = new ThemedButton(text, ButtonKind.SECONDARY);
         btn.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_BUTTON);
-        btn.setForeground(ACCENT);
-        btn.setBackground(BG_PAGE);
-        btn.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(ACCENT, 1),
-            BorderFactory.createEmptyBorder(7, 17, 7, 17)
-        ));
-        btn.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent e) { btn.setBackground(ACCENT_LIGHT); }
-            public void mouseExited (java.awt.event.MouseEvent e) { btn.setBackground(BG_PAGE); }
-        });
+        btn.setForeground(TEXT_PRIMARY);
+        btn.setBackground(BG_PANEL);
+        btn.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
         return btn;
     }
 
@@ -141,42 +129,84 @@ public class AppTheme {
         ThemedButton btn = new ThemedButton(text, ButtonKind.DANGER);
         btn.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_BUTTON);
         btn.setForeground(BORDER_FOCUS);
-        btn.setBackground(BG_PAGE);
-        btn.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDER_FOCUS, 1),
-            BorderFactory.createEmptyBorder(7, 17, 7, 17)
-        ));
+        btn.setBackground(BG_PANEL);
+        btn.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
         return btn;
     }
 
     private enum ButtonKind { PRIMARY, SECONDARY, DANGER }
 
-    /** Keep the keyboard focus visible on both light and dark controls. */
+    /** Rounded, tactile button with clear hover, pressed, disabled, and focus states. */
     private static final class ThemedButton extends JButton {
+        private static final int ARC = 10;
+        private final ButtonKind kind;
+        private boolean hovered;
+
         ThemedButton(String text, ButtonKind kind) {
             super(text);
-            setOpaque(true);
+            this.kind = kind;
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
             setFocusPainted(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) { hovered = true; repaint(); }
+                @Override public void mouseExited(java.awt.event.MouseEvent e)  { hovered = false; repaint(); }
+            });
             setUI(new BasicButtonUI() {
                 @Override
                 protected void paintFocus(Graphics g, AbstractButton b, Rectangle viewRect,
                                           Rectangle textRect, Rectangle iconRect) {
-                    // The inner focus ring is painted after the button content.
+                    // Focus ring is painted cleanly inside paintComponent.
                 }
             });
         }
 
         @Override
         protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            if (isFocusOwner()) {
-                Graphics2D overlay = (Graphics2D) g.create();
-                overlay.setColor(TEXT_ON_ACCENT.equals(getForeground()) ? FOCUS_HAZE : BORDER_FOCUS);
-                overlay.setStroke(new BasicStroke(2f));
-                overlay.drawRect(3, 3, getWidth() - 7, getHeight() - 7);
-                overlay.dispose();
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            int w = getWidth();
+            int h = getHeight();
+            boolean pressed = getModel().isArmed() && getModel().isPressed();
+            boolean enabled = isEnabled();
+
+            Color fill;
+            Color stroke = null;
+            if (!enabled) {
+                fill = (kind == ButtonKind.PRIMARY) ? new Color(0x9BAFA7) : BG_TABLE_ALT;
+                if (kind != ButtonKind.PRIMARY) {
+                    stroke = BORDER_LIGHT;
+                }
+            } else if (kind == ButtonKind.PRIMARY) {
+                fill = pressed ? new Color(0x0F2A26) : (hovered ? ACCENT_HOVER : ACCENT);
+            } else if (kind == ButtonKind.DANGER) {
+                fill = pressed ? new Color(0xF5D9D0) : (hovered ? new Color(0xFCEEE9) : BG_PANEL);
+                stroke = BORDER_FOCUS;
+            } else {
+                fill = pressed ? SELECTION_BG : (hovered ? ACCENT_LIGHT : BG_PANEL);
+                stroke = hovered ? ACCENT : BORDER_LIGHT;
             }
+
+            g2.setColor(fill);
+            g2.fillRoundRect(1, 1, w - 2, h - 2, ARC, ARC);
+
+            if (stroke != null) {
+                g2.setColor(stroke);
+                g2.setStroke(new BasicStroke(1.2f));
+                g2.drawRoundRect(1, 1, w - 3, h - 3, ARC, ARC);
+            }
+
+            if (isFocusOwner()) {
+                g2.setColor(kind == ButtonKind.PRIMARY ? FOCUS_HAZE : BORDER_FOCUS);
+                g2.setStroke(new BasicStroke(1.8f));
+                g2.drawRoundRect(3, 3, w - 7, h - 7, Math.max(4, ARC - 2), Math.max(4, ARC - 2));
+            }
+            g2.dispose();
+
+            super.paintComponent(g);
         }
     }
 
@@ -246,6 +276,7 @@ public class AppTheme {
         // Reserve the same two-line height even on screens with just a title.
         JLabel caption = subtitle == null ? new JLabel(" ") : subtitle;
         caption.setFont(FONT_RTL.deriveFont(14f));
+        caption.setForeground(TEXT_SECONDARY);
         caption.setHorizontalAlignment(SwingConstants.LEFT);
         labels.add(title, BorderLayout.CENTER);
         if (subtitle != null) labels.add(caption, BorderLayout.SOUTH);
@@ -289,7 +320,7 @@ public class AppTheme {
     public static JLabel subheadingLabel(String text) {
         JLabel lbl = scriptLabel(text);
         lbl.setFont(usesArabicScript(text) ? FONT_RTL.deriveFont(Font.BOLD) : FONT_SUBTITLE);
-        lbl.setForeground(TEXT_SECONDARY);
+        lbl.setForeground(TEXT_PRIMARY);
         return lbl;
     }
 
@@ -322,10 +353,77 @@ public class AppTheme {
         });
     }
 
-    /** Style a JScrollPane to look clean. */
+    /** Style a JScrollPane to look clean with slim scrollbars and smooth scrolling. */
     public static void styleScrollPane(JScrollPane sp) {
-        sp.setBorder(BorderFactory.createLineBorder(BORDER_LIGHT, 1));
+        sp.setBorder(BorderFactory.createEmptyBorder());
         sp.getViewport().setBackground(BG_LIST);
+        applySlimScrollBars(sp);
+    }
+
+    /** Apply slim, unobtrusive scrollbars and smooth wheel speed to any JScrollPane. */
+    public static void applySlimScrollBars(JScrollPane sp) {
+        if (sp == null) {
+            return;
+        }
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        sp.getHorizontalScrollBar().setUnitIncrement(16);
+        sp.getVerticalScrollBar().setUI(new SlimScrollBarUI());
+        sp.getHorizontalScrollBar().setUI(new SlimScrollBarUI());
+    }
+
+    private static final class SlimScrollBarUI extends javax.swing.plaf.basic.BasicScrollBarUI {
+        @Override
+        protected void configureScrollBarColors() {
+            thumbColor = BORDER_LIGHT;
+            thumbDarkShadowColor = BORDER_LIGHT;
+            thumbHighlightColor = BORDER_LIGHT;
+            thumbLightShadowColor = BORDER_LIGHT;
+            trackColor = BG_PAGE;
+        }
+
+        @Override
+        protected JButton createDecreaseButton(int orientation) {
+            return zeroButton();
+        }
+
+        @Override
+        protected JButton createIncreaseButton(int orientation) {
+            return zeroButton();
+        }
+
+        private JButton zeroButton() {
+            JButton btn = new JButton();
+            btn.setPreferredSize(new Dimension(0, 0));
+            btn.setMinimumSize(new Dimension(0, 0));
+            btn.setMaximumSize(new Dimension(0, 0));
+            return btn;
+        }
+
+        @Override
+        public Dimension getPreferredSize(JComponent c) {
+            return (scrollbar.getOrientation() == JScrollBar.VERTICAL)
+                    ? new Dimension(8, super.getPreferredSize(c).height)
+                    : new Dimension(super.getPreferredSize(c).width, 8);
+        }
+
+        @Override
+        protected void paintTrack(Graphics g, JComponent c, Rectangle trackBounds) {
+            g.setColor(BG_PAGE);
+            g.fillRect(trackBounds.x, trackBounds.y, trackBounds.width, trackBounds.height);
+        }
+
+        @Override
+        protected void paintThumb(Graphics g, JComponent c, Rectangle thumbBounds) {
+            if (thumbBounds.isEmpty() || !scrollbar.isEnabled()) {
+                return;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(isDragging || isThumbRollover() ? TEXT_SECONDARY : BORDER_LIGHT);
+            g2.fillRoundRect(thumbBounds.x + 1, thumbBounds.y + 1,
+                    Math.max(2, thumbBounds.width - 2), Math.max(2, thumbBounds.height - 2), 6, 6);
+            g2.dispose();
+        }
     }
 
     /** Style a JTable to match the theme. */
