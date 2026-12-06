@@ -16,7 +16,7 @@ import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
 
-import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.patterns.observer.ChapterSnapshot;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.ValidationResult;
@@ -26,7 +26,6 @@ import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ComponentType;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
-import com.persianlearning.presentation.view.ChapterContentController;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -45,7 +44,7 @@ public class ChapterContentView implements Observer {
     }
 
     private IBusinessFacade businessFacade;
-    private ChapterContentController controller;
+    private ChapterContentActions controller;
     private JFrame frame;
     private JPanel mainPanel;
     private JLabel chapterLabel;
@@ -278,7 +277,7 @@ public class ChapterContentView implements Observer {
      * In the unified 3-layered architecture, use {@link #setBusinessFacade(IBusinessFacade)}.
      */
     @Deprecated
-    public void setController(ChapterContentController controller) {
+    public void setController(ChapterContentActions controller) {
         this.controller = controller;
     }
 
@@ -502,8 +501,8 @@ public class ChapterContentView implements Observer {
     @Override
     public void update(Observable subject) {
         javax.swing.SwingUtilities.invokeLater(() -> {
-            if (subject instanceof ChapterBO) {
-                applyChapterNotice((ChapterBO) subject);
+            if (subject instanceof ChapterSnapshot) {
+                applyChapterNotice((ChapterSnapshot) subject);
                 return;
             }
             if (chapterId != null && businessFacade != null) {
@@ -514,7 +513,7 @@ public class ChapterContentView implements Observer {
         });
     }
 
-    private void applyChapterNotice(ChapterBO source) {
+    private void applyChapterNotice(ChapterSnapshot source) {
         List<Chapter> chapters = source.currentChapters();
         String keep = chapterId;
         suppressChapterChoice = true;

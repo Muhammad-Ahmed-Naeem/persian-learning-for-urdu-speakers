@@ -16,7 +16,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
-import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.patterns.observer.ChapterSnapshot;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.ValidationResult;
@@ -25,7 +25,6 @@ import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
-import com.persianlearning.presentation.view.GlossaryController;
 
 import java.awt.BorderLayout;
 import java.awt.ComponentOrientation;
@@ -45,7 +44,7 @@ public class GlossaryView implements Observer {
     }
 
     private IBusinessFacade businessFacade;
-    private GlossaryController controller;
+    private GlossaryActions controller;
 
     private JFrame frame;
     private JPanel mainPanel;
@@ -80,7 +79,7 @@ public class GlossaryView implements Observer {
      * In the unified 3-layered architecture, use {@link #setBusinessFacade(IBusinessFacade)}.
      */
     @Deprecated
-    public void setController(GlossaryController controller) {
+    public void setController(GlossaryActions controller) {
         this.controller = controller;
     }
 
@@ -147,7 +146,7 @@ public class GlossaryView implements Observer {
         if (onWorkspaceClose == null) {
             try {
                 displayGlossary(businessFacade.getGlossaryEntries(id));
-            } catch (com.persianlearning.dal.exception.DataAccessException failure) {
+            } catch (com.persianlearning.business.exception.StorageFailureException failure) {
                 showLoadFailure();
             }
             return;
@@ -611,8 +610,8 @@ public class GlossaryView implements Observer {
             javax.swing.SwingUtilities.invokeLater(() -> update(subject));
             return;
         }
-        if (subject instanceof ChapterBO) {
-            displayChapters(((ChapterBO) subject).currentChapters());
+        if (subject instanceof ChapterSnapshot) {
+            displayChapters(((ChapterSnapshot) subject).currentChapters());
             return;
         }
         String chapterId = getSelectedChapterId();

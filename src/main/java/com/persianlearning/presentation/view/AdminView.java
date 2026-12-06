@@ -7,7 +7,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
-import com.persianlearning.business.bo.ChapterBO;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterDTO;
@@ -34,7 +33,6 @@ public class AdminView implements Observer {
     private ExerciseManagementView exerciseManagementView;
     private LearnerChapterView learnerChapterView;
     private IBusinessFacade businessFacade;
-    private ChapterBO chapterBO;
 
     public AdminView() {
         initUI();
@@ -113,15 +111,6 @@ public class AdminView implements Observer {
         updateContentButtonState();
     }
 
-    /**
-     * @deprecated Kept for backward compatibility with legacy tests.
-     * Use {@link #setBusinessFacade(IBusinessFacade)} instead.
-     */
-    @Deprecated
-    public void setChapterBO(ChapterBO chapterBO) {
-        this.chapterBO = chapterBO;
-        updateContentButtonState();
-    }
 
     public void setChapterView(ChapterView chapterView) {
         this.chapterView = chapterView;
@@ -158,7 +147,7 @@ public class AdminView implements Observer {
     }
 
     private void updateContentButtonState() {
-        contentButton.setEnabled(contentView != null && (businessFacade != null || chapterBO != null));
+        contentButton.setEnabled(contentView != null && businessFacade != null);
     }
 
     public void showMainMenu() {

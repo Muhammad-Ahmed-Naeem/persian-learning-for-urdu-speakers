@@ -19,7 +19,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.ListSelectionModel;
 
-import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.patterns.observer.ChapterSnapshot;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.ScreenContext;
 import com.persianlearning.business.validation.ValidationResult;
@@ -27,7 +27,6 @@ import com.persianlearning.dto.Chapter;
 import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
-import com.persianlearning.presentation.view.ChapterController;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -46,7 +45,7 @@ public class ChapterView implements Observer {
     }
 
     private IBusinessFacade businessFacade;
-    private ChapterController controller;
+    private ChapterActions controller;
 
     private JFrame frame;
     private JPanel mainPanel;
@@ -543,7 +542,7 @@ public class ChapterView implements Observer {
         this.businessFacade = businessFacade;
     }
 
-    public void setController(ChapterController controller) {
+    public void setController(ChapterActions controller) {
         this.controller = controller;
     }
 
@@ -558,8 +557,8 @@ public class ChapterView implements Observer {
     // Pull-style Observer update method
     @Override
     public void update(Observable subject) {
-        if (subject instanceof ChapterBO) {
-            displayChapterList(((ChapterBO) subject).currentChapterDTOs());
+        if (subject instanceof ChapterSnapshot) {
+            displayChapterList(((ChapterSnapshot) subject).currentChapterDTOs());
         }
     }
 

@@ -16,7 +16,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
-import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.patterns.observer.ChapterSnapshot;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.business.state.StructureContext;
 import com.persianlearning.business.validation.ValidationResult;
@@ -26,7 +26,6 @@ import com.persianlearning.dto.ChapterComponent;
 import com.persianlearning.dto.ComponentType;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
-import com.persianlearning.presentation.view.ChapterStructureController;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -55,7 +54,7 @@ public class ChapterStructureView implements Observer {
     }
 
     private IBusinessFacade businessFacade;
-    private ChapterStructureController controller;
+    private ChapterStructureActions controller;
     private JFrame frame;
     private JPanel editorPanel;
     private JLabel chapterLabel;
@@ -103,7 +102,7 @@ public class ChapterStructureView implements Observer {
      * In the unified 3-layered architecture, use {@link #setBusinessFacade(IBusinessFacade)}.
      */
     @Deprecated
-    public void setController(ChapterStructureController controller) {
+    public void setController(ChapterStructureActions controller) {
         runOnEdt(() -> {
             this.controller = Objects.requireNonNull(controller, "Structure controller is required.");
             if (editorPanel != null) {
@@ -532,7 +531,7 @@ public class ChapterStructureView implements Observer {
             return;
         }
         IBusinessFacade activeFacade = businessFacade;
-        ChapterStructureController activeController = controller;
+        ChapterStructureActions activeController = controller;
         runTask("Loading chapter structure...", () -> {
             if (activeFacade != null) {
                 try {
@@ -569,7 +568,7 @@ public class ChapterStructureView implements Observer {
             return;
         }
         IBusinessFacade activeFacade = businessFacade;
-        ChapterStructureController activeController = controller;
+        ChapterStructureActions activeController = controller;
         runTask("Saving chapter structure...", () -> {
             if (activeFacade != null) {
                 ValidationResult result;
@@ -842,7 +841,7 @@ public class ChapterStructureView implements Observer {
         openForChapter(selected.getChapterId(), selected.getTitle());
     }
 
-    private void applyChapterNotice(ChapterBO source) {
+    private void applyChapterNotice(ChapterSnapshot source) {
         ensureEditor();
         knownChapters.clear();
         knownChapters.addAll(source.currentChapters());
@@ -874,8 +873,8 @@ public class ChapterStructureView implements Observer {
     @Override
     public void update(Observable subject) {
         javax.swing.SwingUtilities.invokeLater(() -> {
-            if (subject instanceof ChapterBO) {
-                applyChapterNotice((ChapterBO) subject);
+            if (subject instanceof ChapterSnapshot) {
+                applyChapterNotice((ChapterSnapshot) subject);
                 return;
             }
             loadChapter();

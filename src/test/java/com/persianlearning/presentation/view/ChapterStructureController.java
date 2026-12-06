@@ -18,7 +18,7 @@ import com.persianlearning.presentation.view.ChapterStructureView;
  * point from the Presentation Layer into the Business Logic Layer.
  */
 @Deprecated
-public class ChapterStructureController {
+public class ChapterStructureController implements ChapterStructureActions {
     private final ChapterStructureBO structureBO;
     private final ChapterStructureView view;
 

@@ -24,7 +24,7 @@ import com.persianlearning.business.exception.InvalidDisplayOrderException;
 import com.persianlearning.business.exception.QuestionNotFoundException;
 import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.validation.ValidationResult;
-import com.persianlearning.dal.exception.DataAccessException;
+import com.persianlearning.business.exception.StorageFailureException;
 import com.persianlearning.dto.GlossaryEntry;
 import com.persianlearning.dto.MatchingPair;
 import com.persianlearning.dto.QuestionDTO;
@@ -664,7 +664,7 @@ public class VocabularyMatchingView implements Observer {
                 || exception instanceof QuestionNotFoundException
                 || exception instanceof DeletionNotConfirmedException
                 || exception instanceof InvalidDisplayOrderException
-                || exception instanceof DataAccessException) {
+                || exception instanceof StorageFailureException) {
             show(exception.getMessage());
             return;
         }
