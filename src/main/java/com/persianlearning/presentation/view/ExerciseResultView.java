@@ -170,8 +170,11 @@ public class ExerciseResultView implements Observer {
         indexTitle.setForeground(AppTheme.TEXT_ON_ACCENT);
         indexTitle.setHorizontalAlignment(JLabel.RIGHT);
         index.add(indexTitle, BorderLayout.NORTH);
-        JScrollPane questions = new JScrollPane(resultsTable);
+        JScrollPane questions = new JScrollPane(resultsTable,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         questions.getViewport().setBackground(AppTheme.BG_PANEL);
+        AppTheme.applySlimScrollBars(questions);
         index.add(questions, BorderLayout.CENTER);
         index.setMinimumSize(new Dimension(185, 100));
 
@@ -195,7 +198,7 @@ public class ExerciseResultView implements Observer {
             frame = new JFrame("فارسی کی پہلی کتاب - نتائج مشق (Exercise Results)");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.setMinimumSize(new Dimension(720, 480));
-            frame.setSize(1020, 640);
+            frame.setSize(1180, 760);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
             frame.addWindowListener(new WindowAdapter() {
@@ -263,7 +266,8 @@ public class ExerciseResultView implements Observer {
             block.add(caption, BorderLayout.NORTH);
             JScrollPane scroll = new JScrollPane(area, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                     JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-            scroll.setBorder(AppTheme.panelBorder());
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            AppTheme.applySlimScrollBars(scroll);
             block.add(scroll, BorderLayout.CENTER);
             if (area == learnerAnswer) {
                 unansweredHint.setForeground(new Color(0x654459));
