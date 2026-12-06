@@ -500,18 +500,44 @@ public class LearnerChapterView implements Observer {
 
     private void flipForward() {
         if ((currentSpreadIndex + 1) * 2 < bookPages.size()) {
+            java.awt.image.BufferedImage oldLeft = captureSlot(leftBookSlot);
+            java.awt.image.BufferedImage oldRight = captureSlot(rightBookSlot);
             currentSpreadIndex++;
-            bookSpreadPanel.animateFlip(true);
             renderBookSpread();
+            bookSpreadPanel.doLayout();
+            leftBookSlot.doLayout();
+            rightBookSlot.doLayout();
+            java.awt.image.BufferedImage newLeft = captureSlot(leftBookSlot);
+            java.awt.image.BufferedImage newRight = captureSlot(rightBookSlot);
+            bookSpreadPanel.animateFlip(true, oldLeft, oldRight, newLeft, newRight);
         }
     }
 
     private void flipBackward() {
         if (currentSpreadIndex > 0) {
+            java.awt.image.BufferedImage oldLeft = captureSlot(leftBookSlot);
+            java.awt.image.BufferedImage oldRight = captureSlot(rightBookSlot);
             currentSpreadIndex--;
-            bookSpreadPanel.animateFlip(false);
             renderBookSpread();
+            bookSpreadPanel.doLayout();
+            leftBookSlot.doLayout();
+            rightBookSlot.doLayout();
+            java.awt.image.BufferedImage newLeft = captureSlot(leftBookSlot);
+            java.awt.image.BufferedImage newRight = captureSlot(rightBookSlot);
+            bookSpreadPanel.animateFlip(false, oldLeft, oldRight, newLeft, newRight);
         }
+    }
+
+    private static java.awt.image.BufferedImage captureSlot(JPanel slot) {
+        if (GraphicsEnvironment.isHeadless() || slot == null || slot.getWidth() <= 0 || slot.getHeight() <= 0) {
+            return null;
+        }
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(
+                slot.getWidth(), slot.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g2 = img.createGraphics();
+        slot.paint(g2);
+        g2.dispose();
+        return img;
     }
 
     private void renderBookSpread() {
@@ -600,6 +626,10 @@ public class LearnerChapterView implements Observer {
         private float flipProgress = 0f;
         private boolean flipForwardDir = true;
         private javax.swing.Timer flipTimer;
+        private java.awt.image.BufferedImage oldLeftImg;
+        private java.awt.image.BufferedImage oldRightImg;
+        private java.awt.image.BufferedImage newLeftImg;
+        private java.awt.image.BufferedImage newRightImg;
 
         BookSpreadPanel(JPanel leftSlot, JPanel rightSlot) {
             super(new java.awt.GridLayout(1, 2, 0, 0));
@@ -609,19 +639,31 @@ public class LearnerChapterView implements Observer {
             add(rightSlot);
         }
 
-        void animateFlip(boolean forward) {
-            if (GraphicsEnvironment.isHeadless()) {
+        void animateFlip(boolean forward,
+                         java.awt.image.BufferedImage oldLeft,
+                         java.awt.image.BufferedImage oldRight,
+                         java.awt.image.BufferedImage newLeft,
+                         java.awt.image.BufferedImage newRight) {
+            if (GraphicsEnvironment.isHeadless() || oldLeft == null || oldRight == null || newLeft == null || newRight == null) {
                 return;
             }
             if (flipTimer != null && flipTimer.isRunning()) {
                 flipTimer.stop();
             }
             this.flipForwardDir = forward;
-            this.flipProgress = 0.04f;
-            flipTimer = new javax.swing.Timer(22, e -> {
-                flipProgress += 0.065f;
+            this.oldLeftImg = oldLeft;
+            this.oldRightImg = oldRight;
+            this.newLeftImg = newLeft;
+            this.newRightImg = newRight;
+            this.flipProgress = 0.02f;
+            flipTimer = new javax.swing.Timer(16, e -> {
+                flipProgress += 0.045f;
                 if (flipProgress >= 1f) {
                     flipProgress = 0f;
+                    oldLeftImg = null;
+                    oldRightImg = null;
+                    newLeftImg = null;
+                    newRightImg = null;
                     ((javax.swing.Timer) e.getSource()).stop();
                 }
                 repaint();
@@ -633,8 +675,95 @@ public class LearnerChapterView implements Observer {
         protected void paintChildren(Graphics g) {
             super.paintChildren(g);
             java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-            int midX = getWidth() / 2;
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                    java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            int w = getWidth();
             int h = getHeight();
+            int midX = w / 2;
+
+            // Realistic 3D-perspective page-turn animation using actual page snapshots
+            if (flipProgress > 0f && flipProgress < 1f && oldLeftImg != null) {
+                int halfW = Math.max(1, midX);
+                if (flipForwardDir) {
+                    // RTL forward: left page lifts and turns over spine onto the right side
+                    g2.drawImage(newLeftImg, 0, 0, midX, h, null);
+                    g2.drawImage(oldRightImg, midX, 0, w - midX, h, null);
+
+                    if (flipProgress < 0.5f) {
+                        double angle = flipProgress * Math.PI;
+                        int leafW = Math.max(2, (int) Math.round(halfW * Math.cos(angle)));
+                        int leafX = midX - leafW;
+                        // Shadow cast on newly revealed left page
+                        int shadowAlpha = (int) (75 * Math.sin(angle));
+                        g2.setPaint(new java.awt.GradientPaint(
+                                Math.max(0, leafX - 28), 0, new java.awt.Color(0, 0, 0, 0),
+                                leafX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha)));
+                        g2.fillRect(Math.max(0, leafX - 28), 0, 28, h);
+
+                        g2.drawImage(oldLeftImg, leafX, 0, leafW, h, null);
+                        // Subtle warm paper shading as leaf tilts up
+                        int shade = (int) (45 * Math.sin(angle));
+                        g2.setColor(new java.awt.Color(0xD8, 0xCE, 0xB8, shade));
+                        g2.fillRect(leafX, 0, leafW, h);
+                        g2.setColor(new java.awt.Color(0x8A, 0x82, 0x72, 110));
+                        g2.drawLine(leafX, 0, leafX, h);
+                    } else {
+                        double angle = (1.0 - flipProgress) * Math.PI;
+                        int leafW = Math.max(2, (int) Math.round((w - midX) * Math.cos(angle)));
+                        int leafRight = midX + leafW;
+                        int shadowAlpha = (int) (75 * Math.sin(angle));
+                        g2.setPaint(new java.awt.GradientPaint(
+                                leafRight, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha),
+                                Math.min(w, leafRight + 28), 0, new java.awt.Color(0, 0, 0, 0)));
+                        g2.fillRect(leafRight, 0, Math.min(28, w - leafRight), h);
+
+                        g2.drawImage(newRightImg, midX, 0, leafW, h, null);
+                        int shade = (int) (38 * Math.sin(angle));
+                        g2.setColor(new java.awt.Color(0xFF, 0xFD, 0xF7, shade));
+                        g2.fillRect(midX, 0, leafW, h);
+                        g2.setColor(new java.awt.Color(0x8A, 0x82, 0x72, 110));
+                        g2.drawLine(leafRight, 0, leafRight, h);
+                    }
+                } else {
+                    // RTL backward: right page lifts and turns over spine onto the left side
+                    g2.drawImage(oldLeftImg, 0, 0, midX, h, null);
+                    g2.drawImage(newRightImg, midX, 0, w - midX, h, null);
+
+                    if (flipProgress < 0.5f) {
+                        double angle = flipProgress * Math.PI;
+                        int leafW = Math.max(2, (int) Math.round((w - midX) * Math.cos(angle)));
+                        int leafRight = midX + leafW;
+                        int shadowAlpha = (int) (75 * Math.sin(angle));
+                        g2.setPaint(new java.awt.GradientPaint(
+                                leafRight, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha),
+                                Math.min(w, leafRight + 28), 0, new java.awt.Color(0, 0, 0, 0)));
+                        g2.fillRect(leafRight, 0, Math.min(28, w - leafRight), h);
+
+                        g2.drawImage(oldRightImg, midX, 0, leafW, h, null);
+                        int shade = (int) (45 * Math.sin(angle));
+                        g2.setColor(new java.awt.Color(0xD8, 0xCE, 0xB8, shade));
+                        g2.fillRect(midX, 0, leafW, h);
+                        g2.setColor(new java.awt.Color(0x8A, 0x82, 0x72, 110));
+                        g2.drawLine(leafRight, 0, leafRight, h);
+                    } else {
+                        double angle = (1.0 - flipProgress) * Math.PI;
+                        int leafW = Math.max(2, (int) Math.round(halfW * Math.cos(angle)));
+                        int leafX = midX - leafW;
+                        int shadowAlpha = (int) (75 * Math.sin(angle));
+                        g2.setPaint(new java.awt.GradientPaint(
+                                Math.max(0, leafX - 28), 0, new java.awt.Color(0, 0, 0, 0),
+                                leafX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha)));
+                        g2.fillRect(Math.max(0, leafX - 28), 0, 28, h);
+
+                        g2.drawImage(newLeftImg, leafX, 0, leafW, h, null);
+                        int shade = (int) (38 * Math.sin(angle));
+                        g2.setColor(new java.awt.Color(0xFF, 0xFD, 0xF7, shade));
+                        g2.fillRect(leafX, 0, leafW, h);
+                        g2.setColor(new java.awt.Color(0x8A, 0x82, 0x72, 110));
+                        g2.drawLine(leafX, 0, leafX, h);
+                    }
+                }
+            }
 
             // Crisp visible center book spine line + subtle inner crease shadow
             java.awt.GradientPaint leftShadow = new java.awt.GradientPaint(
@@ -652,16 +781,6 @@ public class LearnerChapterView implements Observer {
             g2.setColor(AppTheme.ACCENT);
             g2.setStroke(new java.awt.BasicStroke(2f));
             g2.drawLine(midX, 0, midX, h);
-
-            // Smooth page-turn sweep animation
-            if (flipProgress > 0f && flipProgress < 1f) {
-                int sweepX = flipForwardDir
-                        ? (int) (midX - flipProgress * midX)
-                        : (int) (midX + flipProgress * midX);
-                int alpha = (int) (52 * (1f - flipProgress));
-                g2.setColor(new java.awt.Color(0x17, 0x3C, 0x37, Math.max(0, alpha)));
-                g2.fillRect(Math.max(0, sweepX - 28), 0, 56, h);
-            }
             g2.dispose();
         }
     }
