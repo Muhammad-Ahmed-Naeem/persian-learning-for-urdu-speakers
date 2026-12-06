@@ -213,7 +213,9 @@ public class ChapterView implements Observer {
             }
         });
 
-        JScrollPane listScroll = new JScrollPane(chapterList);
+        JScrollPane listScroll = new JScrollPane(chapterList,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         AppTheme.styleScrollPane(listScroll);
 
         JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
@@ -228,7 +230,7 @@ public class ChapterView implements Observer {
         centerPanel.add(refreshButton, BorderLayout.SOUTH);
 
         chapterList.getAccessibleContext().setAccessibleName("Chapters");
-        centerPanel.setPreferredSize(new Dimension(250, 320));
+        centerPanel.setPreferredSize(new Dimension(205, 320));
         centerPanel.setMinimumSize(new Dimension(130, 160));
 
         chapterHeading = AppTheme.headingLabel("Chapter overview");
@@ -295,7 +297,7 @@ public class ChapterView implements Observer {
                 }
             });
             frame.setMinimumSize(new Dimension(760, 440));
-            frame.setSize(1000, 620);
+            frame.setSize(1240, 800);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }
@@ -482,8 +484,13 @@ public class ChapterView implements Observer {
     }
 
     static JScrollPane scrollableEditor(JPanel editor) {
-        JScrollPane scroll = new JScrollPane(editor);
+        JPanel viewportHost = new ViewportFillingPanel(editor);
+        JScrollPane scroll = new JScrollPane(viewportHost,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(null);
+        scroll.getViewport().setBackground(AppTheme.BG_PAGE);
+        AppTheme.applySlimScrollBars(scroll);
         KeyboardFocusManager keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager();
         PropertyChangeListener revealFocus = event -> {
             Component focus = (Component) event.getNewValue();
@@ -497,6 +504,42 @@ public class ChapterView implements Observer {
             else keyboard.removePropertyChangeListener("focusOwner", revealFocus);
         });
         return scroll;
+    }
+
+    private static final class ViewportFillingPanel extends JPanel implements javax.swing.Scrollable {
+        private final JPanel content;
+
+        ViewportFillingPanel(JPanel content) {
+            super(new BorderLayout());
+            setOpaque(false);
+            this.content = content;
+            add(content, BorderLayout.CENTER);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 24;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return Math.max(24, visibleRect.height - 24);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() == null || getParent().getHeight() >= content.getMinimumSize().height;
+        }
     }
 
     private void finishTab(JPanel tab) {

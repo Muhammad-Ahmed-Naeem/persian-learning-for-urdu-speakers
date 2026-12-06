@@ -175,7 +175,7 @@ public class ExerciseAttemptView {
         questionHeaderBox.setOpaque(false);
         questionHeaderBox.add(questionTypeLabel, BorderLayout.EAST);
         questionHeaderBox.add(questionIndexLabel, BorderLayout.WEST);
-        promptArea = readingArea("سوال", 2);
+        promptArea = readingArea("سوال", 3);
         promptArea.setName("exercise.prompt");
         promptArea.setFont(AppTheme.FONT_RTL.deriveFont(21f));
         questionHeaderBox.add(scrollText(promptArea), BorderLayout.SOUTH);
@@ -192,7 +192,11 @@ public class ExerciseAttemptView {
         initTranslationPanel();
         initTypingPanel();
 
-        inputCardPanel.add(new JScrollPane(mcqPanel), ExerciseType.MULTIPLE_CHOICE.name());
+        JScrollPane mcqScroll = new JScrollPane(mcqPanel,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        AppTheme.styleScrollPane(mcqScroll);
+        inputCardPanel.add(mcqScroll, ExerciseType.MULTIPLE_CHOICE.name());
         inputCardPanel.add(matchingPanel, ExerciseType.VOCABULARY_MATCHING.name());
         inputCardPanel.add(completionPanel, ExerciseType.SENTENCE_COMPLETION.name());
         inputCardPanel.add(translationPanel, ExerciseType.TRANSLATION.name());
@@ -255,7 +259,7 @@ public class ExerciseAttemptView {
                 }
             });
             frame.setMinimumSize(new Dimension(720, 480));
-            frame.setSize(1020, 680);
+            frame.setSize(1220, 780);
             frame.setLocationRelativeTo(null);
         }
     }
@@ -279,9 +283,12 @@ public class ExerciseAttemptView {
         questionList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) navigateTo(questionList.getSelectedIndex());
         });
-        JScrollPane scroll = new JScrollPane(questionList);
+        JScrollPane scroll = new JScrollPane(questionList,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(null);
-        scroll.setPreferredSize(new Dimension(162, 200));
+        AppTheme.applySlimScrollBars(scroll);
+        scroll.setPreferredSize(new Dimension(180, 200));
         index.add(scroll, BorderLayout.CENTER);
         return index;
     }
@@ -344,6 +351,7 @@ public class ExerciseAttemptView {
         JScrollPane scroll = new JScrollPane(area, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(null);
+        AppTheme.applySlimScrollBars(scroll);
         return scroll;
     }
 
@@ -351,6 +359,7 @@ public class ExerciseAttemptView {
         mcqPanel = new JPanel();
         mcqPanel.setLayout(new BoxLayout(mcqPanel, BoxLayout.Y_AXIS));
         mcqPanel.setBackground(AppTheme.BG_PANEL);
+        mcqPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
         mcqRadioButtons = new ArrayList<>();
     }
 
@@ -634,7 +643,11 @@ public class ExerciseAttemptView {
                 matchingCombos.add(combo);
                 grid.add(combo);
             }
-            matchingPanel.add(new JScrollPane(grid), BorderLayout.CENTER);
+            JScrollPane matchingScroll = new JScrollPane(grid,
+                    JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                    JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            AppTheme.styleScrollPane(matchingScroll);
+            matchingPanel.add(matchingScroll, BorderLayout.CENTER);
             matchingPanel.revalidate();
             matchingPanel.repaint();
             inputCardLayout.show(inputCardPanel, ExerciseType.VOCABULARY_MATCHING.name());

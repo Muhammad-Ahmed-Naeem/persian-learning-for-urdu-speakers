@@ -43,43 +43,42 @@ public class RoleSelectionView {
         page.setOpaque(false);
         mainPanel.add(page);
 
-        JPanel masthead = new JPanel(new BorderLayout(0, 3));
+        JPanel masthead = new JPanel(new BorderLayout(0, 6));
         masthead.setOpaque(false);
         JLabel title = AppTheme.headingLabel("فارسی کی پہلی کتاب");
         title.setHorizontalAlignment(JLabel.CENTER);
-        title.setFont(AppTheme.FONT_URDU_HEADING.deriveFont(32f));
+        title.setFont(AppTheme.FONT_URDU_HEADING.deriveFont(34f));
         masthead.add(title, BorderLayout.CENTER);
-        JLabel subtitle = AppTheme.captionLabel("Persian for Urdu speakers");
+        JLabel subtitle = AppTheme.captionLabel("Persian Learning for Urdu Speakers");
         subtitle.setHorizontalAlignment(JLabel.CENTER);
         masthead.add(subtitle, BorderLayout.SOUTH);
         page.add(masthead, BorderLayout.NORTH);
 
-        JPanel choices = new JPanel(new GridLayout(1, 2, 32, 0));
+        JPanel choices = new JPanel(new GridLayout(1, 2, 24, 0));
         choices.setOpaque(false);
-        choices.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_LIGHT),
-                BorderFactory.createEmptyBorder(22, 0, 0, 0)));
-        choices.add(portalChoice("طالب علم", "Read lessons and practise Persian.",
-                AppTheme.primaryButton("Learner portal"), 'L', e -> openLearnerPortal()));
-        choices.add(portalChoice("منتظم", "Manage lessons and exercises.",
-                AppTheme.secondaryButton("Admin workspace"), 'A', e -> openAdminPortal()));
+        choices.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 0));
+        choices.add(portalChoice("طالب علم", "اسباق پڑھیں اور مشق کریں",
+                AppTheme.primaryButton("طالب علم پورٹل"), 'L', e -> openLearnerPortal()));
+        choices.add(portalChoice("منتظم", "اسباق، فرہنگ اور مشقیں ترتیب دیں",
+                AppTheme.secondaryButton("منتظم ڈیش بورڈ"), 'A', e -> openAdminPortal()));
         page.add(choices, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("فارسی کی پہلی کتاب - Select Portal");
+            frame = new JFrame("فارسی کی پہلی کتاب");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setContentPane(mainPanel);
             frame.pack();
             frame.setMinimumSize(frame.getSize());
-            frame.setSize(Math.max(600, frame.getWidth()), Math.max(340, frame.getHeight()));
+            frame.setSize(Math.max(700, frame.getWidth()), Math.max(400, frame.getHeight()));
             frame.setLocationRelativeTo(null);
         }
     }
 
     private JPanel portalChoice(String urduRole, String description, JButton action, char mnemonic,
                                 ActionListener openPortal) {
-        JPanel choice = new JPanel(new BorderLayout(0, 11));
-        choice.setOpaque(false);
+        JPanel choice = new JPanel(new BorderLayout(0, 14));
+        choice.setBackground(AppTheme.BG_PANEL);
+        choice.setBorder(BorderFactory.createEmptyBorder(24, 26, 24, 26));
         JLabel role = AppTheme.subheadingLabel(urduRole);
         role.setFont(AppTheme.FONT_RTL.deriveFont(Font.BOLD, 21f));
         role.setHorizontalAlignment(JLabel.CENTER);

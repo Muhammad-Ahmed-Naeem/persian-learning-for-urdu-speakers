@@ -141,7 +141,10 @@ public class PersianTypingView implements Observer {
         questionsTable.getColumnModel().getColumn(3).setPreferredWidth(130);
         questionsTable.getColumnModel().getColumn(4).setPreferredWidth(45);
 
-        JScrollPane tableScroll = new JScrollPane(questionsTable);
+        JScrollPane tableScroll = new JScrollPane(questionsTable,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        AppTheme.styleScrollPane(tableScroll);
         leftPanel.add(tableScroll, BorderLayout.CENTER);
 
         JPanel leftButtonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
@@ -225,8 +228,11 @@ public class PersianTypingView implements Observer {
             }
         });
         alternativesTable.getColumnModel().getColumn(0).setMaxWidth(60);
-        JScrollPane altsScroll = new JScrollPane(alternativesTable);
-        altsScroll.setPreferredSize(new Dimension(380, 110));
+        JScrollPane altsScroll = new JScrollPane(alternativesTable,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        AppTheme.styleScrollPane(altsScroll);
+        altsScroll.setPreferredSize(new Dimension(380, 74));
         altsScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(altsScroll);
         formFields.add(Box.createVerticalStrut(6));

@@ -280,7 +280,6 @@ public class ChapterStructureView implements Observer {
 
         editorPanel = new JPanel(new BorderLayout(14, 16));
         editorPanel.setBackground(AppTheme.BG_PAGE);
-        editorPanel.setPreferredSize(new Dimension(900, 560));
  
         JLabel titleLbl = new JLabel("Configure Chapter Structure");
         titleLbl.setFont(AppTheme.FONT_TITLE);
