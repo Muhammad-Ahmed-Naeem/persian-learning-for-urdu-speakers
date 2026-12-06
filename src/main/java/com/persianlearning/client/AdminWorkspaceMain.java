@@ -8,7 +8,7 @@ import javax.swing.SwingUtilities;
 public final class AdminWorkspaceMain {
     public static void main(String[] args) {
         try {
-            RmiClientGateway gateway = new RmiClientGateway(ClientConfig.load());
+            ClientGateway gateway = new RmiClientGateway(ClientConfig.load());
             SwingUtilities.invokeLater(() -> {
                 ChapterView workspace = new ChapterView();
                 workspace.setOnBack(() -> workspace.setVisible(false));

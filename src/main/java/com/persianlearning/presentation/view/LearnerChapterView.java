@@ -57,7 +57,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import com.persianlearning.client.RemoteTaskRunner;
 import com.persianlearning.client.ConnectionStatusPanel;
-import com.persianlearning.client.RmiClientGateway;
+import com.persianlearning.client.ClientGateway;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -149,7 +149,7 @@ public class LearnerChapterView implements Observer {
         initUI();
     }
 
-    public void openRemoteLibrary(RmiClientGateway gateway) {
+    public void openRemoteLibrary(ClientGateway gateway) {
         if (remoteTasks != null) {
             showAllChapters();
             return;
@@ -157,11 +157,11 @@ public class LearnerChapterView implements Observer {
         openRemoteLibrary(gateway, new ExerciseAttemptView());
     }
 
-    void openRemoteLibrary(RmiClientGateway gateway, ExerciseAttemptView exercise) {
+    void openRemoteLibrary(ClientGateway gateway, ExerciseAttemptView exercise) {
         openRemoteLibrary(gateway, exercise, new ExerciseResultView());
     }
 
-    void openRemoteLibrary(RmiClientGateway gateway, ExerciseAttemptView exercise, ExerciseResultView results) {
+    void openRemoteLibrary(ClientGateway gateway, ExerciseAttemptView exercise, ExerciseResultView results) {
         remoteExercise = exercise;
         results.setOnReturnToChapter(this::showSelectedChapter);
         results.setOnAllChapters(this::showAllChapters);

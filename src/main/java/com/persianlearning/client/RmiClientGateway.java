@@ -8,7 +8,7 @@ import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 
-public final class RmiClientGateway {
+public final class RmiClientGateway implements ClientGateway {
     private final ClientConfig config;
 
     public RmiClientGateway(ClientConfig config) {
@@ -16,6 +16,7 @@ public final class RmiClientGateway {
     }
 
     /** Returns a usable stub only after the server passes the shared version check. */
+    @Override
     public RemoteBusinessFacade connect() {
         Remote binding;
         try {

@@ -11,11 +11,11 @@ public final class ConnectionStatusPanel extends JPanel {
     private final JButton reconnect = new JButton("Reconnect");
     private final RemoteTaskRunner tasks;
 
-    public ConnectionStatusPanel(RmiClientGateway gateway) {
+    public ConnectionStatusPanel(ClientGateway gateway) {
         this(gateway, () -> {});
     }
 
-    public ConnectionStatusPanel(RmiClientGateway gateway, Runnable connected) {
+    public ConnectionStatusPanel(ClientGateway gateway, Runnable connected) {
         super(new FlowLayout(FlowLayout.LEADING));
         tasks = new RemoteTaskRunner(gateway, status -> {
             showStatus(status);
