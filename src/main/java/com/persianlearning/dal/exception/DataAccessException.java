@@ -1,7 +1,7 @@
 package com.persianlearning.dal.exception;
 
-// for persistence failure..
-public class DataAccessException extends RuntimeException {
+import com.persianlearning.business.exception.StorageFailureException;
+public class DataAccessException extends StorageFailureException {
 
     public DataAccessException(String message, Throwable cause) {
         super(message, cause);

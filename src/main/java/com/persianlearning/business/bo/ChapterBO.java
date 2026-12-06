@@ -1,5 +1,6 @@
 package com.persianlearning.business.bo;
 
+import com.persianlearning.patterns.observer.ChapterSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -12,7 +13,7 @@ import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.patterns.observer.Observable;
 import com.persianlearning.patterns.observer.Observer;
 
-public class ChapterBO extends Observable {
+public class ChapterBO extends Observable implements ChapterSnapshot {
 
     private IDALFacade dalFacade;
     private ChapterValidator validator;

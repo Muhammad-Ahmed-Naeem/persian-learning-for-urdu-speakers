@@ -14,7 +14,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
-import com.persianlearning.business.bo.ChapterBO;
+import com.persianlearning.patterns.observer.ChapterSnapshot;
 import com.persianlearning.business.facade.ExerciseAuthoringFacade;
 import com.persianlearning.business.state.TypeGate;
 import com.persianlearning.business.validation.ValidationResult;
@@ -466,8 +466,8 @@ public class ExerciseManagementView implements Observer {
     @Override
     public void update(Observable subject) {
         javax.swing.SwingUtilities.invokeLater(() -> {
-            if (subject instanceof ChapterBO) {
-                applyChapterNotice((ChapterBO) subject);
+            if (subject instanceof ChapterSnapshot) {
+                applyChapterNotice((ChapterSnapshot) subject);
                 return;
             }
             if (currentChapterId != null) {
@@ -476,7 +476,7 @@ public class ExerciseManagementView implements Observer {
         });
     }
 
-    private void applyChapterNotice(ChapterBO source) {
+    private void applyChapterNotice(ChapterSnapshot source) {
         java.util.List<Chapter> chapters = source.currentChapters();
         String keep = currentChapterId;
         suppressChapterChoice = true;

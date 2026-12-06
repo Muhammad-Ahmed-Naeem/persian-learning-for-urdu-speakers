@@ -57,6 +57,36 @@
           </systemPropertyVariables>
         </configuration>
       </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.5.0</version>
+        <executions>
+          <execution>
+            <id>swing-client</id>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier>client</classifier>
+              <archive><manifest><mainClass>com.persianlearning.client.ClientMain</mainClass></manifest></archive>
+              <includes>
+                <include>com/persianlearning/client/**</include>
+                <include>com/persianlearning/presentation/**</include>
+                <include>com/persianlearning/contract/**</include>
+                <include>com/persianlearning/dto/**</include>
+                <include>com/persianlearning/patterns/observer/**</include>
+                <include>com/persianlearning/business/state/**</include>
+                <include>com/persianlearning/business/exception/**</include>
+                <include>com/persianlearning/business/facade/IBusinessFacade.class</include>
+                <include>com/persianlearning/business/facade/ExerciseAuthoringFacade.class</include>
+                <include>com/persianlearning/business/validation/ValidationResult.class</include>
+                <include>com/persianlearning/business/validation/TextNormalizer.class</include>
+                <include>fonts/**</include>
+                <include>images/**</include>
+              </includes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
     </plugins>
   </build>
 </project>

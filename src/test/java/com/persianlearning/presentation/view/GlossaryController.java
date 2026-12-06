@@ -12,7 +12,7 @@ import com.persianlearning.presentation.view.GlossaryView;
  * point from the Presentation Layer into the Business Logic Layer.
  */
 @Deprecated
-public class GlossaryController {
+public class GlossaryController implements GlossaryActions {
     private GlossaryBO glossaryBO;
     private GlossaryView view;
 
