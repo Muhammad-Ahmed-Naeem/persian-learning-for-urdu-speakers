@@ -125,7 +125,10 @@ public class TranslationView implements Observer {
         questionsTable.getColumnModel().getColumn(4).setPreferredWidth(110);
         questionsTable.getColumnModel().getColumn(5).setPreferredWidth(45);
 
-        JScrollPane tableScroll = new JScrollPane(questionsTable);
+        JScrollPane tableScroll = new JScrollPane(questionsTable,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        AppTheme.styleScrollPane(tableScroll);
         leftPanel.add(tableScroll, BorderLayout.CENTER);
 
         // Question order and deletion buttons
@@ -175,7 +178,7 @@ public class TranslationView implements Observer {
         promptField.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblPrompt);
         formFields.add(promptField);
-        formFields.add(Box.createVerticalStrut(8));
+        formFields.add(Box.createVerticalStrut(4));
 
         // Source text field
         JLabel lblSource = new JLabel("Source Text (فارسی متن):");
@@ -189,7 +192,7 @@ public class TranslationView implements Observer {
         sourceTextField.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblSource);
         formFields.add(sourceTextField);
-        formFields.add(Box.createVerticalStrut(8));
+        formFields.add(Box.createVerticalStrut(4));
 
         // Model translation field
         JLabel lblModel = new JLabel("Required Model Translation (لازمی اردو ترجمہ):");
@@ -203,7 +206,7 @@ public class TranslationView implements Observer {
         modelTranslationField.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblModel);
         formFields.add(modelTranslationField);
-        formFields.add(Box.createVerticalStrut(10));
+        formFields.add(Box.createVerticalStrut(6));
 
         // Alternative Accepted Translations Section
         JLabel lblAlts = AppTheme.subheadingLabel("Alternative Accepted Translations (اختیاری قابل قبول متبادل):");
@@ -227,8 +230,11 @@ public class TranslationView implements Observer {
             }
         });
         alternativesTable.getColumnModel().getColumn(0).setMaxWidth(60);
-        JScrollPane altsScroll = new JScrollPane(alternativesTable);
-        altsScroll.setPreferredSize(new Dimension(380, 110));
+        JScrollPane altsScroll = new JScrollPane(alternativesTable,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        AppTheme.styleScrollPane(altsScroll);
+        altsScroll.setPreferredSize(new Dimension(380, 74));
         altsScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(altsScroll);
         formFields.add(Box.createVerticalStrut(6));
