@@ -1,0 +1,11 @@
+# Copy to server.properties on the server machine only.
+# Replace the password placeholder. Never send this file to client machines.
+
+rmi.server.hostname=localhost
+rmi.registry.port=1099
+rmi.service.port=1100
+rmi.service.name=PersianLearningFacade
+
+db.url=jdbc:mysql://localhost:3306/persian_learning?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+db.username=root
+db.password=YOUR_PASSWORD_HERE

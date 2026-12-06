@@ -1,0 +1,6 @@
+# Copy to client.properties next to the client jar.
+# Do not put database url, username, or password in this file.
+
+rmi.server.hostname=localhost
+rmi.registry.port=1099
+rmi.service.name=PersianLearningFacade
