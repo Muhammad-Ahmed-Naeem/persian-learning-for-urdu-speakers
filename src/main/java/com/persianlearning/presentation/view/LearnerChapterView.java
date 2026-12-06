@@ -681,86 +681,35 @@ public class LearnerChapterView implements Observer {
             int h = getHeight();
             int midX = w / 2;
 
-            // Realistic 3D-perspective page-turn animation using actual page snapshots
+            // Flexible curved paper-bend page-turn animation using sliced vertical strips + smoothstep easing
             if (flipProgress > 0f && flipProgress < 1f && oldLeftImg != null) {
+                double t = flipProgress * flipProgress * (3.0 - 2.0 * flipProgress);
                 int halfW = Math.max(1, midX);
                 if (flipForwardDir) {
-                    // RTL forward: left page lifts and turns over spine onto the right side
                     g2.drawImage(newLeftImg, 0, 0, midX, h, null);
                     g2.drawImage(oldRightImg, midX, 0, w - midX, h, null);
 
-                    if (flipProgress < 0.5f) {
-                        double angle = flipProgress * Math.PI;
-                        int leafW = Math.max(2, (int) Math.round(halfW * Math.cos(angle)));
-                        int leafX = midX - leafW;
-                        // Shadow cast on newly revealed left page
-                        int shadowAlpha = (int) (75 * Math.sin(angle));
-                        g2.setPaint(new java.awt.GradientPaint(
-                                Math.max(0, leafX - 28), 0, new java.awt.Color(0, 0, 0, 0),
-                                leafX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha)));
-                        g2.fillRect(Math.max(0, leafX - 28), 0, 28, h);
-
-                        g2.drawImage(oldLeftImg, leafX, 0, leafW, h, null);
-                        // Subtle warm paper shading as leaf tilts up
-                        int shade = (int) (45 * Math.sin(angle));
-                        g2.setColor(new java.awt.Color(0xD8, 0xCE, 0xB8, shade));
-                        g2.fillRect(leafX, 0, leafW, h);
-                        g2.setColor(new java.awt.Color(0x8A, 0x82, 0x72, 110));
-                        g2.drawLine(leafX, 0, leafX, h);
+                    if (t < 0.5) {
+                        double angle = t * Math.PI;
+                        int leafW = Math.max(4, (int) Math.round(halfW * Math.cos(angle)));
+                        drawCurvedPageLeaf(g2, oldLeftImg, midX, leafW, h, angle, true, true, w);
                     } else {
-                        double angle = (1.0 - flipProgress) * Math.PI;
-                        int leafW = Math.max(2, (int) Math.round((w - midX) * Math.cos(angle)));
-                        int leafRight = midX + leafW;
-                        int shadowAlpha = (int) (75 * Math.sin(angle));
-                        g2.setPaint(new java.awt.GradientPaint(
-                                leafRight, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha),
-                                Math.min(w, leafRight + 28), 0, new java.awt.Color(0, 0, 0, 0)));
-                        g2.fillRect(leafRight, 0, Math.min(28, w - leafRight), h);
-
-                        g2.drawImage(newRightImg, midX, 0, leafW, h, null);
-                        int shade = (int) (38 * Math.sin(angle));
-                        g2.setColor(new java.awt.Color(0xFF, 0xFD, 0xF7, shade));
-                        g2.fillRect(midX, 0, leafW, h);
-                        g2.setColor(new java.awt.Color(0x8A, 0x82, 0x72, 110));
-                        g2.drawLine(leafRight, 0, leafRight, h);
+                        double angle = (1.0 - t) * Math.PI;
+                        int leafW = Math.max(4, (int) Math.round((w - midX) * Math.cos(angle)));
+                        drawCurvedPageLeaf(g2, newRightImg, midX, leafW, h, angle, false, false, w);
                     }
                 } else {
-                    // RTL backward: right page lifts and turns over spine onto the left side
                     g2.drawImage(oldLeftImg, 0, 0, midX, h, null);
                     g2.drawImage(newRightImg, midX, 0, w - midX, h, null);
 
-                    if (flipProgress < 0.5f) {
-                        double angle = flipProgress * Math.PI;
-                        int leafW = Math.max(2, (int) Math.round((w - midX) * Math.cos(angle)));
-                        int leafRight = midX + leafW;
-                        int shadowAlpha = (int) (75 * Math.sin(angle));
-                        g2.setPaint(new java.awt.GradientPaint(
-                                leafRight, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha),
-                                Math.min(w, leafRight + 28), 0, new java.awt.Color(0, 0, 0, 0)));
-                        g2.fillRect(leafRight, 0, Math.min(28, w - leafRight), h);
-
-                        g2.drawImage(oldRightImg, midX, 0, leafW, h, null);
-                        int shade = (int) (45 * Math.sin(angle));
-                        g2.setColor(new java.awt.Color(0xD8, 0xCE, 0xB8, shade));
-                        g2.fillRect(midX, 0, leafW, h);
-                        g2.setColor(new java.awt.Color(0x8A, 0x82, 0x72, 110));
-                        g2.drawLine(leafRight, 0, leafRight, h);
+                    if (t < 0.5) {
+                        double angle = t * Math.PI;
+                        int leafW = Math.max(4, (int) Math.round((w - midX) * Math.cos(angle)));
+                        drawCurvedPageLeaf(g2, oldRightImg, midX, leafW, h, angle, false, true, w);
                     } else {
-                        double angle = (1.0 - flipProgress) * Math.PI;
-                        int leafW = Math.max(2, (int) Math.round(halfW * Math.cos(angle)));
-                        int leafX = midX - leafW;
-                        int shadowAlpha = (int) (75 * Math.sin(angle));
-                        g2.setPaint(new java.awt.GradientPaint(
-                                Math.max(0, leafX - 28), 0, new java.awt.Color(0, 0, 0, 0),
-                                leafX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha)));
-                        g2.fillRect(Math.max(0, leafX - 28), 0, 28, h);
-
-                        g2.drawImage(newLeftImg, leafX, 0, leafW, h, null);
-                        int shade = (int) (38 * Math.sin(angle));
-                        g2.setColor(new java.awt.Color(0xFF, 0xFD, 0xF7, shade));
-                        g2.fillRect(leafX, 0, leafW, h);
-                        g2.setColor(new java.awt.Color(0x8A, 0x82, 0x72, 110));
-                        g2.drawLine(leafX, 0, leafX, h);
+                        double angle = (1.0 - t) * Math.PI;
+                        int leafW = Math.max(4, (int) Math.round(halfW * Math.cos(angle)));
+                        drawCurvedPageLeaf(g2, newLeftImg, midX, leafW, h, angle, true, false, w);
                     }
                 }
             }
@@ -782,6 +731,84 @@ public class LearnerChapterView implements Observer {
             g2.setStroke(new java.awt.BasicStroke(2f));
             g2.drawLine(midX, 0, midX, h);
             g2.dispose();
+        }
+
+        private static void drawCurvedPageLeaf(java.awt.Graphics2D g2,
+                                               java.awt.image.BufferedImage img,
+                                               int midX,
+                                               int leafW,
+                                               int h,
+                                               double angle,
+                                               boolean onLeftSide,
+                                               boolean lifting,
+                                               int totalW) {
+            int strips = 24;
+            int imgW = img.getWidth();
+            int imgH = img.getHeight();
+            double liftAmp = Math.sin(angle);
+
+            // Soft drop shadow cast underneath the outer edge of the turning page
+            int shadowW = (int) (36 * liftAmp) + 8;
+            int shadowAlpha = (int) (80 * liftAmp);
+            if (onLeftSide) {
+                int outerX = midX - leafW;
+                int sx = Math.max(0, outerX - shadowW);
+                g2.setPaint(new java.awt.GradientPaint(
+                        sx, 0, new java.awt.Color(0, 0, 0, 0),
+                        outerX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha)));
+                g2.fillRect(sx, 0, outerX - sx, h);
+            } else {
+                int outerX = midX + leafW;
+                int sxEnd = Math.min(totalW, outerX + shadowW);
+                g2.setPaint(new java.awt.GradientPaint(
+                        outerX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha),
+                        sxEnd, 0, new java.awt.Color(0, 0, 0, 0)));
+                g2.fillRect(outerX, 0, sxEnd - outerX, h);
+            }
+
+            // Draw page in vertical strips with curved paper arch & subtle specular fold highlight
+            for (int s = 0; s < strips; s++) {
+                double f0 = (double) s / strips;        // 0 = spine, 1 = outer edge
+                double f1 = (double) (s + 1) / strips;
+                double curve0 = Math.sin(f0 * Math.PI * 0.5);
+                double curve1 = Math.sin(f1 * Math.PI * 0.5);
+
+                // Vertical lift/arch as the outer edge rises off the book
+                int arch = (int) Math.round(16 * liftAmp * curve0);
+                int dstY0 = Math.max(0, arch / 3);
+                int dstY1 = Math.min(h, h - arch);
+
+                int dx0, dx1, sx0, sx1;
+                if (onLeftSide) {
+                    dx1 = midX - (int) Math.round(leafW * f0);
+                    dx0 = midX - (int) Math.round(leafW * f1);
+                    sx1 = imgW - (int) Math.round(imgW * f0);
+                    sx0 = imgW - (int) Math.round(imgW * f1);
+                } else {
+                    dx0 = midX + (int) Math.round(leafW * f0);
+                    dx1 = midX + (int) Math.round(leafW * f1);
+                    sx0 = (int) Math.round(imgW * f0);
+                    sx1 = (int) Math.round(imgW * f1);
+                }
+
+                if (dx1 > dx0 && sx1 > sx0) {
+                    g2.drawImage(img, dx0, dstY0, dx1, dstY1, sx0, 0, sx1, imgH, null);
+
+                    // Paper curl shading: bright highlight near the bend crest, warm shadow near spine
+                    double bend = Math.sin(f0 * Math.PI);
+                    int alpha = (int) ((lifting ? 42 : 30) * liftAmp * (1.0 - bend * 0.5));
+                    g2.setColor(lifting
+                            ? new java.awt.Color(0xD4, 0xC8, 0xB0, Math.max(0, alpha))
+                            : new java.awt.Color(0xFF, 0xFD, 0xF7, Math.max(0, alpha)));
+                    g2.fillRect(dx0, dstY0, dx1 - dx0, dstY1 - dstY0);
+                }
+            }
+
+            // Crisp curved outer paper edge
+            int outerX = onLeftSide ? (midX - leafW) : (midX + leafW);
+            int outerArch = (int) Math.round(16 * liftAmp);
+            g2.setColor(new java.awt.Color(0x8C, 0x84, 0x74, 135));
+            g2.drawLine(outerX, outerArch / 3, outerX, h - outerArch);
         }
     }
 
