@@ -593,33 +593,23 @@ public class LearnerChapterView implements Observer {
     }
 
     private void flipForward() {
-        if ((currentSpreadIndex + 1) * 2 < bookPages.size()) {
-            java.awt.image.BufferedImage oldLeft = captureSlot(leftBookSlot);
-            java.awt.image.BufferedImage oldRight = captureSlot(rightBookSlot);
-            currentSpreadIndex++;
-            renderBookSpread();
-            bookSpreadPanel.doLayout();
-            leftBookSlot.doLayout();
-            rightBookSlot.doLayout();
-            java.awt.image.BufferedImage newLeft = captureSlot(leftBookSlot);
-            java.awt.image.BufferedImage newRight = captureSlot(rightBookSlot);
-            bookSpreadPanel.animateFlip(true, oldLeft, oldRight, newLeft, newRight);
-        }
+        turnPage(1);
     }
 
     private void flipBackward() {
-        if (currentSpreadIndex > 0) {
-            java.awt.image.BufferedImage oldLeft = captureSlot(leftBookSlot);
-            java.awt.image.BufferedImage oldRight = captureSlot(rightBookSlot);
-            currentSpreadIndex--;
-            renderBookSpread();
-            bookSpreadPanel.doLayout();
-            leftBookSlot.doLayout();
-            rightBookSlot.doLayout();
-            java.awt.image.BufferedImage newLeft = captureSlot(leftBookSlot);
-            java.awt.image.BufferedImage newRight = captureSlot(rightBookSlot);
-            bookSpreadPanel.animateFlip(false, oldLeft, oldRight, newLeft, newRight);
-        }
+        turnPage(-1);
+    }
+
+    private void turnPage(int direction) {
+        int next = currentSpreadIndex + direction;
+        if (next < 0 || next * 2 >= bookPages.size()) return;
+        java.awt.image.BufferedImage oldLeft = captureSlot(leftBookSlot);
+        java.awt.image.BufferedImage oldRight = captureSlot(rightBookSlot);
+        currentSpreadIndex = next;
+        renderBookSpread();
+        bookSpreadPanel.validate();
+        bookSpreadPanel.animateFlip(direction > 0, oldLeft, oldRight,
+                captureSlot(leftBookSlot), captureSlot(rightBookSlot));
     }
 
     private static java.awt.image.BufferedImage captureSlot(JPanel slot) {
@@ -627,7 +617,7 @@ public class LearnerChapterView implements Observer {
             return null;
         }
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(
-                slot.getWidth(), slot.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                slot.getWidth(), slot.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
         java.awt.Graphics2D g2 = img.createGraphics();
         slot.paint(g2);
         g2.dispose();
@@ -749,9 +739,10 @@ public class LearnerChapterView implements Observer {
             this.oldRightImg = oldRight;
             this.newLeftImg = newLeft;
             this.newRightImg = newRight;
-            this.flipProgress = 0.02f;
+            this.flipProgress = 0f;
+            final long started = System.nanoTime();
             flipTimer = new javax.swing.Timer(16, e -> {
-                flipProgress += 0.045f;
+                flipProgress = (System.nanoTime() - started) / 320_000_000f;
                 if (flipProgress >= 1f) {
                     flipProgress = 0f;
                     oldLeftImg = null;
@@ -762,12 +753,13 @@ public class LearnerChapterView implements Observer {
                 }
                 repaint();
             });
+            repaint();
             flipTimer.start();
         }
 
         @Override
         protected void paintChildren(Graphics g) {
-            super.paintChildren(g);
+            if (oldLeftImg == null) super.paintChildren(g);
             java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
             g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
                     java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -775,8 +767,8 @@ public class LearnerChapterView implements Observer {
             int h = getHeight();
             int midX = w / 2;
 
-            // Flexible curved paper-bend page-turn animation using sliced vertical strips + smoothstep easing
-            if (flipProgress > 0f && flipProgress < 1f && oldLeftImg != null) {
+            // Ease the leaf through a half turn around the spine.
+            if (oldLeftImg != null) {
                 double t = flipProgress * flipProgress * (3.0 - 2.0 * flipProgress);
                 int halfW = Math.max(1, midX);
                 if (flipForwardDir) {
@@ -786,11 +778,11 @@ public class LearnerChapterView implements Observer {
                     if (t < 0.5) {
                         double angle = t * Math.PI;
                         int leafW = Math.max(4, (int) Math.round(halfW * Math.cos(angle)));
-                        drawCurvedPageLeaf(g2, oldLeftImg, midX, leafW, h, angle, true, true, w);
+                        drawCurvedPageLeaf(g2, oldLeftImg, midX, leafW, h, angle, true);
                     } else {
                         double angle = (1.0 - t) * Math.PI;
                         int leafW = Math.max(4, (int) Math.round((w - midX) * Math.cos(angle)));
-                        drawCurvedPageLeaf(g2, newRightImg, midX, leafW, h, angle, false, false, w);
+                        drawCurvedPageLeaf(g2, newRightImg, midX, leafW, h, angle, false);
                     }
                 } else {
                     g2.drawImage(oldLeftImg, 0, 0, midX, h, null);
@@ -799,11 +791,11 @@ public class LearnerChapterView implements Observer {
                     if (t < 0.5) {
                         double angle = t * Math.PI;
                         int leafW = Math.max(4, (int) Math.round((w - midX) * Math.cos(angle)));
-                        drawCurvedPageLeaf(g2, oldRightImg, midX, leafW, h, angle, false, true, w);
+                        drawCurvedPageLeaf(g2, oldRightImg, midX, leafW, h, angle, false);
                     } else {
                         double angle = (1.0 - t) * Math.PI;
                         int leafW = Math.max(4, (int) Math.round(halfW * Math.cos(angle)));
-                        drawCurvedPageLeaf(g2, newLeftImg, midX, leafW, h, angle, true, false, w);
+                        drawCurvedPageLeaf(g2, newLeftImg, midX, leafW, h, angle, true);
                     }
                 }
             }
@@ -833,76 +825,25 @@ public class LearnerChapterView implements Observer {
                                                int leafW,
                                                int h,
                                                double angle,
-                                               boolean onLeftSide,
-                                               boolean lifting,
-                                               int totalW) {
-            int strips = 24;
-            int imgW = img.getWidth();
-            int imgH = img.getHeight();
-            double liftAmp = Math.sin(angle);
-
-            // Soft drop shadow cast underneath the outer edge of the turning page
-            int shadowW = (int) (36 * liftAmp) + 8;
-            int shadowAlpha = (int) (80 * liftAmp);
-            if (onLeftSide) {
-                int outerX = midX - leafW;
-                int sx = Math.max(0, outerX - shadowW);
-                g2.setPaint(new java.awt.GradientPaint(
-                        sx, 0, new java.awt.Color(0, 0, 0, 0),
-                        outerX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha)));
-                g2.fillRect(sx, 0, outerX - sx, h);
-            } else {
-                int outerX = midX + leafW;
-                int sxEnd = Math.min(totalW, outerX + shadowW);
-                g2.setPaint(new java.awt.GradientPaint(
-                        outerX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha),
-                        sxEnd, 0, new java.awt.Color(0, 0, 0, 0)));
-                g2.fillRect(outerX, 0, sxEnd - outerX, h);
-            }
-
-            // Draw page in vertical strips with curved paper arch & subtle specular fold highlight
-            for (int s = 0; s < strips; s++) {
-                double f0 = (double) s / strips;        // 0 = spine, 1 = outer edge
-                double f1 = (double) (s + 1) / strips;
-                double curve0 = Math.sin(f0 * Math.PI * 0.5);
-                double curve1 = Math.sin(f1 * Math.PI * 0.5);
-
-                // Vertical lift/arch as the outer edge rises off the book
-                int arch = (int) Math.round(16 * liftAmp * curve0);
-                int dstY0 = Math.max(0, arch / 3);
-                int dstY1 = Math.min(h, h - arch);
-
-                int dx0, dx1, sx0, sx1;
-                if (onLeftSide) {
-                    dx1 = midX - (int) Math.round(leafW * f0);
-                    dx0 = midX - (int) Math.round(leafW * f1);
-                    sx1 = imgW - (int) Math.round(imgW * f0);
-                    sx0 = imgW - (int) Math.round(imgW * f1);
-                } else {
-                    dx0 = midX + (int) Math.round(leafW * f0);
-                    dx1 = midX + (int) Math.round(leafW * f1);
-                    sx0 = (int) Math.round(imgW * f0);
-                    sx1 = (int) Math.round(imgW * f1);
-                }
-
-                if (dx1 > dx0 && sx1 > sx0) {
-                    g2.drawImage(img, dx0, dstY0, dx1, dstY1, sx0, 0, sx1, imgH, null);
-
-                    // Paper curl shading: bright highlight near the bend crest, warm shadow near spine
-                    double bend = Math.sin(f0 * Math.PI);
-                    int alpha = (int) ((lifting ? 42 : 30) * liftAmp * (1.0 - bend * 0.5));
-                    g2.setColor(lifting
-                            ? new java.awt.Color(0xD4, 0xC8, 0xB0, Math.max(0, alpha))
-                            : new java.awt.Color(0xFF, 0xFD, 0xF7, Math.max(0, alpha)));
-                    g2.fillRect(dx0, dstY0, dx1 - dx0, dstY1 - dstY0);
-                }
-            }
-
-            // Crisp curved outer paper edge
-            int outerX = onLeftSide ? (midX - leafW) : (midX + leafW);
-            int outerArch = (int) Math.round(16 * liftAmp);
-            g2.setColor(new java.awt.Color(0x8C, 0x84, 0x74, 135));
-            g2.drawLine(outerX, outerArch / 3, outerX, h - outerArch);
+                                               boolean onLeftSide) {
+            double lift = Math.sin(angle);
+            int outer = onLeftSide ? midX - leafW : midX + leafW;
+            int x = Math.min(midX, outer);
+            int shadow = 1 + (int) (26 * lift);
+            int shadowEdge = outer + (onLeftSide ? -shadow : shadow);
+            g2.setPaint(new java.awt.GradientPaint(outer, 0, new java.awt.Color(24, 34, 45, (int)(52 * lift)),
+                    shadowEdge, 0, new java.awt.Color(24, 34, 45, 0)));
+            g2.fillRect(Math.min(outer, shadowEdge), 0, shadow, h);
+            // A single transformed snapshot keeps Urdu text layout out of the animation loop.
+            java.awt.geom.AffineTransform sheet = new java.awt.geom.AffineTransform();
+            double rise = 9 * lift;
+            sheet.translate(x, onLeftSide ? rise : 0);
+            sheet.shear(0, (onLeftSide ? -rise : rise) / leafW);
+            sheet.scale((double) leafW / img.getWidth(), (double) h / img.getHeight());
+            g2.drawImage(img, sheet, null);
+            g2.setPaint(new java.awt.GradientPaint(midX, 0, new java.awt.Color(33, 35, 49, (int)(65 * lift)),
+                    outer, 0, new java.awt.Color(255, 246, 216, (int)(36 * lift))));
+            g2.fill(sheet.createTransformedShape(new java.awt.Rectangle(img.getWidth(), img.getHeight())));
         }
     }
 
