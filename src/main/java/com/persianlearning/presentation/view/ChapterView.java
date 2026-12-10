@@ -201,12 +201,20 @@ public class ChapterView implements Observer {
 
         // Chapters list
         listModel = new DefaultListModel<>();
-        chapterList = new JList<>(listModel);
+        chapterList = new JList<String>(listModel) {
+            @Override public boolean getScrollableTracksViewportWidth() { return true; }
+
+            @Override public String getToolTipText(java.awt.event.MouseEvent event) {
+                int index = locationToIndex(event.getPoint());
+                return index >= 0 && getCellBounds(index, index).contains(event.getPoint())
+                        ? getModel().getElementAt(index) : null;
+            }
+        };
         chapterList.setName("chapter.list");
         AppTheme.styleList(chapterList);
-        chapterList.setFixedCellHeight(48);
         chapterList.setFont(AppTheme.FONT_RTL.deriveFont(19f));
-        chapterList.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+        chapterList.setCellRenderer(new ChapterTitleCell());
+        chapterList.setToolTipText("");
         chapterList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chapterList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !syncingChapterList) {
@@ -228,6 +236,10 @@ public class ChapterView implements Observer {
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         AppTheme.styleScrollPane(listScroll);
+        listScroll.getViewport().addChangeListener(e -> {
+            int width = listScroll.getViewport().getExtentSize().width;
+            if (width > 0 && width != chapterList.getFixedCellWidth()) chapterList.setFixedCellWidth(width);
+        });
 
         JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
         centerPanel.setBackground(AppTheme.BG_PANEL);
@@ -320,6 +332,39 @@ public class ChapterView implements Observer {
             frame.setSize(1240, 800);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
+        }
+    }
+
+    private static final class ChapterTitleCell extends javax.swing.JTextPane
+            implements javax.swing.ListCellRenderer<String> {
+
+        ChapterTitleCell() {
+            setEditable(false);
+            setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        }
+
+        @Override public Component getListCellRendererComponent(JList<? extends String> list, String title,
+                int index, boolean selected, boolean focused) {
+            setFont(list.getFont());
+            setText(title);
+            // Resolve base direction from the whole title, including mixed Urdu and Latin text.
+            boolean leftToRight = new java.text.Bidi(title, java.text.Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT)
+                    .baseIsLeftToRight();
+            setComponentOrientation(leftToRight ? java.awt.ComponentOrientation.LEFT_TO_RIGHT
+                    : java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+            javax.swing.text.SimpleAttributeSet attributes = new javax.swing.text.SimpleAttributeSet();
+            javax.swing.text.StyleConstants.setAlignment(attributes, leftToRight
+                    ? javax.swing.text.StyleConstants.ALIGN_LEFT : javax.swing.text.StyleConstants.ALIGN_RIGHT);
+            setParagraphAttributes(attributes, false);
+            setForeground(selected ? AppTheme.SELECTION_FG : AppTheme.TEXT_PRIMARY);
+            setBackground(selected ? AppTheme.SELECTION_BG : AppTheme.BG_LIST);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT),
+                    BorderFactory.createCompoundBorder(
+                            BorderFactory.createLineBorder(focused ? AppTheme.BORDER_FOCUS : getBackground()),
+                            BorderFactory.createEmptyBorder(9, 9, 9, 9))));
+            setSize(list.getFixedCellWidth() > 0 ? list.getFixedCellWidth() : 178, Short.MAX_VALUE);
+            return this;
         }
     }
 
