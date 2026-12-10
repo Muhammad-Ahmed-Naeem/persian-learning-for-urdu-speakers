@@ -116,6 +116,7 @@ public class LearnerChapterView implements Observer {
     private final JPanel pageContainer = new JPanel(pages);
     private JButton openChapter;
     private JButton retryChapterList;
+    private final JButton refreshLibrary = AppTheme.secondaryButton("فہرست تازہ کریں");
     private boolean reading;
     private static final String LIBRARY = "library";
     private static final String READER = "reader";
@@ -280,6 +281,14 @@ public class LearnerChapterView implements Observer {
             frame.setSize(1240, 800);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
+            frame.addWindowFocusListener(new WindowAdapter() {
+                private boolean previouslyFocused;
+                @Override public void windowGainedFocus(WindowEvent event) {
+                    if (previouslyFocused && portalOpen && !reading && chapterLoader == null
+                            && remoteTasks != null && remoteTasks.isConnected()) loadChapters();
+                    previouslyFocused = true;
+                }
+            });
             frame.addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowClosing(WindowEvent e) {
@@ -340,7 +349,13 @@ public class LearnerChapterView implements Observer {
         list.setBorder(BorderFactory.createEmptyBorder(12, 20, 16, 20));
         JLabel title = AppTheme.headingLabel("اسباق کی فہرست");
         title.setHorizontalAlignment(SwingConstants.RIGHT);
-        list.add(title, BorderLayout.NORTH);
+        JPanel listHeader = new JPanel(new BorderLayout(12, 0));
+        listHeader.setOpaque(false);
+        refreshLibrary.setName("learner.refreshLibrary");
+        refreshLibrary.addActionListener(event -> loadChapters());
+        listHeader.add(refreshLibrary, BorderLayout.WEST);
+        listHeader.add(title, BorderLayout.CENTER);
+        list.add(listHeader, BorderLayout.NORTH);
         JScrollPane chaptersScroll = new JScrollPane(chaptersList,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -963,6 +978,7 @@ public class LearnerChapterView implements Observer {
             return;
         }
 
+        refreshLibrary.setEnabled(false);
         retryChapterList.setVisible(false);
         chapterListStatusLabel.setText("اسباق لوڈ ہو رہے ہیں…");
         ReadRequest request = new ReadRequest();
@@ -970,10 +986,12 @@ public class LearnerChapterView implements Observer {
         request.task = read(() -> facade.getLearnerChapters(), r -> r.getLearnerChapters().stream().map(c -> new Chapter(c.getChapterId(), c.getTitle())).collect(Collectors.toList()), value -> {
             if (chapterLoader != request) return;
             chapterLoader = null;
+            refreshLibrary.setEnabled(true);
             displayChapters(value);
         }, error -> {
             if (chapterLoader != request) return;
             chapterLoader = null;
+            refreshLibrary.setEnabled(true);
             retryChapterList.setVisible(remoteTasks != null && remoteTasks.isConnected());
             chapterListStatusLabel.setText(remoteTasks == null || chaptersModel.isEmpty() ? LOAD_ERROR : STALE_LIST);
         });
