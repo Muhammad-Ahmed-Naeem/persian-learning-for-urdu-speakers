@@ -17,27 +17,27 @@ import java.util.logging.Logger;
 public class AppTheme {
 
     // ── Palette ─────────────────────────────────────────────────────────────
-    public static final Color BG_PAGE       = new Color(0xF7F5EE);
-    public static final Color BG_PANEL      = new Color(0xFFFDF7);
-    public static final Color BG_INPUT      = new Color(0xFFFDF7);
-    public static final Color BG_LIST       = new Color(0xFFFDF7);
-    public static final Color BG_TABLE_ALT  = new Color(0xF1F2E9);
+    public static final Color BG_PAGE       = new Color(0xF3EFE7);
+    public static final Color BG_PANEL      = new Color(0xFFFCF5);
+    public static final Color BG_INPUT      = new Color(0xFFFCF5);
+    public static final Color BG_LIST       = new Color(0xFFFCF5);
+    public static final Color BG_TABLE_ALT  = new Color(0xF2EEE5);
 
-    public static final Color ACCENT        = new Color(0x173C37);
-    public static final Color ACCENT_HOVER  = new Color(0x24534A);
-    public static final Color ACCENT_LIGHT  = new Color(0xE4EBDF);
+    public static final Color ACCENT        = new Color(0x203954);
+    public static final Color ACCENT_HOVER  = new Color(0x355674);
+    public static final Color ACCENT_LIGHT  = new Color(0xDFE8EE);
     /** Light inner focus ring against dark buttons. */
     public static final Color FOCUS_HAZE    = new Color(0xF3D9AB);
 
-    public static final Color TEXT_PRIMARY   = new Color(0x18302B);
-    public static final Color TEXT_SECONDARY = new Color(0x2A433A);
+    public static final Color TEXT_PRIMARY   = new Color(0x1C3042);
+    public static final Color TEXT_SECONDARY = new Color(0x485768);
     public static final Color TEXT_DISABLED  = new Color(0x465851);
     public static final Color TEXT_ON_ACCENT = Color.WHITE;
 
-    public static final Color BORDER_LIGHT  = new Color(0xCBCFC2);
+    public static final Color BORDER_LIGHT  = new Color(0xD2CBBD);
     public static final Color BORDER_FOCUS  = new Color(0x94452D);
-    public static final Color SELECTION_BG  = new Color(0xE4EBDF);
-    public static final Color SELECTION_FG  = new Color(0x203E38);
+    public static final Color SELECTION_BG  = new Color(0xDFE8EE);
+    public static final Color SELECTION_FG  = new Color(0x223B52);
 
     public static final Color SUCCESS       = new Color(0x3B7A57);
     public static final Color WARNING       = new Color(0x8B5E00);
@@ -181,7 +181,7 @@ public class AppTheme {
                     stroke = BORDER_LIGHT;
                 }
             } else if (kind == ButtonKind.PRIMARY) {
-                fill = pressed ? new Color(0x0F2A26) : (hovered ? ACCENT_HOVER : ACCENT);
+                fill = pressed ? new Color(0x16293E) : (hovered ? ACCENT_HOVER : ACCENT);
             } else if (kind == ButtonKind.DANGER) {
                 fill = pressed ? new Color(0xF5D9D0) : (hovered ? new Color(0xFCEEE9) : BG_PANEL);
                 stroke = BORDER_FOCUS;
@@ -265,6 +265,32 @@ public class AppTheme {
         return label;
     }
 
+    /** Lapis binding with a blind-stamped eight-point star lattice. */
+    static JPanel bindingHeader() {
+        return new JPanel(new BorderLayout(12, 0)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                super.paintComponent(graphics);
+                Graphics2D g = (Graphics2D) graphics.create();
+                int w = getWidth(), h = getHeight();
+                g.setPaint(new GradientPaint(0, 0, ACCENT, w, h, new Color(0x314E68)));
+                g.fillRect(0, 0, w, h);
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(new Color(240, 211, 161, 26));
+                for (int x = w / 2 - 124; x < w / 2 + 125; x += 44) {
+                    for (int y = -22; y < h + 22; y += 44) {
+                        g.drawRect(x - 15, y - 15, 30, 30);
+                        g.rotate(Math.PI / 4, x, y);
+                        g.drawRect(x - 15, y - 15, 30, 30);
+                        g.rotate(-Math.PI / 4, x, y);
+                    }
+                }
+                g.setColor(new Color(0xC09A62));
+                g.fillRect(0, h - 2, w, 2);
+                g.dispose();
+            }
+        };
+    }
+
     static JPanel adminHeader(JLabel title, JLabel subtitle, JButton back) {
         title.setHorizontalAlignment(SwingConstants.LEFT);
         title.setFont(FONT_RTL.deriveFont(Font.BOLD, 19f));
@@ -281,8 +307,9 @@ public class AppTheme {
         labels.add(title, BorderLayout.CENTER);
         if (subtitle != null) labels.add(caption, BorderLayout.SOUTH);
 
-        JPanel header = new JPanel(new BorderLayout(12, 0));
-        header.setBackground(ACCENT_LIGHT);
+        JPanel header = bindingHeader();
+        title.setForeground(TEXT_ON_ACCENT);
+        caption.setForeground(FOCUS_HAZE);
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 2, 0, ACCENT),
                 BorderFactory.createEmptyBorder(6, 16, 6, 16)));

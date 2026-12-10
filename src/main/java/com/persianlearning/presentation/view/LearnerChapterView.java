@@ -115,6 +115,8 @@ public class LearnerChapterView implements Observer {
     private final CardLayout pages = new CardLayout();
     private final JPanel pageContainer = new JPanel(pages);
     private JButton openChapter;
+    private final JLabel coverTitle = new JLabel("کتابِ فارسی", SwingConstants.RIGHT);
+    private final JLabel coverCaption = new JLabel("فارسی برائے اردو داں", SwingConstants.RIGHT);
     private JButton retryChapterList;
     private final JButton refreshLibrary = AppTheme.secondaryButton("فہرست تازہ کریں");
     private boolean reading;
@@ -222,7 +224,7 @@ public class LearnerChapterView implements Observer {
 
         JLabel brand = AppTheme.headingLabel("فارسی کی پہلی کتاب");
         brand.setHorizontalAlignment(SwingConstants.RIGHT);
-        JPanel header = new JPanel(new BorderLayout());
+        JPanel header = AppTheme.bindingHeader();
         header.setBackground(AppTheme.ACCENT);
         header.add(brand, BorderLayout.EAST);
         brand.setForeground(AppTheme.BG_PANEL);
@@ -346,14 +348,18 @@ public class LearnerChapterView implements Observer {
         });
         JPanel list = new JPanel(new BorderLayout(0, 12));
         list.setBackground(AppTheme.BG_PANEL);
-        list.setBorder(BorderFactory.createEmptyBorder(12, 20, 16, 20));
+        list.setBorder(BorderFactory.createCompoundBorder(AppTheme.panelBorder(),
+                BorderFactory.createEmptyBorder(14, 20, 16, 20)));
         JLabel title = AppTheme.headingLabel("اسباق کی فہرست");
         title.setHorizontalAlignment(SwingConstants.RIGHT);
         JPanel listHeader = new JPanel(new BorderLayout(12, 0));
         listHeader.setOpaque(false);
         refreshLibrary.setName("learner.refreshLibrary");
         refreshLibrary.addActionListener(event -> loadChapters());
-        listHeader.add(refreshLibrary, BorderLayout.WEST);
+        JPanel refreshSlot = new JPanel(new java.awt.GridBagLayout());
+        refreshSlot.setOpaque(false);
+        refreshSlot.add(refreshLibrary);
+        listHeader.add(refreshSlot, BorderLayout.WEST);
         listHeader.add(title, BorderLayout.CENTER);
         list.add(listHeader, BorderLayout.NORTH);
         JScrollPane chaptersScroll = new JScrollPane(chaptersList,
@@ -396,10 +402,10 @@ public class LearnerChapterView implements Observer {
         }
     }
 
-    private static JPanel illustratedPage(JPanel content, Image artwork) {
+    private JPanel illustratedPage(JPanel content, Image artwork) {
         JPanel page = new JPanel(new java.awt.GridBagLayout());
         page.setOpaque(false);
-        JPanel cover = new JPanel() {
+        JPanel cover = new JPanel(new BorderLayout()) {
             @Override protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 if (artwork == null) return;
@@ -408,9 +414,30 @@ public class LearnerChapterView implements Observer {
                 int w = (int)Math.ceil(artwork.getWidth(this) * scale);
                 int h = (int)Math.ceil(artwork.getHeight(this) * scale);
                 g.drawImage(artwork, (getWidth()-w)/2, (getHeight()-h)/2, w, h, this);
+                java.awt.Graphics2D wash = (java.awt.Graphics2D) g.create();
+                wash.setPaint(new java.awt.GradientPaint(0, getHeight() * .48f, new java.awt.Color(16, 31, 47, 0),
+                        0, getHeight(), new java.awt.Color(16, 31, 47, 245)));
+                wash.fillRect(0, 0, getWidth(), getHeight());
+                wash.dispose();
+                g.setColor(new java.awt.Color(255, 241, 202, 180));
+                g.drawRect(10, 10, getWidth() - 21, getHeight() - 21);
+                g.drawRect(14, 14, getWidth() - 29, getHeight() - 29);
             }
         };
         cover.setBackground(AppTheme.ACCENT);
+        cover.setPreferredSize(new Dimension(1, 1));
+        cover.setMinimumSize(new Dimension(1, 1));
+        JPanel inscription = new JPanel(new BorderLayout());
+        inscription.setOpaque(false);
+        inscription.setBorder(BorderFactory.createEmptyBorder(0, 26, 22, 26));
+        coverCaption.setForeground(AppTheme.FOCUS_HAZE);
+        coverCaption.setFont(AppTheme.FONT_RTL);
+        coverTitle.setForeground(AppTheme.TEXT_ON_ACCENT);
+        coverTitle.setFont(AppTheme.FONT_URDU_HEADING);
+        coverTitle.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        inscription.add(coverCaption, BorderLayout.NORTH);
+        inscription.add(coverTitle, BorderLayout.CENTER);
+        cover.add(inscription, BorderLayout.SOUTH);
         java.awt.GridBagConstraints cell = new java.awt.GridBagConstraints();
         cell.fill = java.awt.GridBagConstraints.BOTH;
         cell.weighty = 1;
@@ -978,6 +1005,8 @@ public class LearnerChapterView implements Observer {
 
     private void onChapterSelected() {
         Chapter chapter = chaptersList.getSelectedValue();
+        coverCaption.setText(chapter == null ? "فارسی برائے اردو داں" : "منتخب سبق");
+        coverTitle.setText(chapter == null ? "کتابِ فارسی" : chapter.getTitle());
         openChapter.setEnabled(chapter != null);
         if (chapter == null) {
             showPage(false);

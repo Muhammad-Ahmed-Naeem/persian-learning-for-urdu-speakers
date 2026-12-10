@@ -54,6 +54,7 @@ public class ChapterView implements Observer {
     private JList<String> chapterList;
     private JTextField titleField;
     private JLabel chapterHeading;
+    private final JButton[] editorLinks = new JButton[4];
     private final JTabbedPane tabs = new JTabbedPane();
     private final JPanel structureTab = new JPanel(new BorderLayout());
     private ChapterStructureView structureEditor;
@@ -203,7 +204,8 @@ public class ChapterView implements Observer {
         chapterList = new JList<>(listModel);
         chapterList.setName("chapter.list");
         AppTheme.styleList(chapterList);
-        chapterList.setFont(AppTheme.FONT_RTL);
+        chapterList.setFixedCellHeight(48);
+        chapterList.setFont(AppTheme.FONT_RTL.deriveFont(19f));
         chapterList.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
         chapterList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chapterList.addListSelectionListener(e -> {
@@ -228,8 +230,8 @@ public class ChapterView implements Observer {
         AppTheme.styleScrollPane(listScroll);
 
         JPanel centerPanel = new JPanel(new BorderLayout(0, 8));
-        centerPanel.setOpaque(false);
-        centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
+        centerPanel.setBackground(AppTheme.BG_PANEL);
+        centerPanel.setBorder(BorderFactory.createEmptyBorder(16, 14, 14, 14));
         chaptersLabel = AppTheme.captionLabel("All chapters");
         chaptersLabel.setName("chapter.listHeading");
         chaptersLabel.setLabelFor(chapterList);
@@ -243,11 +245,18 @@ public class ChapterView implements Observer {
         centerPanel.setMinimumSize(new Dimension(130, 160));
 
         chapterHeading = AppTheme.headingLabel("Chapter overview");
-        chapterHeading.setFont(AppTheme.FONT_RTL.deriveFont(java.awt.Font.BOLD, 24f));
+        chapterHeading.setFont(AppTheme.FONT_RTL.deriveFont(java.awt.Font.BOLD, 29f));
+        chapterHeading.setForeground(AppTheme.TEXT_ON_ACCENT);
         chapterHeading.setBorder(BorderFactory.createEmptyBorder(12, 16, 8, 16));
         JPanel overview = new JPanel(new BorderLayout());
         overview.setBackground(AppTheme.BG_PANEL);
-        overview.add(inputPanel, BorderLayout.NORTH);
+        JPanel editor = new JPanel(new BorderLayout(0, 12));
+        editor.setBackground(AppTheme.BG_PANEL);
+        editor.add(inputPanel, BorderLayout.NORTH);
+        editor.add(buildEditorLinks(), BorderLayout.CENTER);
+        JScrollPane overviewScroll = new JScrollPane(editor);
+        AppTheme.styleScrollPane(overviewScroll);
+        overview.add(overviewScroll, BorderLayout.CENTER);
         tabs.setName("chapter.tabs");
         AppTheme.styleWorkspaceTabs(tabs);
         tabs.addTab("Overview", overview);
@@ -268,12 +277,14 @@ public class ChapterView implements Observer {
         tabs.addChangeListener(e -> changeTab());
         JPanel detail = new JPanel(new BorderLayout());
         detail.setOpaque(false);
-        detail.add(chapterHeading, BorderLayout.NORTH);
+        detail.add(chapterBanner(), BorderLayout.NORTH);
         detail.add(tabs, BorderLayout.CENTER);
         JSplitPane workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
         workspace.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 16));
         workspace.setResizeWeight(0.0);
         workspace.setContinuousLayout(true);
+        workspace.setBackground(AppTheme.BG_PAGE);
+        workspace.setDividerSize(10);
         int dividerSize = workspace.getDividerSize();
         JButton toggleList = AppTheme.secondaryButton("Hide chapter list");
         toggleList.setName("chapter.toggleList");
@@ -309,6 +320,99 @@ public class ChapterView implements Observer {
             frame.setSize(1240, 800);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
+        }
+    }
+
+    private JPanel chapterBanner() {
+        java.net.URL cover = getClass().getResource("/images/chapter-courtyard.jpg");
+        java.awt.Image art = cover == null ? null : new javax.swing.ImageIcon(cover).getImage();
+        JPanel banner = new JPanel(new BorderLayout()) {
+            @Override protected void paintComponent(java.awt.Graphics graphics) {
+                super.paintComponent(graphics);
+                java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+                int w = getWidth(), h = getHeight();
+                if (art != null) {
+                    int width = Math.max(w / 2, h * art.getWidth(this) / art.getHeight(this));
+                    int height = width * art.getHeight(this) / art.getWidth(this);
+                    g.drawImage(art, w - width, (h - height) / 2, width, height, this);
+                }
+                g.setPaint(new java.awt.GradientPaint(w * .51f, 0, AppTheme.ACCENT,
+                        w * .85f, 0, new java.awt.Color(32, 57, 84, 30)));
+                g.fillRect(0, 0, w, h);
+                g.dispose();
+            }
+        };
+        banner.setBackground(AppTheme.ACCENT);
+        banner.setBorder(BorderFactory.createEmptyBorder(15, 22, 18, 22));
+        chapterHeading.setBorder(null);
+        JLabel label = AppTheme.captionLabel("Chapter workspace");
+        label.setForeground(AppTheme.FOCUS_HAZE);
+        banner.add(label, BorderLayout.NORTH);
+        banner.add(chapterHeading, BorderLayout.CENTER);
+        return banner;
+    }
+
+    private JPanel buildEditorLinks() {
+        JPanel links = new JPanel(new java.awt.GridLayout(2, 2, 12, 12));
+        links.setOpaque(false);
+        String[] names = {"Arrange sections", "Edit lesson text", "Manage vocabulary", "Prepare exercises"};
+        for (int i = 0; i < names.length; i++) {
+            final int tab = i + 1;
+            JButton link = AppTheme.secondaryButton(names[i]);
+            link.setIcon(new EditorIcon(i));
+            link.setHorizontalAlignment(javax.swing.SwingConstants.LEADING);
+            link.setIconTextGap(14);
+            link.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 12));
+            link.setEnabled(false);
+            link.addActionListener(e -> tabs.setSelectedIndex(tab));
+            editorLinks[i] = link;
+            links.add(link);
+        }
+        JPanel section = new JPanel(new BorderLayout());
+        section.setOpaque(false);
+        section.setBorder(BorderFactory.createEmptyBorder(4, 16, 16, 16));
+        section.add(links, BorderLayout.NORTH);
+        return section;
+    }
+
+    private static final class EditorIcon implements javax.swing.Icon {
+        private final int editor;
+
+        EditorIcon(int editor) { this.editor = editor; }
+        public int getIconWidth() { return 38; }
+        public int getIconHeight() { return 38; }
+
+        public void paintIcon(Component owner, java.awt.Graphics graphics, int x, int y) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+            g.translate(x, y);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(AppTheme.ACCENT_LIGHT);
+            g.fillRoundRect(0, 0, 38, 38, 12, 12);
+            g.setColor(AppTheme.ACCENT);
+            g.setStroke(new java.awt.BasicStroke(1.7f, java.awt.BasicStroke.CAP_ROUND,
+                    java.awt.BasicStroke.JOIN_ROUND));
+            switch (editor) {
+                case 0: // Ordered sections
+                    for (int row = 11; row <= 25; row += 7) {
+                        g.drawRect(9, row, 3, 3);
+                        g.drawLine(17, row + 1, 29, row + 1);
+                    }
+                    break;
+                case 1: // Manuscript
+                    g.drawRoundRect(11, 8, 16, 22, 3, 3);
+                    for (int row = 14; row <= 22; row += 4) g.drawLine(15, row, 23, row);
+                    break;
+                case 2: // Facing dictionary pages
+                    g.drawRoundRect(7, 11, 12, 16, 3, 3);
+                    g.drawRoundRect(19, 11, 12, 16, 3, 3);
+                    break;
+                default: // Answer checklist
+                    g.drawRoundRect(9, 9, 20, 20, 4, 4);
+                    g.drawLine(13, 19, 17, 23);
+                    g.drawLine(17, 23, 25, 14);
+            }
+            g.dispose();
         }
     }
 
@@ -578,6 +682,7 @@ public class ChapterView implements Observer {
             tabs.setEnabledAt(3, glossaryOpen || (glossaryEditor != null && selectedChapterId != null));
             tabs.setEnabledAt(2, contentOpen || (contentEditor != null && selectedChapterId != null));
             tabs.setEnabledAt(1, structureOpen || (structureEditor != null && selectedChapterId != null));
+            for (int i = 0; i < editorLinks.length; i++) editorLinks[i].setEnabled(tabs.isEnabledAt(i + 1));
         }
         if (createButton != null) {
             createButton.setEnabled(chapterState.canCreate());

@@ -97,7 +97,7 @@ public class ExerciseResultView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        JPanel header = new JPanel(new BorderLayout(18, 0));
+        JPanel header = AppTheme.bindingHeader();
         header.setBackground(AppTheme.ACCENT);
         header.setBorder(BorderFactory.createEmptyBorder(10, 22, 12, 22));
         chapterTitleLabel = AppTheme.headingLabel("مشق کا نتیجہ");

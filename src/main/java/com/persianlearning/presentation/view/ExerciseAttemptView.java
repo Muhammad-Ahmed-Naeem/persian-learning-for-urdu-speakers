@@ -154,9 +154,8 @@ public class ExerciseAttemptView {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
+        JPanel header = AppTheme.bindingHeader();
+        header.setBorder(BorderFactory.createEmptyBorder(3, 16, 5, 16));
         mainPanel.add(header, BorderLayout.NORTH);
 
         JPanel centerPanel = new JPanel(new BorderLayout(0, 5));
@@ -165,6 +164,7 @@ public class ExerciseAttemptView {
                 BorderFactory.createEmptyBorder(12, 16, 12, 16)));
         chapterTitleLabel = AppTheme.headingLabel("مشق");
         chapterTitleLabel.setHorizontalAlignment(JLabel.RIGHT);
+        chapterTitleLabel.setForeground(AppTheme.TEXT_ON_ACCENT);
         questionIndexLabel = AppTheme.captionLabel("");
         questionIndexLabel.setVisible(false);
         questionIndexLabel.setHorizontalAlignment(JLabel.RIGHT);
