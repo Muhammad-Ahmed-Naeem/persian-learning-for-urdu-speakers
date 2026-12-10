@@ -734,6 +734,7 @@ public class LearnerChapterView implements Observer {
     }
 
     private static final class BookSpreadPanel extends JPanel {
+        private java.awt.image.BufferedImage turnSurface;
         private float flipProgress = 0f;
         private boolean flipForwardDir = true;
         private javax.swing.Timer flipTimer;
@@ -786,7 +787,25 @@ public class LearnerChapterView implements Observer {
 
         @Override
         protected void paintChildren(Graphics g) {
-            if (oldLeftImg == null) super.paintChildren(g);
+            if (oldLeftImg == null) {
+                super.paintChildren(g);
+                paintSpread(g);
+                return;
+            }
+            // Compose at the book's logical resolution, then transfer one opaque image
+            // to the display. This avoids repeated device-scale blends on HiDPI screens.
+            if (turnSurface == null || turnSurface.getWidth() != getWidth()
+                    || turnSurface.getHeight() != getHeight()) {
+                turnSurface = new java.awt.image.BufferedImage(getWidth(), getHeight(),
+                        java.awt.image.BufferedImage.TYPE_INT_RGB);
+            }
+            java.awt.Graphics2D paper = turnSurface.createGraphics();
+            paintSpread(paper);
+            paper.dispose();
+            g.drawImage(turnSurface, 0, 0, null);
+        }
+
+        private void paintSpread(Graphics g) {
             java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
             g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
                     java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -861,16 +880,14 @@ public class LearnerChapterView implements Observer {
             g2.setPaint(new java.awt.GradientPaint(outer, 0, new java.awt.Color(24, 34, 45, (int)(52 * lift)),
                     shadowEdge, 0, new java.awt.Color(24, 34, 45, 0)));
             g2.fillRect(Math.min(outer, shadowEdge), 0, shadow, h);
-            // A single transformed snapshot keeps Urdu text layout out of the animation loop.
-            java.awt.geom.AffineTransform sheet = new java.awt.geom.AffineTransform();
-            double rise = 9 * lift;
-            sheet.translate(x, onLeftSide ? rise : 0);
-            sheet.shear(0, (onLeftSide ? -rise : rise) / leafW);
-            sheet.scale((double) leafW / img.getWidth(), (double) h / img.getHeight());
-            g2.drawImage(img, sheet, null);
-            g2.setPaint(new java.awt.GradientPaint(midX, 0, new java.awt.Color(33, 35, 49, (int)(65 * lift)),
-                    outer, 0, new java.awt.Color(255, 246, 216, (int)(36 * lift))));
-            g2.fill(sheet.createTransformedShape(new java.awt.Rectangle(img.getWidth(), img.getHeight())));
+            // Axis-aligned blits also use the fast scale path on software-rendered desktops.
+            int rise = (int) Math.round(8 * lift);
+            g2.drawImage(img, x, rise, leafW, h - rise, null);
+            int crease = Math.min(leafW, 1 + (int) (26 * lift));
+            int creaseEdge = midX + (onLeftSide ? -crease : crease);
+            g2.setPaint(new java.awt.GradientPaint(midX, 0, new java.awt.Color(33, 35, 49, (int)(64 * lift)),
+                    creaseEdge, 0, new java.awt.Color(33, 35, 49, 0)));
+            g2.fillRect(Math.min(midX, creaseEdge), rise, crease, h - rise);
         }
     }
 
