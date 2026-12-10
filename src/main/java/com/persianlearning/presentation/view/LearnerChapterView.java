@@ -252,6 +252,8 @@ public class LearnerChapterView implements Observer {
         btnBack = AppTheme.secondaryButton("بند کریں");
         btnBack.addActionListener(e -> goBack());
         openChapter = AppTheme.primaryButton("سبق کھولیں");
+        AppTheme.withIcon(openChapter, AppTheme.Symbol.BOOK);
+        openChapter.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         openChapter.addActionListener(e -> openSelectedChapter());
         openChapter.setEnabled(false);
         btnProceedToExercise = AppTheme.primaryButton("مشق شروع کریں");
@@ -354,6 +356,7 @@ public class LearnerChapterView implements Observer {
         title.setHorizontalAlignment(SwingConstants.RIGHT);
         JPanel listHeader = new JPanel(new BorderLayout(12, 0));
         listHeader.setOpaque(false);
+        AppTheme.withIcon(refreshLibrary, AppTheme.Symbol.REFRESH);
         refreshLibrary.setName("learner.refreshLibrary");
         refreshLibrary.addActionListener(event -> loadChapters());
         JPanel refreshSlot = new JPanel(new java.awt.GridBagLayout());

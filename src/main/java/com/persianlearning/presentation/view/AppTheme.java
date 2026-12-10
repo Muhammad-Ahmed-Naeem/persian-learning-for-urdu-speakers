@@ -136,6 +136,217 @@ public class AppTheme {
         return btn;
     }
 
+    enum Symbol {
+        HOME, LIST, DOCUMENT, BOOK, CHECKLIST, SETTINGS, LINK, TEXT, TRANSLATE, KEYBOARD,
+        ADD, EDIT, TRASH, REFRESH, SIDEBAR, CHECK, ALERT
+    }
+
+    static Icon icon(Symbol symbol) {
+        return new OutlineIcon(symbol, 16, false);
+    }
+
+    static void tabIcon(JTabbedPane tabs, int index, Symbol symbol) {
+        tabs.setIconAt(index, icon(symbol));
+        tabs.setDisabledIconAt(index, new OutlineIcon(symbol, 16, false, true));
+    }
+
+    static void withIcon(AbstractButton button, Symbol symbol) {
+        button.setIcon(new OutlineIcon(symbol, 17, false));
+        button.setIconTextGap(8);
+    }
+
+    static Icon tileIcon(Symbol symbol) {
+        return new OutlineIcon(symbol, 38, true);
+    }
+
+    private static final class OutlineIcon implements Icon {
+        private final Symbol symbol;
+        private final int size;
+        private final boolean tile;
+        private final boolean disabled;
+
+        OutlineIcon(Symbol symbol, int size, boolean tile) {
+            this(symbol, size, tile, false);
+        }
+
+        OutlineIcon(Symbol symbol, int size, boolean tile, boolean disabled) {
+            this.symbol = symbol;
+            this.size = size;
+            this.tile = tile;
+            this.disabled = disabled;
+        }
+
+        public int getIconWidth() { return size; }
+        public int getIconHeight() { return size; }
+
+        public void paintIcon(Component owner, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.translate(x, y);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int glyph = tile ? 22 : size;
+            if (tile) {
+                g.setColor(ACCENT_LIGHT);
+                g.fillRoundRect(0, 0, size, size, 12, 12);
+                g.translate((size - glyph) / 2.0, (size - glyph) / 2.0);
+            }
+            g.scale(glyph / 24.0, glyph / 24.0);
+            g.setColor((disabled || !owner.isEnabled()) ? TEXT_DISABLED : tile ? ACCENT : owner.getForeground());
+            g.setStroke(new BasicStroke(1.75f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            switch (symbol) {
+                case HOME:
+                    line(g, 3, 11, 12, 4, 21, 11);
+                    line(g, 6, 10, 6, 20, 18, 20, 18, 10);
+                    line(g, 10, 20, 10, 14, 14, 14, 14, 20);
+                    break;
+                case LIST:
+                    for (int row = 5; row <= 19; row += 7) {
+                        g.fillRoundRect(3, row - 1, 3, 3, 2, 2);
+                        g.drawLine(9, row, 21, row);
+                    }
+                    break;
+                case DOCUMENT:
+                    g.drawRoundRect(5, 3, 14, 18, 3, 3);
+                    for (int row = 8; row <= 16; row += 4) g.drawLine(8, row, 16, row);
+                    break;
+                case BOOK:
+                    g.drawRoundRect(2, 5, 10, 14, 3, 3);
+                    g.drawRoundRect(12, 5, 10, 14, 3, 3);
+                    break;
+                case CHECKLIST:
+                    g.drawRoundRect(3, 3, 18, 18, 4, 4);
+                    line(g, 7, 12, 10, 15, 17, 8);
+                    break;
+                case SETTINGS:
+                    for (int column = 5; column <= 19; column += 7) {
+                        int slider = column == 12 ? 15 : 9;
+                        g.drawLine(column, 3, column, slider - 2);
+                        g.drawLine(column, slider + 2, column, 21);
+                        g.drawLine(column - 2, slider, column + 2, slider);
+                    }
+                    break;
+                case LINK:
+                    g.rotate(-Math.PI / 4, 12, 12);
+                    g.drawRoundRect(2, 8, 9, 8, 7, 7);
+                    g.drawRoundRect(13, 8, 9, 8, 7, 7);
+                    g.drawLine(7, 12, 17, 12);
+                    break;
+                case TEXT:
+                    line(g, 5, 7, 5, 4, 19, 4, 19, 7);
+                    g.drawLine(12, 4, 12, 20);
+                    g.drawLine(8, 20, 16, 20);
+                    break;
+                case TRANSLATE:
+                    g.drawOval(3, 3, 18, 18);
+                    g.drawOval(8, 3, 8, 18);
+                    g.drawLine(3, 12, 21, 12);
+                    break;
+                case KEYBOARD:
+                    g.drawRoundRect(2, 5, 20, 14, 4, 4);
+                    for (int column = 6; column <= 18; column += 4) g.fillOval(column - 1, 9, 2, 2);
+                    g.drawLine(7, 15, 17, 15);
+                    break;
+                case ADD:
+                    g.drawLine(12, 4, 12, 20);
+                    g.drawLine(4, 12, 20, 12);
+                    break;
+                case EDIT:
+                    line(g, 4, 20, 5, 15, 16, 4, 20, 8, 9, 19, 4, 20);
+                    g.drawLine(14, 6, 18, 10);
+                    break;
+                case TRASH:
+                    g.drawLine(3, 6, 21, 6);
+                    line(g, 6, 6, 7, 21, 17, 21, 18, 6);
+                    line(g, 9, 6, 9, 3, 15, 3, 15, 6);
+                    break;
+                case REFRESH:
+                    g.drawArc(4, 4, 16, 16, 38, 293);
+                    line(g, 20, 3, 20, 8, 15, 8);
+                    break;
+                case SIDEBAR:
+                    g.drawRoundRect(3, 5, 18, 14, 4, 4);
+                    g.drawLine(9, 5, 9, 19);
+                    break;
+                case CHECK:
+                    line(g, 4, 12, 9, 17, 20, 6);
+                    break;
+                case ALERT:
+                    g.drawOval(3, 3, 18, 18);
+                    g.drawLine(12, 7, 12, 13);
+                    g.fillOval(11, 16, 2, 2);
+                    break;
+            }
+            g.dispose();
+        }
+
+        private static void line(Graphics2D g, int... points) {
+            java.awt.geom.Path2D path = new java.awt.geom.Path2D.Float();
+            path.moveTo(points[0], points[1]);
+            for (int i = 2; i < points.length; i += 2) path.lineTo(points[i], points[i + 1]);
+            g.draw(path);
+        }
+    }
+
+    static JCheckBox settingCheckBox(String text) {
+        JCheckBox box = new JCheckBox(text);
+        box.setUI(new javax.swing.plaf.basic.BasicCheckBoxUI());
+        box.setFont(FONT_BODY);
+        box.setForeground(TEXT_PRIMARY);
+        Icon mark = new CheckBoxMark();
+        box.setIcon(mark);
+        box.setSelectedIcon(mark);
+        box.setDisabledIcon(mark);
+        box.setDisabledSelectedIcon(mark);
+        box.setIconTextGap(11);
+        box.setRolloverEnabled(true);
+        box.setOpaque(true);
+        Border padding = BorderFactory.createEmptyBorder(9, 12, 9, 12);
+        Runnable style = () -> {
+            boolean selected = box.isSelected();
+            boolean active = box.isEnabled();
+            box.setBackground(active && (selected || box.getModel().isRollover()) ? ACCENT_LIGHT : BG_PANEL);
+            Color outline = box.hasFocus() ? BORDER_FOCUS : active && selected ? ACCENT : BORDER_LIGHT;
+            box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(outline, 1, true), padding));
+            box.repaint();
+        };
+        box.setBorderPainted(true);
+        box.setFocusPainted(false);
+        box.getModel().addChangeListener(event -> style.run());
+        box.addFocusListener(new CheckBoxFocus(style));
+        style.run();
+        return box;
+    }
+
+    private static final class CheckBoxFocus extends java.awt.event.FocusAdapter {
+        private final Runnable update;
+
+        CheckBoxFocus(Runnable update) { this.update = update; }
+        @Override public void focusGained(java.awt.event.FocusEvent event) { update.run(); }
+        @Override public void focusLost(java.awt.event.FocusEvent event) { update.run(); }
+    }
+
+    private static final class CheckBoxMark implements Icon {
+        public int getIconWidth() { return 20; }
+        public int getIconHeight() { return 20; }
+
+        public void paintIcon(Component owner, Graphics graphics, int x, int y) {
+            JCheckBox box = (JCheckBox) owner;
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.translate(x, y);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Color stroke = box.isEnabled() ? ACCENT : TEXT_DISABLED;
+            g.setColor(box.isSelected() ? stroke : BG_PANEL);
+            g.fillRoundRect(1, 1, 18, 18, 6, 6);
+            g.setColor(stroke);
+            g.drawRoundRect(1, 1, 18, 18, 6, 6);
+            if (box.isSelected()) {
+                g.setColor(TEXT_ON_ACCENT);
+                g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                OutlineIcon.line(g, 5, 10, 9, 14, 15, 6);
+            }
+            g.dispose();
+        }
+    }
+
     private enum ButtonKind { PRIMARY, SECONDARY, DANGER }
 
     /** Rounded, tactile button with clear hover, pressed, disabled, and focus states. */

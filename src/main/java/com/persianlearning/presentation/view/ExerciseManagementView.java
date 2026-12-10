@@ -63,7 +63,7 @@ public class ExerciseManagementView implements Observer {
     private JPanel chooserRow;
     private JPanel header;
     private Runnable onWorkspaceClose;
-    private final JButton saveConfigBtn = AppTheme.secondaryButton("Save settings");
+    private final JButton saveConfigBtn = AppTheme.primaryButton("Save settings");
     private final JButton retryConfig = AppTheme.secondaryButton("Retry settings");
     private final JLabel configStatus = AppTheme.captionLabel("");
     private String loadedSettingsChapter;
@@ -176,30 +176,21 @@ public class ExerciseManagementView implements Observer {
         JPanel centerPanel = new JPanel(new BorderLayout(0, 4));
         centerPanel.setOpaque(false);
 
-        // Section 1: Config checkboxes
-        JPanel configBox = new JPanel(new BorderLayout(0, 8));
-        configBox.setOpaque(false);
-        configBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Active Exercise Types for this Chapter"),
-                BorderFactory.createEmptyBorder(6, 12, 8, 12)
-        ));
+        JPanel configBox = new JPanel(new BorderLayout(0, 14));
+        configBox.setBackground(AppTheme.BG_PANEL);
+        configBox.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+        configBox.add(AppTheme.subheadingLabel("Active exercise types"), BorderLayout.NORTH);
 
-        JPanel checkGrid = new JPanel(new GridLayout(0, 2, 12, 3));
+        JPanel checkGrid = new JPanel(new GridLayout(0, 2, 10, 10));
         checkGrid.setOpaque(false);
 
-        mcqCheckBox = new JCheckBox("Multiple choice");
-        matchingCheckBox = new JCheckBox("Vocabulary matching");
-        sentenceCompletionCheckBox = new JCheckBox("Sentence completion");
+        mcqCheckBox = AppTheme.settingCheckBox("Multiple choice");
+        matchingCheckBox = AppTheme.settingCheckBox("Vocabulary matching");
+        sentenceCompletionCheckBox = AppTheme.settingCheckBox("Sentence completion");
         sentenceCompletionCheckBox.setName("exercises.enableSentenceCompletion");
-        translationCheckBox = new JCheckBox("Translation");
-        persianTypingCheckBox = new JCheckBox("Persian typing");
+        translationCheckBox = AppTheme.settingCheckBox("Translation");
+        persianTypingCheckBox = AppTheme.settingCheckBox("Persian typing");
         persianTypingCheckBox.setName("exercises.enablePersianTyping");
-
-        mcqCheckBox.setOpaque(false);
-        matchingCheckBox.setOpaque(false);
-        sentenceCompletionCheckBox.setOpaque(false);
-        translationCheckBox.setOpaque(false);
-        persianTypingCheckBox.setOpaque(false);
 
         checkGrid.add(mcqCheckBox);
         checkGrid.add(matchingCheckBox);
@@ -211,29 +202,35 @@ public class ExerciseManagementView implements Observer {
         saveConfigBtn.setName("exercises.saveConfiguration");
         saveConfigBtn.addActionListener(e -> saveConfiguration());
 
-        JPanel configBottom = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        JPanel configBottom = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
         configBottom.setOpaque(false);
-        configBottom.add(saveConfigBtn);
+        AppTheme.withIcon(saveConfigBtn, AppTheme.Symbol.CHECK);
         retryConfig.setName("exercises.retryConfiguration");
         retryConfig.addActionListener(e -> loadConfiguration());
         retryConfig.setVisible(false);
         configBottom.add(retryConfig);
+        configBottom.add(saveConfigBtn);
         configStatus.setName("exercises.configurationStatus");
-        configBox.add(configStatus, BorderLayout.SOUTH);
-
-        JPanel options = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        options.setOpaque(false);
-        options.add(checkGrid);
-        configBox.add(options, BorderLayout.CENTER);
-        configBox.add(configBottom, BorderLayout.LINE_END);
+        configStatus.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 6));
+        JPanel feedback = new JPanel(new BorderLayout(8, 4));
+        feedback.setOpaque(false);
+        feedback.add(configStatus, BorderLayout.CENTER);
+        feedback.add(configBottom, BorderLayout.EAST);
+        configBox.add(checkGrid, BorderLayout.CENTER);
+        configBox.add(feedback, BorderLayout.SOUTH);
         centerPanel.add(configBox, BorderLayout.NORTH);
         sections.setName("exercises.tabs");
         sections.getAccessibleContext().setAccessibleName("Exercise editors");
         AppTheme.styleWorkspaceTabs(sections);
         sections.addTab("Settings", centerPanel);
+        AppTheme.tabIcon(sections, 0, AppTheme.Symbol.SETTINGS);
         String[] labels = {"MCQ", "Matching", "Completion", "Translation", "Typing"};
+        AppTheme.Symbol[] icons = {AppTheme.Symbol.CHECKLIST, AppTheme.Symbol.LINK, AppTheme.Symbol.TEXT,
+                AppTheme.Symbol.TRANSLATE, AppTheme.Symbol.KEYBOARD};
         for (ExerciseType type : ExerciseType.values()) {
-            sections.addTab(labels[type.ordinal()], new JPanel());
+            int index = type.ordinal();
+            sections.addTab(labels[index], new JPanel());
+            AppTheme.tabIcon(sections, index + 1, icons[index]);
             sections.setToolTipTextAt(type.ordinal() + 1, type.getDisplayName());
         }
         sections.addChangeListener(event -> openSelectedEditor());

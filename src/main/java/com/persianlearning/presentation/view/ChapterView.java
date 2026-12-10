@@ -54,6 +54,10 @@ public class ChapterView implements Observer {
     private JList<String> chapterList;
     private JTextField titleField;
     private JLabel chapterHeading;
+    private String bannerTitle = "Chapter overview";
+    private static final AppTheme.Symbol[] EDITOR_ICONS = {
+        AppTheme.Symbol.LIST, AppTheme.Symbol.DOCUMENT, AppTheme.Symbol.BOOK, AppTheme.Symbol.CHECKLIST
+    };
     private final JButton[] editorLinks = new JButton[4];
     private final JTabbedPane tabs = new JTabbedPane();
     private final JPanel structureTab = new JPanel(new BorderLayout());
@@ -109,12 +113,17 @@ public class ChapterView implements Observer {
         deleteButton  = AppTheme.dangerButton("Delete");
         applyChapterState();
         refreshButton = AppTheme.secondaryButton("Refresh chapters");
+        AppTheme.withIcon(refreshButton, AppTheme.Symbol.REFRESH);
+        refreshButton.setBorder(BorderFactory.createEmptyBorder(9, 9, 9, 9));
         refreshButton.setName("chapter.refresh");
         refreshButton.setVisible(false);
         refreshButton.addActionListener(e -> { if (remote != null) refreshRemoteChapters(); });
 
+        AppTheme.withIcon(createButton, AppTheme.Symbol.ADD);
         createButton.setName("chapter.create");
+        AppTheme.withIcon(renameButton, AppTheme.Symbol.EDIT);
         renameButton.setName("chapter.rename");
+        AppTheme.withIcon(deleteButton, AppTheme.Symbol.TRASH);
         deleteButton.setName("chapter.delete");
 
         createButton.addActionListener(e -> {
@@ -197,6 +206,7 @@ public class ChapterView implements Observer {
         titleInput.setOpaque(false);
         titleError.setName("chapter.titleError");
         titleError.setForeground(AppTheme.ERROR);
+        titleError.setIcon(AppTheme.icon(AppTheme.Symbol.ALERT));
         titleError.setVisible(false);
         titleInput.add(titleField, BorderLayout.NORTH);
         titleInput.add(titleError, BorderLayout.CENTER);
@@ -227,6 +237,7 @@ public class ChapterView implements Observer {
         };
         chapterList.setName("chapter.list");
         AppTheme.styleList(chapterList);
+        chapterList.setFixedCellHeight(-1);
         chapterList.setFont(AppTheme.FONT_RTL.deriveFont(19f));
         chapterList.setCellRenderer(new ChapterTitleCell());
         chapterList.setToolTipText("");
@@ -260,6 +271,7 @@ public class ChapterView implements Observer {
         centerPanel.setBackground(AppTheme.BG_PANEL);
         centerPanel.setBorder(BorderFactory.createEmptyBorder(16, 14, 14, 14));
         chaptersLabel = AppTheme.captionLabel("All chapters");
+        chaptersLabel.setIcon(AppTheme.icon(AppTheme.Symbol.BOOK));
         chaptersLabel.setName("chapter.listHeading");
         chaptersLabel.setLabelFor(chapterList);
         chaptersLabel.setDisplayedMnemonic('L');
@@ -291,6 +303,8 @@ public class ChapterView implements Observer {
         tabs.addTab("Content", contentTab);
         tabs.addTab("Glossary", glossaryTab);
         tabs.addTab("Exercises", exercisesTab);
+        AppTheme.tabIcon(tabs, 0, AppTheme.Symbol.HOME);
+        for (int i = 0; i < EDITOR_ICONS.length; i++) AppTheme.tabIcon(tabs, i + 1, EDITOR_ICONS[i]);
         tabs.setMnemonicAt(0, 'O');
         tabs.setMnemonicAt(1, 'S');
         tabs.setMnemonicAt(2, 'C');
@@ -320,6 +334,7 @@ public class ChapterView implements Observer {
         workspace.setDividerSize(10);
         int dividerSize = workspace.getDividerSize();
         JButton toggleList = AppTheme.secondaryButton("Hide chapter list");
+        AppTheme.withIcon(toggleList, AppTheme.Symbol.SIDEBAR);
         toggleList.setName("chapter.toggleList");
         toggleList.addActionListener(e -> {
             if (workspace.getLeftComponent() != null) {
@@ -390,36 +405,59 @@ public class ChapterView implements Observer {
         remoteStatus.setVisible(message != null && !message.isEmpty());
     }
 
-    private static final class ChapterTitleCell extends javax.swing.JTextPane
-            implements javax.swing.ListCellRenderer<String> {
+    private static final class ChapterTitleCell extends javax.swing.DefaultListCellRenderer {
+        private static final int PADDING = 10;
+        private final List<java.awt.font.TextLayout> lines = new ArrayList<>();
+        private boolean leftToRight;
+        private int cellWidth;
 
-        ChapterTitleCell() {
-            setEditable(false);
-            setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        }
-
-        @Override public Component getListCellRendererComponent(JList<? extends String> list, String title,
+        @Override public Component getListCellRendererComponent(JList<?> list, Object value,
                 int index, boolean selected, boolean focused) {
-            setFont(list.getFont());
-            setText(title);
-            // Resolve base direction from the whole title, including mixed Urdu and Latin text.
-            boolean leftToRight = new java.text.Bidi(title, java.text.Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT)
-                    .baseIsLeftToRight();
-            setComponentOrientation(leftToRight ? java.awt.ComponentOrientation.LEFT_TO_RIGHT
-                    : java.awt.ComponentOrientation.RIGHT_TO_LEFT);
-            javax.swing.text.SimpleAttributeSet attributes = new javax.swing.text.SimpleAttributeSet();
-            javax.swing.text.StyleConstants.setAlignment(attributes, leftToRight
-                    ? javax.swing.text.StyleConstants.ALIGN_LEFT : javax.swing.text.StyleConstants.ALIGN_RIGHT);
-            setParagraphAttributes(attributes, false);
+            super.getListCellRendererComponent(list, value, index, selected, focused);
             setForeground(selected ? AppTheme.SELECTION_FG : AppTheme.TEXT_PRIMARY);
             setBackground(selected ? AppTheme.SELECTION_BG : AppTheme.BG_LIST);
-            setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT),
-                    BorderFactory.createCompoundBorder(
-                            BorderFactory.createLineBorder(focused ? AppTheme.BORDER_FOCUS : getBackground()),
-                            BorderFactory.createEmptyBorder(9, 9, 9, 9))));
-            setSize(list.getFixedCellWidth() > 0 ? list.getFixedCellWidth() : 178, Short.MAX_VALUE);
+            setBorder(focused ? BorderFactory.createLineBorder(AppTheme.BORDER_FOCUS)
+                    : BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
+
+            String title = getText();
+            cellWidth = list.getFixedCellWidth() > 0 ? list.getFixedCellWidth() : 178;
+            lines.clear();
+            float height = getFontMetrics(getFont()).getHeight();
+            if (!title.isEmpty()) {
+                leftToRight = new java.text.Bidi(title, java.text.Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT)
+                        .baseIsLeftToRight();
+                java.text.AttributedString text = new java.text.AttributedString(title);
+                text.addAttribute(java.awt.font.TextAttribute.FONT, getFont());
+                text.addAttribute(java.awt.font.TextAttribute.RUN_DIRECTION,
+                        leftToRight ? java.awt.font.TextAttribute.RUN_DIRECTION_LTR
+                                : java.awt.font.TextAttribute.RUN_DIRECTION_RTL);
+                java.text.AttributedCharacterIterator characters = text.getIterator();
+                java.awt.font.LineBreakMeasurer measurer = new java.awt.font.LineBreakMeasurer(
+                        characters, getFontMetrics(getFont()).getFontRenderContext());
+                height = 0;
+                while (measurer.getPosition() < characters.getEndIndex()) {
+                    java.awt.font.TextLayout line = measurer.nextLayout(Math.max(1, cellWidth - PADDING * 2));
+                    lines.add(line);
+                    height += line.getAscent() + line.getDescent() + line.getLeading();
+                }
+            }
+            setPreferredSize(new Dimension(cellWidth, (int) Math.ceil(height) + PADDING * 2));
             return this;
+        }
+
+        @Override protected void paintComponent(java.awt.Graphics graphics) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+            g.setColor(getBackground());
+            g.fillRect(0, 0, getWidth(), getHeight());
+            g.setColor(getForeground());
+            float baseline = PADDING;
+            for (java.awt.font.TextLayout line : lines) {
+                baseline += line.getAscent();
+                float x = leftToRight ? PADDING : getWidth() - PADDING - line.getAdvance();
+                line.draw(g, x, baseline);
+                baseline += line.getDescent() + line.getLeading();
+            }
+            g.dispose();
         }
     }
 
@@ -445,11 +483,33 @@ public class ChapterView implements Observer {
         banner.setBackground(AppTheme.ACCENT);
         banner.setBorder(BorderFactory.createEmptyBorder(15, 22, 18, 22));
         chapterHeading.setBorder(null);
+        chapterHeading.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                fitBannerTitle();
+            }
+        });
         JLabel label = AppTheme.captionLabel("Chapter workspace");
         label.setForeground(AppTheme.FOCUS_HAZE);
         banner.add(label, BorderLayout.NORTH);
         banner.add(chapterHeading, BorderLayout.CENTER);
         return banner;
+    }
+
+    private void fitBannerTitle() {
+        String visible = bannerTitle;
+        int width = chapterHeading.getWidth();
+        java.awt.FontMetrics metrics = chapterHeading.getFontMetrics(chapterHeading.getFont());
+        if (width > 0 && metrics.stringWidth(bannerTitle) > width) {
+            java.text.BreakIterator boundaries = java.text.BreakIterator.getCharacterInstance();
+            boundaries.setText(bannerTitle);
+            int end = boundaries.last();
+            do {
+                end = boundaries.previous();
+                visible = bannerTitle.substring(0, end) + "…";
+            } while (end > 0 && metrics.stringWidth(visible) > width);
+        }
+        chapterHeading.setText(visible);
+        chapterHeading.setToolTipText(visible.equals(bannerTitle) ? null : bannerTitle);
     }
 
     private JPanel buildEditorLinks() {
@@ -459,7 +519,7 @@ public class ChapterView implements Observer {
         for (int i = 0; i < names.length; i++) {
             final int tab = i + 1;
             JButton link = AppTheme.secondaryButton(names[i]);
-            link.setIcon(new EditorIcon(i));
+            link.setIcon(AppTheme.tileIcon(EDITOR_ICONS[i]));
             link.setHorizontalAlignment(javax.swing.SwingConstants.LEADING);
             link.setIconTextGap(14);
             link.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 12));
@@ -473,47 +533,6 @@ public class ChapterView implements Observer {
         section.setBorder(BorderFactory.createEmptyBorder(4, 16, 16, 16));
         section.add(links, BorderLayout.NORTH);
         return section;
-    }
-
-    private static final class EditorIcon implements javax.swing.Icon {
-        private final int editor;
-
-        EditorIcon(int editor) { this.editor = editor; }
-        public int getIconWidth() { return 38; }
-        public int getIconHeight() { return 38; }
-
-        public void paintIcon(Component owner, java.awt.Graphics graphics, int x, int y) {
-            java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
-            g.translate(x, y);
-            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
-                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(AppTheme.ACCENT_LIGHT);
-            g.fillRoundRect(0, 0, 38, 38, 12, 12);
-            g.setColor(AppTheme.ACCENT);
-            g.setStroke(new java.awt.BasicStroke(1.7f, java.awt.BasicStroke.CAP_ROUND,
-                    java.awt.BasicStroke.JOIN_ROUND));
-            switch (editor) {
-                case 0: // Ordered sections
-                    for (int row = 11; row <= 25; row += 7) {
-                        g.drawRect(9, row, 3, 3);
-                        g.drawLine(17, row + 1, 29, row + 1);
-                    }
-                    break;
-                case 1: // Manuscript
-                    g.drawRoundRect(11, 8, 16, 22, 3, 3);
-                    for (int row = 14; row <= 22; row += 4) g.drawLine(15, row, 23, row);
-                    break;
-                case 2: // Facing dictionary pages
-                    g.drawRoundRect(7, 11, 12, 16, 3, 3);
-                    g.drawRoundRect(19, 11, 12, 16, 3, 3);
-                    break;
-                default: // Answer checklist
-                    g.drawRoundRect(9, 9, 20, 20, 4, 4);
-                    g.drawLine(13, 19, 17, 23);
-                    g.drawLine(17, 23, 25, 14);
-            }
-            g.dispose();
-        }
     }
 
     private boolean canSwitchTo(int index) {
@@ -557,13 +576,15 @@ public class ChapterView implements Observer {
             ChapterDTO chapter = currentChapters.get(index);
             selectedChapterId = chapter.getChapterId();
             titleRevision = chapter.getVersion();
-            chapterHeading.setText(chapter.getTitle());
+            bannerTitle = chapter.getTitle();
+            fitBannerTitle();
             titleField.setText(chapter.getTitle());
             chapterState.select(index, currentChapters.size());
         } else {
             selectedChapterId = null;
             titleField.setText("");
-            chapterHeading.setText("Chapter overview");
+            bannerTitle = "Chapter overview";
+            fitBannerTitle();
             chapterState.clear();
         }
         applyChapterState();
