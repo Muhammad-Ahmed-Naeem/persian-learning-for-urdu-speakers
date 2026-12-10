@@ -1,88 +1,120 @@
 package com.persianlearning.dal.dao.mysql;
 
-import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
 
-// WP-02: ThreadLocal JDBC transaction manager for multi-client server concurrency (AR-DB-09, AR-CC-01)
+/** Owns the JDBC transaction for one server request on the current thread. */
 public final class TransactionManager {
 
-    private static final ThreadLocal<Connection> ACTIVE_CONNECTION = new ThreadLocal<>();
+    private static final ThreadLocal<TransactionManager> ACTIVE = new ThreadLocal<>();
 
-    private TransactionManager() {
+    private final Connection connection;
+    private boolean rollbackOnly;
+
+    private TransactionManager(Connection connection) {
+        this.connection = connection;
     }
 
     public static void begin() throws SQLException {
-        if (ACTIVE_CONNECTION.get() != null) {
+        if (isTransactionActive()) {
             return;
         }
-        Connection conn = MySQLConnectionFactory.openNewConnection();
-        conn.setAutoCommit(false);
-        ACTIVE_CONNECTION.set(conn);
+        Connection connection = MySQLConnectionFactory.openNewConnection();
+        try {
+            connection.setAutoCommit(false);
+            ACTIVE.set(new TransactionManager(connection));
+        } catch (SQLException failure) {
+            try {
+                connection.close();
+            } catch (SQLException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
+        }
     }
 
     public static void commit() throws SQLException {
-        Connection conn = ACTIVE_CONNECTION.get();
-        if (conn == null) {
+        TransactionManager transaction = ACTIVE.get();
+        if (transaction == null) {
             return;
         }
         try {
-            conn.commit();
+            if (transaction.rollbackOnly) {
+                throw new SQLException("A participating DAO requested rollback.");
+            }
+            transaction.connection.commit();
+        } catch (SQLException failure) {
+            try {
+                transaction.connection.rollback();
+            } catch (SQLException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
+            throw failure;
         } finally {
-            cleanup(conn);
+            transaction.close();
         }
     }
 
     public static void rollback() {
-        Connection conn = ACTIVE_CONNECTION.get();
-        if (conn == null) {
+        TransactionManager transaction = ACTIVE.get();
+        if (transaction == null) {
             return;
         }
         try {
-            conn.rollback();
+            transaction.connection.rollback();
         } catch (SQLException ignored) {
+            // Always discard this dedicated connection.
         } finally {
-            cleanup(conn);
+            transaction.close();
         }
     }
 
     public static boolean isTransactionActive() {
-        return ACTIVE_CONNECTION.get() != null;
+        return ACTIVE.get() != null;
     }
 
-    // Returns a non-closing Connection proxy so existing DAO try-with-resources blocks
-    // participate in the active transaction without closing the shared ThreadLocal connection early.
     static Connection getActiveConnectionProxy() {
-        final Connection real = ACTIVE_CONNECTION.get();
-        if (real == null) {
+        TransactionManager transaction = ACTIVE.get();
+        if (transaction == null) {
             return null;
         }
-        return (Connection) Proxy.newProxyInstance(
-                Connection.class.getClassLoader(),
-                new Class<?>[] { Connection.class },
-                new InvocationHandler() {
-                    @Override
-                    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-                        if ("close".equals(method.getName())) {
-                            return null;
-                        }
-                        return method.invoke(real, args);
-                    }
-                }
-        );
+        return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
+                new Class<?>[] { Connection.class }, transaction::invokeBorrowed);
     }
 
-    private static void cleanup(Connection conn) {
-        ACTIVE_CONNECTION.remove();
-        try {
-            conn.setAutoCommit(true);
-        } catch (SQLException ignored) {
+    private Object invokeBorrowed(Object proxy, Method method, Object[] args) throws Throwable {
+        // Standalone DAOs can manage their own transactions. Inside a server request
+        // only the owner may finish the transaction or release its connection.
+        switch (method.getName()) {
+            case "close":
+            case "setAutoCommit":
+            case "commit":
+                return null;
+            case "rollback":
+                if (method.getParameterCount() == 0) {
+                    rollbackOnly = true;
+                    return null;
+                }
+                break; // A rollback to a JDBC savepoint stays within the transaction.
+            default:
+                break;
         }
         try {
-            conn.close();
+            return method.invoke(connection, args);
+        } catch (InvocationTargetException failure) {
+            throw failure.getCause();
+        }
+    }
+
+    private void close() {
+        ACTIVE.remove();
+        try {
+            connection.close();
         } catch (SQLException ignored) {
+            // The connection is never pooled or reused.
         }
     }
 }
