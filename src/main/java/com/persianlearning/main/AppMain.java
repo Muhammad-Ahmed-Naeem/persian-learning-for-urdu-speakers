@@ -41,7 +41,6 @@ import com.persianlearning.presentation.view.GlossaryView;
 import com.persianlearning.presentation.view.LearnerChapterView;
 import com.persianlearning.presentation.view.McqView;
 import com.persianlearning.presentation.view.PersianTypingView;
-import com.persianlearning.presentation.view.RoleSelectionView;
 import com.persianlearning.presentation.view.SentenceCompletionView;
 import com.persianlearning.presentation.view.TranslationView;
 import com.persianlearning.presentation.view.VocabularyMatchingView;
@@ -178,16 +177,13 @@ public class AppMain {
 
             businessFacade.publishChapters();
 
-            RoleSelectionView roleSelectionView = new RoleSelectionView();
-            roleSelectionView.setOnOpenAdmin(() -> chapterView.setVisible(true));
-            roleSelectionView.setOnOpenLearner(learnerChapterView::showAllChapters);
-            chapterView.setOnBack(roleSelectionView::showView);
-            learnerChapterView.setOnBack(() -> {
-                learnerChapterView.setVisible(false);
-                roleSelectionView.showView();
-            });
-
-            roleSelectionView.showView();
+            learnerChapterView.setOnBack(() -> System.exit(0));
+            chapterView.setOnBack(() -> System.exit(0));
+            if (args.length == 1 && "--teacher".equals(args[0])) {
+                chapterView.setVisible(true);
+            } else {
+                learnerChapterView.showAllChapters();
+            }
         });
     }
 }

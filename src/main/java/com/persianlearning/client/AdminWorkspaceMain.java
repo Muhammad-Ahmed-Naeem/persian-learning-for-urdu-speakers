@@ -1,5 +1,6 @@
 package com.persianlearning.client;
 
+import com.persianlearning.presentation.view.AppTheme;
 import com.persianlearning.presentation.view.ChapterView;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -8,10 +9,11 @@ import javax.swing.SwingUtilities;
 public final class AdminWorkspaceMain {
     public static void main(String[] args) {
         try {
-            ClientGateway gateway = new RmiClientGateway(ClientConfig.load());
+            ClientGateway gateway = new RmiClientGateway(ClientConfig.teacher());
             SwingUtilities.invokeLater(() -> {
+                AppTheme.apply();
                 ChapterView workspace = new ChapterView();
-                workspace.setOnBack(() -> workspace.setVisible(false));
+                workspace.setOnBack(() -> System.exit(0));
                 workspace.openRemoteWorkspace(gateway);
             });
         } catch (Exception error) {

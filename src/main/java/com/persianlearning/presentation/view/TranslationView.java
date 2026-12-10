@@ -79,7 +79,7 @@ public class TranslationView implements Observer {
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> goBack());
         chapterTitleLabel = AppTheme.captionLabel("No chapter selected");
-        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Translation Questions (سوالات ترجمه)"), chapterTitleLabel, backBtn);
+        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Translation questions"), chapterTitleLabel, backBtn);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
         // 2. Center Content Split Pane: Left = Question List, Right = Question Editor
@@ -96,7 +96,7 @@ public class TranslationView implements Observer {
                 BorderFactory.createEmptyBorder(10, 10, 10, 10)
         ));
 
-        JLabel listHeader = AppTheme.subheadingLabel("Chapter Translation Questions");
+        JLabel listHeader = AppTheme.subheadingLabel("Saved questions");
         leftPanel.add(listHeader, BorderLayout.NORTH);
 
         questionsModel = new DefaultTableModel(new String[]{"ID", "Order", "Prompt", "Source", "Model", "Alts"}, 0) {
@@ -161,20 +161,20 @@ public class TranslationView implements Observer {
         formFields.setLayout(new BoxLayout(formFields, BoxLayout.Y_AXIS));
         formFields.setOpaque(false);
 
-        JLabel formHeader = AppTheme.subheadingLabel("Question Editor (تدوین سوال)");
+        JLabel formHeader = AppTheme.subheadingLabel("Question editor");
         formHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(formHeader);
         formFields.add(Box.createVerticalStrut(8));
 
         // Prompt field
-        JLabel lblPrompt = new JLabel("Prompt (ہدایت / عنوان):");
+        JLabel lblPrompt = AppTheme.captionLabel("Question prompt");
         lblPrompt.setFont(AppTheme.FONT_BODY);
         lblPrompt.setAlignmentX(Component.LEFT_ALIGNMENT);
         promptField = new JTextField();
         promptField.setName("translation.prompt");
         promptField.setFont(AppTheme.FONT_RTL);
         promptField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        promptField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        promptField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         promptField.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblPrompt);
         formFields.add(promptField);
@@ -188,7 +188,7 @@ public class TranslationView implements Observer {
         sourceTextField.setName("translation.source");
         sourceTextField.setFont(AppTheme.FONT_RTL);
         sourceTextField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        sourceTextField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        sourceTextField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         sourceTextField.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblSource);
         formFields.add(sourceTextField);
@@ -202,14 +202,14 @@ public class TranslationView implements Observer {
         modelTranslationField.setName("translation.model");
         modelTranslationField.setFont(AppTheme.FONT_RTL);
         modelTranslationField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        modelTranslationField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        modelTranslationField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         modelTranslationField.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblModel);
         formFields.add(modelTranslationField);
         formFields.add(Box.createVerticalStrut(6));
 
         // Alternative Accepted Translations Section
-        JLabel lblAlts = AppTheme.subheadingLabel("Alternative Accepted Translations (اختیاری قابل قبول متبادل):");
+        JLabel lblAlts = AppTheme.subheadingLabel("Accepted alternatives");
         lblAlts.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblAlts);
         formFields.add(Box.createVerticalStrut(4));
@@ -243,7 +243,7 @@ public class TranslationView implements Observer {
         JPanel altInputRow = new JPanel(new BorderLayout(6, 0));
         altInputRow.setOpaque(false);
         altInputRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        altInputRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        altInputRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
 
         newAltField = new JTextField();
         newAltField.setName("translation.alternative");
@@ -306,6 +306,7 @@ public class TranslationView implements Observer {
 
         splitPane.setLeftComponent(leftPanel);
         splitPane.setRightComponent(rightPanel);
+        AppTheme.adaptQuestionEditor(splitPane);
         mainPanel.add(splitPane, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {

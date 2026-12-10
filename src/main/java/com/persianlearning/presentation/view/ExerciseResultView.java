@@ -98,11 +98,13 @@ public class ExerciseResultView implements Observer {
         mainPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
         JPanel header = new JPanel(new BorderLayout(18, 0));
-        header.setOpaque(false);
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
+        header.setBackground(AppTheme.ACCENT);
+        header.setBorder(BorderFactory.createEmptyBorder(10, 22, 12, 22));
         chapterTitleLabel = AppTheme.headingLabel("مشق کا نتیجہ");
         chapterTitleLabel.setHorizontalAlignment(JLabel.RIGHT);
         summaryLabel = AppTheme.captionLabel("کل سوالات");
+        chapterTitleLabel.setForeground(AppTheme.BG_PANEL);
+        summaryLabel.setForeground(AppTheme.FOCUS_HAZE);
         summaryLabel.setHorizontalAlignment(JLabel.RIGHT);
         JPanel chapter = new JPanel(new BorderLayout());
         chapter.setOpaque(false);
@@ -110,7 +112,7 @@ public class ExerciseResultView implements Observer {
         chapter.add(summaryLabel, BorderLayout.SOUTH);
         overallScoreLabel = new JLabel("۰٪");
         overallScoreLabel.setFont(new Font(Font.SERIF, Font.PLAIN, 48));
-        overallScoreLabel.setForeground(AppTheme.ACCENT);
+        overallScoreLabel.setForeground(AppTheme.BG_PANEL);
         JPanel overall = new JPanel(new BorderLayout());
         overall.setOpaque(false);
         overall.add(overallScoreLabel, BorderLayout.CENTER);
@@ -121,13 +123,15 @@ public class ExerciseResultView implements Observer {
         scoreMeter.setPreferredSize(new Dimension(120, 5));
         scoreMeter.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         scoreMeter.setBackground(AppTheme.BORDER_LIGHT);
-        scoreMeter.setForeground(AppTheme.ACCENT);
+        scoreMeter.setForeground(AppTheme.FOCUS_HAZE);
         scoreMeter.getAccessibleContext().setAccessibleName("مجموعی اسکور");
         scoreMeter.setVisible(false);
         JPanel scoreFooter = new JPanel(new BorderLayout(0, 2));
         scoreFooter.setOpaque(false);
         scoreFooter.add(scoreMeter, BorderLayout.NORTH);
-        scoreFooter.add(AppTheme.captionLabel("مجموعی اسکور"), BorderLayout.SOUTH);
+        JLabel scoreCaption = AppTheme.captionLabel("مجموعی اسکور");
+        scoreCaption.setForeground(AppTheme.BG_PANEL);
+        scoreFooter.add(scoreCaption, BorderLayout.SOUTH);
         overall.add(scoreFooter, BorderLayout.SOUTH);
         header.add(overall, BorderLayout.WEST);
         header.add(chapter, BorderLayout.CENTER);
@@ -255,7 +259,20 @@ public class ExerciseResultView implements Observer {
         meta.add(details, BorderLayout.EAST);
         meta.add(values, BorderLayout.SOUTH);
         panel.add(meta, BorderLayout.NORTH);
-        JPanel sections = new JPanel(new GridLayout(3, 1, 0, 10));
+        JPanel sections = new JPanel(new GridLayout(2, 1, 0, 10));
+        GridLayout comparisonLayout = new GridLayout(1, 2, 12, 8);
+        JPanel comparison = new JPanel(comparisonLayout);
+        comparison.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        comparison.setOpaque(false);
+        comparison.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                int rows = comparison.getWidth() < 520 ? 2 : 1;
+                if (rows != comparisonLayout.getRows()) {
+                    comparisonLayout.setRows(rows);
+                    comparison.revalidate();
+                }
+            }
+        });
         sections.setOpaque(false);
         for (JTextArea area : new JTextArea[]{prompt, learnerAnswer, modelAnswer}) {
             JPanel block = new JPanel(new BorderLayout(0, 4));
@@ -280,11 +297,14 @@ public class ExerciseResultView implements Observer {
                 answerCards.setOpaque(false);
                 answerCards.add(block, "answer");
                 answerCards.add(hintPanel, "unanswered");
-                sections.add(answerCards);
+                comparison.add(answerCards);
+            } else if (area == modelAnswer) {
+                comparison.add(block);
             } else {
                 sections.add(block);
             }
         }
+        sections.add(comparison);
         panel.add(sections, BorderLayout.CENTER);
         return panel;
     }

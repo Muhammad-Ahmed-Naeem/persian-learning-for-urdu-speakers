@@ -70,6 +70,43 @@
               <archive><manifest><mainClass>com.persianlearning.client.ClientMain</mainClass></manifest></archive>
               <includes>
                 <include>com/persianlearning/client/**</include>
+                <include>com/persianlearning/presentation/view/AppTheme*.class</include>
+                <include>com/persianlearning/presentation/view/LearnerChapterView*.class</include>
+                <include>com/persianlearning/presentation/view/ExerciseAttemptView*.class</include>
+                <include>com/persianlearning/presentation/view/ExerciseResultView*.class</include>
+                <include>com/persianlearning/contract/**</include>
+                <include>com/persianlearning/dto/**</include>
+                <include>com/persianlearning/patterns/observer/**</include>
+                <include>com/persianlearning/deploy/**</include>
+                <include>com/persianlearning/business/state/**</include>
+                <include>com/persianlearning/business/exception/**</include>
+                <include>com/persianlearning/business/facade/IBusinessFacade.class</include>
+                <include>com/persianlearning/business/facade/ExerciseAuthoringFacade.class</include>
+                <include>com/persianlearning/business/validation/ValidationResult.class</include>
+                <include>com/persianlearning/business/validation/TextNormalizer.class</include>
+                <include>client.properties.example</include>
+                <include>fonts/**</include>
+                <include>images/**</include>
+              </includes>
+              <excludes>
+                <exclude>config.properties</exclude>
+                <exclude>com/persianlearning/client/AdminWorkspaceMain.class</exclude>
+                <exclude>com/persianlearning/client/RmiExerciseAuthoringFacade*.class</exclude>
+                <exclude>com/persianlearning/dal/**</exclude>
+                <exclude>com/persianlearning/business/bo/**</exclude>
+                <exclude>com/persianlearning/business/evaluation/**</exclude>
+                <exclude>com/persianlearning/server/**</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>teacher-client</id>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier>teacher</classifier>
+              <archive><manifest><mainClass>com.persianlearning.client.AdminWorkspaceMain</mainClass></manifest></archive>
+              <includes>
+                <include>com/persianlearning/client/**</include>
                 <include>com/persianlearning/presentation/**</include>
                 <include>com/persianlearning/contract/**</include>
                 <include>com/persianlearning/dto/**</include>

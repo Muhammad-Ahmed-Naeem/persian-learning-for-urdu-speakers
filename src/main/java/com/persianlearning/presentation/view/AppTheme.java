@@ -353,6 +353,20 @@ public class AppTheme {
         });
     }
 
+    /** Stack the saved question list above its editor when the workspace narrows. */
+    static void adaptQuestionEditor(JSplitPane split) {
+        split.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                int orientation = split.getWidth() < 700 ? JSplitPane.VERTICAL_SPLIT : JSplitPane.HORIZONTAL_SPLIT;
+                if (split.getOrientation() != orientation) {
+                    split.setOrientation(orientation);
+                    split.setDividerLocation(orientation == JSplitPane.VERTICAL_SPLIT ? 0.28 : 0.40);
+                    split.revalidate();
+                }
+            }
+        });
+    }
+
     /** Style a JScrollPane to look clean with slim scrollbars and smooth scrolling. */
     public static void styleScrollPane(JScrollPane sp) {
         sp.setBorder(BorderFactory.createEmptyBorder());
@@ -462,6 +476,13 @@ public class AppTheme {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception ignored) { }
 
+        for (String key : new String[]{"Label.font", "TextField.font", "TextArea.font", "ComboBox.font",
+                "Table.font", "List.font", "CheckBox.font", "RadioButton.font", "TitledBorder.font"}) {
+            UIManager.put(key, new javax.swing.plaf.FontUIResource(FONT_BODY));
+        }
+        UIManager.put("TabbedPane.contentAreaColor", BG_PANEL);
+        UIManager.put("CheckBox.background", BG_PANEL);
+        UIManager.put("RadioButton.background", BG_PANEL);
         // Override key defaults
         UIManager.put("Panel.background",          BG_PAGE);
         UIManager.put("OptionPane.background",      BG_PAGE);

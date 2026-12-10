@@ -89,11 +89,18 @@ public class ChapterView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> leaveWorkspace());
-        JLabel title = AppTheme.headingLabel("Chapter workspace");
+        JLabel title = AppTheme.headingLabel("Teacher workspace");
         title.setForeground(AppTheme.ACCENT);
         JPanel topBar = AppTheme.adminHeader(title, null, backBtn);
+        topBar.setBackground(AppTheme.ACCENT);
+        topBar.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
+        title.setForeground(AppTheme.TEXT_ON_ACCENT);
+        backBtn.setText("Close");
         titleField = AppTheme.styledTextField();
         titleField.setName("chapter.title");
+        titleField.setFont(AppTheme.FONT_RTL);
+        titleField.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
+        titleField.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
 
         createButton  = AppTheme.primaryButton("Create Chapter");
         renameButton  = AppTheme.secondaryButton("Rename");
@@ -196,6 +203,8 @@ public class ChapterView implements Observer {
         chapterList = new JList<>(listModel);
         chapterList.setName("chapter.list");
         AppTheme.styleList(chapterList);
+        chapterList.setFont(AppTheme.FONT_RTL);
+        chapterList.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
         chapterList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chapterList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !syncingChapterList) {
@@ -263,7 +272,7 @@ public class ChapterView implements Observer {
         detail.add(tabs, BorderLayout.CENTER);
         JSplitPane workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
         workspace.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 16));
-        workspace.setResizeWeight(0.25);
+        workspace.setResizeWeight(0.0);
         workspace.setContinuousLayout(true);
         int dividerSize = workspace.getDividerSize();
         JButton toggleList = AppTheme.secondaryButton("Hide chapter list");

@@ -1,5 +1,7 @@
 package com.persianlearning.client;
 
+import java.net.InetAddress;
+import com.persianlearning.contract.TeacherEndpoint;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +35,14 @@ public final class ClientConfig {
             throw new IllegalArgumentException(key + " cannot be blank.");
         }
         return value;
+    }
+
+    static ClientConfig teacher() {
+        Properties settings = new Properties();
+        settings.setProperty("rmi.server.hostname", InetAddress.getLoopbackAddress().getHostAddress());
+        settings.setProperty("rmi.registry.port", String.valueOf(TeacherEndpoint.registryPort()));
+        settings.setProperty("rmi.service.name", TeacherEndpoint.NAME);
+        return new ClientConfig(settings);
     }
 
     public static ClientConfig load() throws IOException {

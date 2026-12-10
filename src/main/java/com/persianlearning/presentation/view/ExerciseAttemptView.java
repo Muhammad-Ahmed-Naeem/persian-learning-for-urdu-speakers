@@ -160,7 +160,9 @@ public class ExerciseAttemptView {
         mainPanel.add(header, BorderLayout.NORTH);
 
         JPanel centerPanel = new JPanel(new BorderLayout(0, 5));
-        centerPanel.setOpaque(false);
+        centerPanel.setBackground(AppTheme.BG_PANEL);
+        centerPanel.setBorder(BorderFactory.createCompoundBorder(AppTheme.panelBorder(),
+                BorderFactory.createEmptyBorder(12, 16, 12, 16)));
         chapterTitleLabel = AppTheme.headingLabel("مشق");
         chapterTitleLabel.setHorizontalAlignment(JLabel.RIGHT);
         questionIndexLabel = AppTheme.captionLabel("");
@@ -253,7 +255,8 @@ public class ExerciseAttemptView {
                         JRadioButton option = (JRadioButton) component;
                         boolean tabStop = option.isSelected()
                                 || (mcqGroup.getSelection() == null && option == mcqRadioButtons.get(0));
-                        if (!tabStop) return false;
+                        // LayoutFocusTraversalPolicy otherwise accepts only the first radio in a group.
+                        return tabStop && option.isShowing() && option.isEnabled() && option.isFocusable();
                     }
                     return super.accept(component);
                 }
@@ -341,7 +344,7 @@ public class ExerciseAttemptView {
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setFont(AppTheme.FONT_RTL);
-        area.setBackground(AppTheme.BG_PAGE);
+        area.setBackground(AppTheme.BG_PANEL);
         area.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         area.getAccessibleContext().setAccessibleName(name);
         return area;
@@ -394,7 +397,10 @@ public class ExerciseAttemptView {
         answerRow.add(answer, BorderLayout.EAST);
         answerRow.add(field, BorderLayout.CENTER);
         form.add(answerRow, source == null ? BorderLayout.NORTH : BorderLayout.SOUTH);
-        return form;
+        JPanel content = new JPanel(new BorderLayout());
+        content.setOpaque(false);
+        content.add(form, BorderLayout.NORTH);
+        return content;
     }
 
     private void initCompletionPanel() {
@@ -599,8 +605,14 @@ public class ExerciseAttemptView {
 
             for (McqChoiceDTO opt : options) {
                 JRadioButton rb = new JRadioButton(opt.getOptionText());
+                rb.setFocusTraversalKeysEnabled(true);
                 rb.setFont(AppTheme.FONT_RTL);
                 rb.setBackground(AppTheme.BG_PANEL);
+                rb.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+                rb.setBorderPainted(true);
+                rb.setMaximumSize(new Dimension(Integer.MAX_VALUE, rb.getPreferredSize().height));
+                rb.setHorizontalAlignment(JLabel.RIGHT);
+                rb.addItemListener(e -> rb.setBackground(rb.isSelected() ? AppTheme.SELECTION_BG : AppTheme.BG_PANEL));
                 rb.setAlignmentX(Component.RIGHT_ALIGNMENT);
                 rb.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
                 rb.putClientProperty("optionId", opt.getOptionId());
@@ -629,7 +641,7 @@ public class ExerciseAttemptView {
             for (String left : leftItems) {
                 JLabel lblLeft = new JLabel(left);
                 lblLeft.setFont(AppTheme.FONT_RTL);
-                lblLeft.setHorizontalAlignment(JLabel.RIGHT);
+                lblLeft.setHorizontalAlignment(JLabel.LEFT);
                 grid.add(lblLeft);
 
                 JComboBox<String> combo = new JComboBox<>(rightOptions.toArray(new String[0]));
@@ -640,10 +652,25 @@ public class ExerciseAttemptView {
                         combo.setSelectedItem(selected);
                     }
                 }
+                combo.setRenderer(new javax.swing.DefaultListCellRenderer() {
+                    @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                            int index, boolean selected, boolean focused) {
+                        JLabel item = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focused);
+                        item.setHorizontalAlignment(JLabel.RIGHT);
+                        item.setText("".equals(value) ? "معنی منتخب کریں" : String.valueOf(value));
+                        return item;
+                    }
+                });
+                combo.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                combo.getAccessibleContext().setAccessibleName(left);
+                lblLeft.setLabelFor(combo);
                 matchingCombos.add(combo);
                 grid.add(combo);
             }
-            JScrollPane matchingScroll = new JScrollPane(grid,
+            JPanel rows = new JPanel(new BorderLayout());
+            rows.setBackground(AppTheme.BG_PANEL);
+            rows.add(grid, BorderLayout.NORTH);
+            JScrollPane matchingScroll = new JScrollPane(rows,
                     JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                     JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
             AppTheme.styleScrollPane(matchingScroll);
@@ -803,7 +830,7 @@ public class ExerciseAttemptView {
         statusLabel.setText("آپ کے جوابات جانچے جا رہے ہیں…");
         if (clientAttempt != null) {
             ExerciseSubmissionDTO submission = clientAttempt.submission();
-            connection.getTasks().write(service -> service.submitExercise(submission), result -> {
+            connection.getTasks().submitLesson(service -> service.submitExercise(submission), result -> {
                 try {
                     if (!clientAttempt.matchesResult(result)) {
                         throw new IllegalStateException("Result does not match the submitted exercise.");

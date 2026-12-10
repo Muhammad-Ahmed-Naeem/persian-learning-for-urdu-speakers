@@ -2,7 +2,7 @@
 
 This guide starts the Persian learning server before any Swing client. The client talks to the server through Java RMI. It does not open the database.
 
-Build the three artifacts from the project folder:
+Build the artifacts from the project folder:
 
 ```text
 mvn -q package
@@ -12,7 +12,8 @@ The build writes:
 
 | Artifact | File |
 |---|---|
-| Client | `target/persian-learning-app-1.0-SNAPSHOT-client.jar` |
+| Teacher (server computer only) | `target/persian-learning-app-1.0-SNAPSHOT-teacher.jar` |
+| Student | `target/persian-learning-app-1.0-SNAPSHOT-client.jar` |
 | Server | `target/persian-learning-app-1.0-SNAPSHOT-server.jar` |
 | Shared contract | `target/persian-learning-app-1.0-SNAPSHOT-contract.jar` |
 | MySQL driver used by the server | `target/lib/mysql-connector-j-8.0.33.jar` |
@@ -67,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-server.ps1
 powershell -ExecutionPolicy Bypass -File scripts\start-client.ps1
 ```
 
-7. The client window opens only after the registry lookup and contract version check succeed.
+7. The library loads chapters after the registry lookup and contract version check succeed.
 
 To check connectivity before opening the window, run the config check and then confirm the server log shows the same host, port, and service name that are in `client.properties`.
 
@@ -79,6 +80,10 @@ Use the same build on both machines. The server machine also needs MySQL and `ta
 2. Start the server and wait for the ready line.
 3. On the client machine, set `rmi.server.hostname` to that same server address. Set `rmi.registry.port` and `rmi.service.name` to the same values as the server. Do not copy `server.properties` to the client.
 4. Start the client. It should show the chapter list from the server, not from a local database.
+
+## Teacher workspace
+
+Run `scripts/start-teacher.ps1` on the trusted server computer after the server starts. The student JAR opens the library and contains only learner screens. The server publishes learner operations on the configured LAN registry. A separate registry on loopback port 1101 serves teacher operations through a loopback-only service socket. Keep local OS access to the server limited to trusted staff. The teacher launcher needs no database configuration. To override port 1101, set the JVM property `persian.teacher.registry.port` to the same free port on the server and teacher JVM.
 
 ## Firewall
 

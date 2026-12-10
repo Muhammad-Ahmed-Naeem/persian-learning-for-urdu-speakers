@@ -1,6 +1,5 @@
 package com.persianlearning.contract;
 
-import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.List;
 
@@ -9,18 +8,13 @@ import com.persianlearning.dto.AlternativeAnswerDTO;
 import com.persianlearning.dto.ChapterComponentDTO;
 import com.persianlearning.dto.ChapterDTO;
 import com.persianlearning.dto.ComponentType;
-import com.persianlearning.dto.ExercisePresentationDTO;
-import com.persianlearning.dto.ExerciseResultDTO;
-import com.persianlearning.dto.ExerciseSubmissionDTO;
 import com.persianlearning.dto.ExerciseType;
 import com.persianlearning.dto.GlossaryEntryDTO;
 import com.persianlearning.dto.MatchingPairDTO;
 import com.persianlearning.dto.McqOptionDTO;
 import com.persianlearning.dto.QuestionDTO;
 
-public interface RemoteBusinessFacade extends Remote {
-
-    String getContractVersion() throws RemoteException;
+public interface RemoteBusinessFacade extends RemoteLearnerFacade {
 
     // UC-01: Chapter Management
     ValidationResult createChapter(String title) throws RemoteException;
@@ -107,15 +101,4 @@ public interface RemoteBusinessFacade extends Remote {
     ValidationResult deletePersianTypingQuestion(String questionId, boolean confirmed) throws RemoteException;
     boolean movePersianTypingQuestionUp(String chapterId, String questionId) throws RemoteException;
     boolean movePersianTypingQuestionDown(String chapterId, String questionId) throws RemoteException;
-
-    // UC-10: Browse, Select, and Read a Chapter
-    List<ChapterDTO> getLearnerChapters() throws RemoteException;
-    ChapterDTO getLearnerChapter(String chapterId) throws RemoteException;
-    List<ChapterComponentDTO> getLearnerChapterComponents(String chapterId) throws RemoteException;
-    List<GlossaryEntryDTO> getLearnerChapterGlossary(String chapterId) throws RemoteException;
-    boolean canAttemptExercise(String chapterId) throws RemoteException;
-
-    // UC-11 & UC-12: Exercise Delivery & Evaluation
-    ExercisePresentationDTO getExercisePresentation(String chapterId) throws RemoteException;
-    ExerciseResultDTO submitExercise(ExerciseSubmissionDTO submission) throws RemoteException;
 }

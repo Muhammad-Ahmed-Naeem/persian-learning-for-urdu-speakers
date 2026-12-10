@@ -1,4 +1,5 @@
-import com.persianlearning.client.ClientMain;
+import com.persianlearning.contract.RemoteLearnerFacade;
+import com.persianlearning.contract.TeacherEndpoint;
 import com.persianlearning.contract.ContractVersion;
 import com.persianlearning.contract.RemoteBusinessFacade;
 import com.persianlearning.dto.*;
@@ -27,10 +28,11 @@ public class ClientJarSmoke {
             case "getAllChapters": case "getLearnerChapters": return Collections.singletonList(chapter);
             case "getLearnerChapter": return chapter;
             case "getSupportedComponents": return Arrays.asList(ComponentType.values());
-            case "getConfiguredExerciseTypes": return Arrays.asList(ExerciseType.values());
+            case "getSupportedExerciseTypes": case "getConfiguredExerciseTypes": return Arrays.asList(ExerciseType.values());
             case "canAttemptExercise": return false;
             case "getLearnerChapterComponents": case "getConfiguredComponentDTOs": case "getStructureDTO":
-                return Collections.singletonList(new ChapterComponentDTO("text", "one", ComponentType.PERSIAN_READING, 1, "Sample reading"));
+                return Arrays.asList(new ChapterComponentDTO("text", "one", ComponentType.PERSIAN_READING, 0, "Sample reading"),
+                        new ChapterComponentDTO("words", "one", ComponentType.GLOSSARY, 1, ""));
             case "getGlossaryEntryDTOs": case "getLearnerChapterGlossary":
             case "getMcqQuestions": case "getMatchingQuestions": case "getSentenceCompletionQuestions":
             case "getTranslationQuestions": case "getPersianTypingQuestions": return Collections.emptyList();
@@ -87,14 +89,8 @@ public class ClientJarSmoke {
     }
 
     private static void exercisePortal(boolean admin) throws Exception {
-        ClientMain.main(new String[0]);
-        String label = admin ? "Admin workspace" : "Learner portal";
-        until(label, () -> {
-            JButton button = visible(JButton.class, b -> label.equals(b.getText()));
-            if (button == null) return false;
-            button.doClick(0);
-            return true;
-        });
+        String entry = admin ? "com.persianlearning.client.AdminWorkspaceMain" : "com.persianlearning.client.ClientMain";
+        Class.forName(entry).getMethod("main", String[].class).invoke(null, (Object) new String[0]);
         until("select a loaded chapter", () -> {
             JList list = visible(JList.class, l -> l.getModel().getSize() == 1
                     && (!admin || "chapter.list".equals(l.getName())));
@@ -117,12 +113,16 @@ public class ClientJarSmoke {
         if (args.length != 1 || !(args[0].equals("admin") || args[0].equals("learner"))) {
             throw new IllegalArgumentException("Specify admin or learner.");
         }
-        Path artifact = Paths.get(ClientMain.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        boolean admin = args[0].equals("admin");
+        String entry = admin ? "com.persianlearning.client.AdminWorkspaceMain" : "com.persianlearning.client.ClientMain";
+        Path artifact = Paths.get(Class.forName(entry).getProtectionDomain().getCodeSource().getLocation().toURI());
         try (JarFile jar = new JarFile(artifact.toFile())) {
-            if (!ClientMain.class.getName().equals(jar.getManifest().getMainAttributes().getValue("Main-Class")))
+            if (!entry.equals(jar.getManifest().getMainAttributes().getValue("Main-Class")))
                 throw new AssertionError("Client entry point missing");
-            jar.stream().forEach(entry -> {
-                String name = entry.getName();
+            jar.stream().forEach(member -> {
+                String name = member.getName();
+                if (!admin && (name.endsWith("/ChapterView.class") || name.endsWith("/AdminWorkspaceMain.class")))
+                    throw new AssertionError("Authoring screen in student JAR: " + name);
                 if (name.startsWith("com/persianlearning/business/bo/") || name.startsWith("com/persianlearning/dal/")
                         || name.startsWith("com/persianlearning/business/evaluation/") || name.startsWith("com/persianlearning/server/")
                         || name.startsWith("com/mysql/") || name.startsWith("com/mongodb/")
@@ -133,13 +133,14 @@ public class ClientJarSmoke {
         int port;
         try (ServerSocket socket = new ServerSocket(0)) { port = socket.getLocalPort(); }
         Registry registry = LocateRegistry.createRegistry(port);
-        RemoteBusinessFacade fixture = (RemoteBusinessFacade) Proxy.newProxyInstance(
-                ClientJarSmoke.class.getClassLoader(), new Class<?>[]{RemoteBusinessFacade.class},
+        Remote fixture = (Remote) Proxy.newProxyInstance(
+                ClientJarSmoke.class.getClassLoader(), new Class<?>[]{admin ? RemoteBusinessFacade.class : RemoteLearnerFacade.class},
                 (p, m, a) -> reply(m.getName()));
         Remote stub = UnicastRemoteObject.exportObject(fixture, 0);
         Path config = Files.createTempFile("portal-smoke", ".properties");
         try {
-            registry.rebind("Smoke", stub);
+            registry.rebind(admin ? TeacherEndpoint.NAME : "Smoke", stub);
+            System.setProperty("persian.teacher.registry.port", String.valueOf(port));
             Files.write(config, Arrays.asList("rmi.registry.port=" + port, "rmi.service.name=Smoke"));
             System.setProperty("persian.client.config", config.toString());
             exercisePortal(args[0].equals("admin"));

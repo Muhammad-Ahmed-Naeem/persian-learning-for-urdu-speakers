@@ -1,5 +1,6 @@
 package com.persianlearning.server;
 
+import com.persianlearning.contract.TeacherEndpoint;
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 import java.sql.SQLException;
@@ -57,7 +58,12 @@ public class BusinessFacadeRmiService extends UnicastRemoteObject implements Rem
     }
 
     public BusinessFacadeRmiService(IBusinessFacade delegate, int servicePort, boolean useTransactions) throws RemoteException {
-        super(servicePort);
+        this(delegate, servicePort, useTransactions, null);
+    }
+
+    BusinessFacadeRmiService(IBusinessFacade delegate, int servicePort, boolean useTransactions,
+                             TeacherEndpoint sockets) throws RemoteException {
+        super(servicePort, sockets, sockets);
         if (delegate == null) {
             throw new IllegalArgumentException("IBusinessFacade delegate cannot be null.");
         }
