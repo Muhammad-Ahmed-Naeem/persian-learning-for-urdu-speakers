@@ -309,6 +309,7 @@ public class ExerciseManagementView implements Observer {
             activeTypes = businessFacade.getConfiguredExerciseTypes(currentChapterId);
             if (activeTypes == null) throw new IllegalStateException("Missing exercise configuration.");
         } catch (RuntimeException failure) {
+            configStatus.setForeground(AppTheme.ERROR);
             configStatus.setText(cached ? "Settings may be out of date. Your edits have been kept."
                     : "Exercise settings could not be loaded.");
             retryConfig.setVisible(true);
@@ -380,21 +381,16 @@ public class ExerciseManagementView implements Observer {
         ValidationResult result = businessFacade.saveConfiguredExerciseTypes(currentChapterId, types);
         if (result != null && result.isValid()) {
             applySavedConfiguration(types);
-            showConfigurationMessage("Exercise configuration updated successfully.", "Saved",
-                    JOptionPane.INFORMATION_MESSAGE);
+            configStatus.setForeground(AppTheme.SUCCESS);
+            configStatus.setText("Exercise settings saved.");
         } else {
             String error = "Failed to save configuration";
             if (result != null) {
                 if ("version".equals(result.getField())) loadConfiguration();
                 error = result.getMessage();
             }
-            showConfigurationMessage(error, "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void showConfigurationMessage(String message, String title, int messageType) {
-        if (frame != null) {
-            JOptionPane.showMessageDialog(mainPanel, message, title, messageType);
+            configStatus.setForeground(AppTheme.ERROR);
+            configStatus.setText(error);
         }
     }
 

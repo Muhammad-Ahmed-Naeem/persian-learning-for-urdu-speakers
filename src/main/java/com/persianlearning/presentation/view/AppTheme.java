@@ -39,6 +39,8 @@ public class AppTheme {
     public static final Color SELECTION_BG  = new Color(0xDFE8EE);
     public static final Color SELECTION_FG  = new Color(0x223B52);
 
+    public static final Color ERROR         = new Color(0xA12632);
+    public static final Color ERROR_BG      = new Color(0xFFF0ED);
     public static final Color SUCCESS       = new Color(0x3B7A57);
     public static final Color WARNING       = new Color(0x8B5E00);
 

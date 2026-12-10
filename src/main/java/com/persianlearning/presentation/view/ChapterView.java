@@ -71,7 +71,8 @@ public class ChapterView implements Observer {
     private boolean exercisesOpen;
     private List<ChapterDTO> currentChapters;
     private JLabel chaptersLabel;
-    private JLabel remoteStatus;
+    private final JLabel remoteStatus = AppTheme.captionLabel("");
+    private final JLabel titleError = AppTheme.captionLabel("");
     private JButton refreshButton;
     private int titleRevision;
     private String selectedChapterId;
@@ -117,12 +118,13 @@ public class ChapterView implements Observer {
         deleteButton.setName("chapter.delete");
 
         createButton.addActionListener(e -> {
+            clearTitleError();
             if (remote != null) {
                 String draftTitle = titleField.getText();
                 remote.save(service -> service.createChapter(draftTitle), service -> service.getAllChapters(), rows -> {
                     displayChapterList(rows);
                     titleField.setText("");
-                }, this::chapterRefreshFailed, this::displayChapterList);
+                }, this::chapterRefreshFailed, this::displayChapterList, this::showChapterRejection);
                 return;
             }
             if (businessFacade != null) {
@@ -131,7 +133,7 @@ public class ChapterView implements Observer {
                     displayMessage("Chapter created successfully.");
                     titleField.setText("");
                 } else {
-                    displayMessage(result.getMessage());
+                    showChapterRejection(result);
                 }
             } else if (controller != null) {
                 controller.createChapter(titleField.getText());
@@ -139,13 +141,14 @@ public class ChapterView implements Observer {
         });
 
         renameButton.addActionListener(e -> {
+            clearTitleError();
             if (remote != null) {
                 String id = selectedChapterId;
                 String draftTitle = titleField.getText();
                 int expectedVersion = titleRevision;
                 if (id != null) remote.save(service -> service.renameChapter(id, draftTitle, expectedVersion),
                         service -> service.getAllChapters(), rows -> displayChapterList(rows, true), this::chapterRefreshFailed,
-                        rows -> displayChapterList(rows, true));
+                        rows -> displayChapterList(rows, true), this::showChapterRejection);
                 return;
             }
             if (businessFacade != null) {
@@ -154,7 +157,7 @@ public class ChapterView implements Observer {
                     if (result.isValid()) {
                         displayMessage("Chapter renamed successfully.");
                     } else {
-                        displayMessage(result.getMessage());
+                        showChapterRejection(result);
                     }
                 } else {
                     displayMessage("Please select a chapter from the list to rename.");
@@ -190,7 +193,19 @@ public class ChapterView implements Observer {
         JLabel fieldLabel = AppTheme.captionLabel("Chapter title");
         fieldLabel.setLabelFor(titleField);
         inputPanel.add(fieldLabel, BorderLayout.NORTH);
-        inputPanel.add(titleField, BorderLayout.CENTER);
+        JPanel titleInput = new JPanel(new BorderLayout(0, 5));
+        titleInput.setOpaque(false);
+        titleError.setName("chapter.titleError");
+        titleError.setForeground(AppTheme.ERROR);
+        titleError.setVisible(false);
+        titleInput.add(titleField, BorderLayout.NORTH);
+        titleInput.add(titleError, BorderLayout.CENTER);
+        inputPanel.add(titleInput, BorderLayout.CENTER);
+        titleField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent event) { clearTitleError(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent event) { clearTitleError(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent event) { clearTitleError(); }
+        });
 
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actionPanel.setOpaque(false);
@@ -289,7 +304,13 @@ public class ChapterView implements Observer {
         tabs.addChangeListener(e -> changeTab());
         JPanel detail = new JPanel(new BorderLayout());
         detail.setOpaque(false);
-        detail.add(chapterBanner(), BorderLayout.NORTH);
+        JPanel workspaceHeader = new JPanel(new BorderLayout());
+        workspaceHeader.setOpaque(false);
+        workspaceHeader.add(chapterBanner(), BorderLayout.NORTH);
+        remoteStatus.setName("admin.remoteStatus");
+        workspaceHeader.add(remoteStatus, BorderLayout.SOUTH);
+        reportWorkspaceStatus("", false);
+        detail.add(workspaceHeader, BorderLayout.NORTH);
         detail.add(tabs, BorderLayout.CENTER);
         JSplitPane workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerPanel, detail);
         workspace.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 16));
@@ -333,6 +354,40 @@ public class ChapterView implements Observer {
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
         }
+    }
+
+    private void showChapterRejection(ValidationResult result) {
+        if ("title".equals(result.getField())) {
+            reportWorkspaceStatus("", false);
+            String message = titleField.getText().trim().isEmpty() ? "Enter a chapter title." : result.getMessage();
+            titleError.setText(message);
+            titleError.setVisible(true);
+            titleField.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(AppTheme.ERROR),
+                    BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+            titleField.getAccessibleContext().setAccessibleDescription(message);
+            titleField.requestFocusInWindow();
+        } else {
+            reportWorkspaceStatus(result.getMessage(), true);
+        }
+    }
+
+    private void clearTitleError() {
+        if (!titleError.isVisible()) return;
+        titleError.setVisible(false);
+        titleError.setText("");
+        titleField.setBorder(AppTheme.inputBorder());
+        titleField.getAccessibleContext().setAccessibleDescription(null);
+    }
+
+    private void reportWorkspaceStatus(String message, boolean error) {
+        remoteStatus.setText(message);
+        remoteStatus.setForeground(error ? AppTheme.ERROR : AppTheme.TEXT_SECONDARY);
+        remoteStatus.setOpaque(error);
+        remoteStatus.setBackground(error ? AppTheme.ERROR_BG : AppTheme.BG_PAGE);
+        remoteStatus.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+        remoteStatus.setToolTipText(error ? message : null);
+        remoteStatus.setVisible(message != null && !message.isEmpty());
     }
 
     private static final class ChapterTitleCell extends javax.swing.JTextPane
@@ -523,14 +578,11 @@ public class ChapterView implements Observer {
         com.persianlearning.client.ConnectionStatusPanel connection =
                 new com.persianlearning.client.ConnectionStatusPanel(gateway,
                         this::refreshRemoteChapters);
-        remoteStatus = new JLabel(" ");
         refreshButton.setVisible(true);
-        remoteStatus.setName("admin.remoteStatus");
-        connection.add(remoteStatus);
         mainPanel.add(connection, BorderLayout.SOUTH);
         setRemoteSession(new RemoteAdminSession(connection.getTasks(), locked -> {
             if (frame != null) frame.setEnabled(!locked);
-        }, remoteStatus::setText));
+        }, this::reportWorkspaceStatus));
         ChapterStructureView structure = new ChapterStructureView();
         ChapterContentView content = new ChapterContentView();
         GlossaryView glossary = new GlossaryView();
@@ -768,15 +820,16 @@ public class ChapterView implements Observer {
     private void refreshRemoteChapters() {
         remote.read(service -> service.getAllChapters(), rows -> {
             displayChapterList(rows);
-            remoteStatus.setText("Chapter list refreshed.");
+            reportWorkspaceStatus("Chapter list refreshed.", false);
         }, reason -> {
             chapterRefreshFailed(reason);
-            remoteStatus.setText("Could not load chapters. " + reason);
+            reportWorkspaceStatus("Could not load chapters. " + reason, true);
         });
     }
 
     private void chapterRefreshFailed(String reason) {
         chaptersLabel.setText(currentChapters == null ? "Chapters unavailable" : "Chapters (possibly out of date)");
+        chaptersLabel.setForeground(AppTheme.ERROR);
         chaptersLabel.setToolTipText(reason);
     }
 
@@ -787,6 +840,7 @@ public class ChapterView implements Observer {
     private void displayChapterList(List<ChapterDTO> chapters, boolean useLatestRevision) {
         int previousRevision = titleRevision;
         chaptersLabel.setText("All chapters");
+        chaptersLabel.setForeground(AppTheme.TEXT_SECONDARY);
         chaptersLabel.setToolTipText(null);
         String previousId = selectedChapterId;
         String draft = titleField.getText();
