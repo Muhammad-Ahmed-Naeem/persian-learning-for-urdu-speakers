@@ -1,6 +1,7 @@
 package com.persianlearning.presentation.view;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -606,13 +607,22 @@ public class ExerciseAttemptView {
             for (McqChoiceDTO opt : options) {
                 JRadioButton rb = new JRadioButton(opt.getOptionText());
                 rb.setFocusTraversalKeysEnabled(true);
-                rb.setFont(AppTheme.FONT_RTL);
+                rb.setFont(AppTheme.FONT_RTL.deriveFont(19f));
+                rb.setOpaque(true);
+                rb.setIconTextGap(12);
                 rb.setBackground(AppTheme.BG_PANEL);
-                rb.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+                javax.swing.border.Border padding = BorderFactory.createEmptyBorder(6, 14, 6, 14);
+                javax.swing.border.Border idle = BorderFactory.createCompoundBorder(AppTheme.panelBorder(), padding);
+                javax.swing.border.Border chosen = BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(AppTheme.ACCENT), padding);
+                rb.setBorder(idle);
                 rb.setBorderPainted(true);
                 rb.setMaximumSize(new Dimension(Integer.MAX_VALUE, rb.getPreferredSize().height));
                 rb.setHorizontalAlignment(JLabel.RIGHT);
-                rb.addItemListener(e -> rb.setBackground(rb.isSelected() ? AppTheme.SELECTION_BG : AppTheme.BG_PANEL));
+                rb.addItemListener(e -> {
+                    rb.setBackground(rb.isSelected() ? AppTheme.SELECTION_BG : AppTheme.BG_PANEL);
+                    rb.setBorder(rb.isSelected() ? chosen : idle);
+                });
                 rb.setAlignmentX(Component.RIGHT_ALIGNMENT);
                 rb.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
                 rb.putClientProperty("optionId", opt.getOptionId());
@@ -621,6 +631,7 @@ public class ExerciseAttemptView {
                 }
                 mcqGroup.add(rb);
                 mcqRadioButtons.add(rb);
+                if (mcqPanel.getComponentCount() > 0) mcqPanel.add(Box.createVerticalStrut(6));
                 mcqPanel.add(rb);
             }
             mcqPanel.revalidate();

@@ -276,10 +276,14 @@ public class ExerciseResultView implements Observer {
         sections.setOpaque(false);
         for (JTextArea area : new JTextArea[]{prompt, learnerAnswer, modelAnswer}) {
             JPanel block = new JPanel(new BorderLayout(0, 4));
-            block.setOpaque(false);
+            block.setBackground(AppTheme.BG_PANEL);
+            block.setBorder(BorderFactory.createCompoundBorder(AppTheme.panelBorder(),
+                    BorderFactory.createEmptyBorder(4, 10, 5, 10)));
             JLabel caption = AppTheme.subheadingLabel(area.getAccessibleContext().getAccessibleName());
             caption.setHorizontalAlignment(JLabel.RIGHT);
             caption.setLabelFor(area);
+            caption.setForeground(AppTheme.ACCENT);
+            caption.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
             block.add(caption, BorderLayout.NORTH);
             JScrollPane scroll = new JScrollPane(area, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                     JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
