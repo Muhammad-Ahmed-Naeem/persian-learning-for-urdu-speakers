@@ -74,7 +74,7 @@ To check connectivity before opening the window, run the config check and then c
 
 ## Run and test from Eclipse
 
-1. Check out `ui-upgrade`. In Eclipse, choose **File → Import → Maven → Existing Maven Projects** and select the repository folder containing `pom.xml`. If the project is already imported, use **Maven → Update Project**. JDK 21 was used to verify this build. The POM targets Java 8.
+1. Check out `iteration-4`. In Eclipse, choose **File → Import → Maven → Existing Maven Projects** and select the repository folder containing `pom.xml`. If the project is already imported, use **Maven → Update Project**. JDK 21 was used to verify this build. The POM targets Java 8.
 2. For a fresh local installation, connect to MySQL 8 in Workbench and execute the whole [database/schema.sql](../database/schema.sql) script. It creates the `persian_learning` schema and the exercise tables. For an existing installation from an earlier iteration, select its application schema and run the [chapter version migration](../database/migrations/iteration-4-chapter-version.sql).
 3. Copy [server.properties.example](../src/main/resources/server.properties.example) to `server.properties` alongside `pom.xml`. Set `db.url`, `db.username` and `db.password` for your local MySQL instance and keep the credentials out of Git. Both desktop apps use the default local RMI settings for this walkthrough.
 4. Under `src/main/java`, right-click each class below and choose **Run As → Java Application**. Keep the server running while you use the two windows. If you customized the launch working directory, set it back to the project root in **Run Configurations → Arguments**.
