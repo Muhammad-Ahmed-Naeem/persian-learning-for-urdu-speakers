@@ -44,6 +44,10 @@ import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -195,11 +199,7 @@ public class ExerciseAttemptView {
         initTranslationPanel();
         initTypingPanel();
 
-        JScrollPane mcqScroll = new JScrollPane(mcqPanel,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        AppTheme.styleScrollPane(mcqScroll);
-        inputCardPanel.add(mcqScroll, ExerciseType.MULTIPLE_CHOICE.name());
+        inputCardPanel.add(answerScroll(mcqPanel), ExerciseType.MULTIPLE_CHOICE.name());
         inputCardPanel.add(matchingPanel, ExerciseType.VOCABULARY_MATCHING.name());
         inputCardPanel.add(completionPanel, ExerciseType.SENTENCE_COMPLETION.name());
         inputCardPanel.add(translationPanel, ExerciseType.TRANSLATION.name());
@@ -363,8 +363,109 @@ public class ExerciseAttemptView {
         mcqPanel = new JPanel();
         mcqPanel.setLayout(new BoxLayout(mcqPanel, BoxLayout.Y_AXIS));
         mcqPanel.setBackground(AppTheme.BG_PANEL);
-        mcqPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
+        mcqPanel.addComponentListener(new ComponentAdapter() {
+            @Override public void componentResized(ComponentEvent event) {
+                wrapLongOptions();
+            }
+        });
         mcqRadioButtons = new ArrayList<>();
+    }
+
+    private static JScrollPane answerScroll(JPanel answers) {
+        JPanel aligned = new JPanel();
+        aligned.setLayout(new BoxLayout(aligned, BoxLayout.LINE_AXIS));
+        aligned.setOpaque(false);
+        aligned.add(Box.createHorizontalGlue());
+        aligned.add(answers);
+
+        JPanel surface = new JPanel(new BorderLayout());
+        surface.setBackground(AppTheme.BG_PANEL);
+        surface.setBorder(BorderFactory.createEmptyBorder(10, 0, 12, 0));
+        surface.add(aligned, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(surface, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        AppTheme.styleScrollPane(scroll);
+        return scroll;
+    }
+
+    private void showMultipleChoice(List<McqChoiceDTO> options, LearnerResponseDTO savedResponse) {
+        mcqPanel.removeAll();
+        mcqRadioButtons.clear();
+        mcqGroup = new ButtonGroup();
+
+        int width = 244;
+        for (McqChoiceDTO option : options) {
+            JRadioButton choice = new JRadioButton(option.getOptionText());
+            choice.setFocusTraversalKeysEnabled(true);
+            choice.setFocusPainted(false);
+            choice.setFont(AppTheme.FONT_RTL.deriveFont(19f));
+            choice.setForeground(AppTheme.TEXT_PRIMARY);
+            choice.setOpaque(true);
+            choice.setIconTextGap(11);
+            choice.setHorizontalAlignment(JLabel.RIGHT);
+            choice.setAlignmentX(Component.RIGHT_ALIGNMENT);
+            choice.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            choice.putClientProperty("html.disable", true);
+            choice.putClientProperty("optionId", option.getOptionId());
+            choice.addItemListener(event -> styleChoice(choice));
+            choice.addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent event) {
+                    styleChoice(choice);
+                    choice.scrollRectToVisible(new java.awt.Rectangle(choice.getSize()));
+                }
+
+                @Override public void focusLost(FocusEvent event) {
+                    styleChoice(choice);
+                }
+            });
+            styleChoice(choice);
+            mcqGroup.add(choice);
+            if (savedResponse != null && option.getOptionId().equals(savedResponse.getSelectedOptionId())) {
+                choice.setSelected(true);
+            }
+            width = Math.max(width, choice.getPreferredSize().width + 24);
+            mcqRadioButtons.add(choice);
+            if (mcqPanel.getComponentCount() > 0) mcqPanel.add(Box.createVerticalStrut(7));
+            mcqPanel.add(choice);
+        }
+
+        mcqPanel.setMinimumSize(new Dimension(0, 0));
+        mcqPanel.setMaximumSize(new Dimension(Math.min(width, 560), Integer.MAX_VALUE));
+        wrapLongOptions();
+        mcqPanel.revalidate();
+        mcqPanel.repaint();
+    }
+
+    private static void styleChoice(JRadioButton choice) {
+        java.awt.Color frameColor = choice.hasFocus() ? AppTheme.BORDER_FOCUS
+                : choice.isSelected() ? AppTheme.ACCENT : AppTheme.BORDER_LIGHT;
+        choice.setBackground(choice.isSelected() ? AppTheme.SELECTION_BG : AppTheme.BG_PANEL);
+        choice.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(frameColor, choice.hasFocus() ? 2 : 1, true),
+                BorderFactory.createEmptyBorder(choice.hasFocus() ? 7 : 8, choice.hasFocus() ? 13 : 14,
+                        choice.hasFocus() ? 7 : 8, choice.hasFocus() ? 13 : 14)));
+    }
+
+    private void wrapLongOptions() {
+        int width = mcqPanel.getWidth();
+        int limit = mcqPanel.getMaximumSize().width;
+        width = width > 0 ? Math.min(width, limit) : limit;
+        int textWidth = Math.max(1, width - 66);
+        for (JRadioButton choice : mcqRadioButtons) {
+            String text = choice.getText();
+            boolean wraps = choice.getFontMetrics(choice.getFont()).stringWidth(text) > textWidth;
+            javax.swing.text.View html = null;
+            if (wraps) {
+                String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                        .replace("\n", "<br>");
+                html = javax.swing.plaf.basic.BasicHTML.createHTMLView(choice,
+                        "<html><div dir='rtl' style='text-align: right; width: " + textWidth + "px'>"
+                                + escaped + "</div></html>");
+            }
+            choice.putClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey, html);
+            choice.setMaximumSize(new Dimension(Integer.MAX_VALUE, choice.getPreferredSize().height));
+            choice.revalidate();
+        }
     }
 
     private void initMatchingPanel() {
@@ -600,42 +701,7 @@ public class ExerciseAttemptView {
 
 
         if (type == ExerciseType.MULTIPLE_CHOICE) {
-            mcqPanel.removeAll();
-            mcqRadioButtons.clear();
-            mcqGroup = new ButtonGroup();
-
-            for (McqChoiceDTO opt : options) {
-                JRadioButton rb = new JRadioButton(opt.getOptionText());
-                rb.setFocusTraversalKeysEnabled(true);
-                rb.setFont(AppTheme.FONT_RTL.deriveFont(19f));
-                rb.setOpaque(true);
-                rb.setIconTextGap(12);
-                rb.setBackground(AppTheme.BG_PANEL);
-                javax.swing.border.Border padding = BorderFactory.createEmptyBorder(6, 14, 6, 14);
-                javax.swing.border.Border idle = BorderFactory.createCompoundBorder(AppTheme.panelBorder(), padding);
-                javax.swing.border.Border chosen = BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(AppTheme.ACCENT), padding);
-                rb.setBorder(idle);
-                rb.setBorderPainted(true);
-                rb.setMaximumSize(new Dimension(Integer.MAX_VALUE, rb.getPreferredSize().height));
-                rb.setHorizontalAlignment(JLabel.RIGHT);
-                rb.addItemListener(e -> {
-                    rb.setBackground(rb.isSelected() ? AppTheme.SELECTION_BG : AppTheme.BG_PANEL);
-                    rb.setBorder(rb.isSelected() ? chosen : idle);
-                });
-                rb.setAlignmentX(Component.RIGHT_ALIGNMENT);
-                rb.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-                rb.putClientProperty("optionId", opt.getOptionId());
-                if (savedResp != null && opt.getOptionId().equals(savedResp.getSelectedOptionId())) {
-                    rb.setSelected(true);
-                }
-                mcqGroup.add(rb);
-                mcqRadioButtons.add(rb);
-                if (mcqPanel.getComponentCount() > 0) mcqPanel.add(Box.createVerticalStrut(6));
-                mcqPanel.add(rb);
-            }
-            mcqPanel.revalidate();
-            mcqPanel.repaint();
+            showMultipleChoice(options, savedResp);
             inputCardLayout.show(inputCardPanel, ExerciseType.MULTIPLE_CHOICE.name());
         } else if (type == ExerciseType.VOCABULARY_MATCHING) {
             matchingCombos.clear();
