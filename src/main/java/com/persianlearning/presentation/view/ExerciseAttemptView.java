@@ -361,11 +361,11 @@ public class ExerciseAttemptView {
 
     private void initMcqPanel() {
         mcqPanel = new JPanel();
-        mcqPanel.setLayout(new BoxLayout(mcqPanel, BoxLayout.Y_AXIS));
+        mcqPanel.setLayout(new java.awt.GridBagLayout());
         mcqPanel.setBackground(AppTheme.BG_PANEL);
         mcqPanel.addComponentListener(new ComponentAdapter() {
             @Override public void componentResized(ComponentEvent event) {
-                wrapLongOptions();
+                sizeChoices();
             }
         });
         mcqRadioButtons = new ArrayList<>();
@@ -400,17 +400,14 @@ public class ExerciseAttemptView {
 
         int width = 244;
         for (McqChoiceDTO option : options) {
-            JRadioButton choice = new JRadioButton(option.getOptionText());
+            ChoiceButton choice = new ChoiceButton(option.getOptionText());
             choice.setFocusTraversalKeysEnabled(true);
             choice.setFocusPainted(false);
+            choice.setBorderPainted(true);
             choice.setFont(AppTheme.FONT_RTL.deriveFont(19f));
             choice.setForeground(AppTheme.TEXT_PRIMARY);
             choice.setOpaque(true);
-            choice.setIconTextGap(11);
-            choice.setHorizontalAlignment(JLabel.RIGHT);
-            choice.setAlignmentX(Component.RIGHT_ALIGNMENT);
             choice.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-            choice.putClientProperty("html.disable", true);
             choice.putClientProperty("optionId", option.getOptionId());
             choice.addItemListener(event -> styleChoice(choice));
             choice.addFocusListener(new FocusAdapter() {
@@ -430,13 +427,18 @@ public class ExerciseAttemptView {
             }
             width = Math.max(width, choice.getPreferredSize().width + 24);
             mcqRadioButtons.add(choice);
-            if (mcqPanel.getComponentCount() > 0) mcqPanel.add(Box.createVerticalStrut(7));
-            mcqPanel.add(choice);
+            java.awt.GridBagConstraints row = new java.awt.GridBagConstraints();
+            row.gridx = 0;
+            row.gridy = mcqRadioButtons.size() - 1;
+            row.weightx = 1;
+            row.fill = java.awt.GridBagConstraints.HORIZONTAL;
+            row.insets = new java.awt.Insets(row.gridy == 0 ? 0 : 7, 0, 0, 0);
+            mcqPanel.add(choice, row);
         }
 
         mcqPanel.setMinimumSize(new Dimension(0, 0));
         mcqPanel.setMaximumSize(new Dimension(Math.min(width, 560), Integer.MAX_VALUE));
-        wrapLongOptions();
+        sizeChoices();
         mcqPanel.revalidate();
         mcqPanel.repaint();
     }
@@ -451,25 +453,80 @@ public class ExerciseAttemptView {
                         choice.hasFocus() ? 7 : 8, choice.hasFocus() ? 13 : 14)));
     }
 
-    private void wrapLongOptions() {
-        int width = mcqPanel.getWidth();
+    private void sizeChoices() {
         int limit = mcqPanel.getMaximumSize().width;
-        width = width > 0 ? Math.min(width, limit) : limit;
-        int textWidth = Math.max(1, width - 66);
-        for (JRadioButton choice : mcqRadioButtons) {
-            String text = choice.getText();
-            boolean wraps = choice.getFontMetrics(choice.getFont()).stringWidth(text) > textWidth;
-            javax.swing.text.View html = null;
-            if (wraps) {
-                String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                        .replace("\n", "<br>");
-                html = javax.swing.plaf.basic.BasicHTML.createHTMLView(choice,
-                        "<html><div dir='rtl' style='text-align: right; width: " + textWidth + "px'>"
-                                + escaped + "</div></html>");
+        int width = mcqPanel.getWidth() > 0 ? Math.min(mcqPanel.getWidth(), limit) : limit;
+        for (JRadioButton choice : mcqRadioButtons) ((ChoiceButton) choice).wrapTo(width);
+    }
+
+    private static final class ChoiceButton extends JRadioButton {
+        private static final int TEXT_INSETS = 56;
+        private final List<java.awt.font.TextLayout> lines = new ArrayList<>();
+        private int textHeight;
+
+        ChoiceButton(String text) {
+            super(text);
+        }
+
+        void wrapTo(int width) {
+            lines.clear();
+            textHeight = 0;
+            for (String paragraph : getText().split("\\R", -1)) {
+                java.text.AttributedString text = new java.text.AttributedString(paragraph.isEmpty() ? " " : paragraph);
+                text.addAttribute(java.awt.font.TextAttribute.FONT, getFont());
+                text.addAttribute(java.awt.font.TextAttribute.RUN_DIRECTION,
+                        java.awt.font.TextAttribute.RUN_DIRECTION_RTL);
+                java.text.AttributedCharacterIterator characters = text.getIterator();
+                java.awt.font.LineBreakMeasurer measure = new java.awt.font.LineBreakMeasurer(
+                        characters, getFontMetrics(getFont()).getFontRenderContext());
+                float height = 0;
+                while (measure.getPosition() < characters.getEndIndex()) {
+                    java.awt.font.TextLayout line = measure.nextLayout(Math.max(1, width - TEXT_INSETS));
+                    lines.add(line);
+                    height += line.getAscent() + line.getDescent() + line.getLeading();
+                }
+                textHeight += (int) Math.ceil(height);
             }
-            choice.putClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey, html);
-            choice.setMaximumSize(new Dimension(Integer.MAX_VALUE, choice.getPreferredSize().height));
-            choice.revalidate();
+            revalidate();
+            repaint();
+        }
+
+        @Override public Dimension getPreferredSize() {
+            java.awt.FontMetrics metrics = getFontMetrics(getFont());
+            int width = 0;
+            for (String line : getText().split("\\R", -1)) width = Math.max(width, metrics.stringWidth(line));
+            return new Dimension(width + TEXT_INSETS, Math.max(42, textHeight + 18));
+        }
+
+        @Override public Dimension getMinimumSize() { return new Dimension(0, getPreferredSize().height); }
+
+        @Override public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        @Override protected void paintComponent(java.awt.Graphics graphics) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(getBackground());
+            g.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+            int markerX = getWidth() - 31;
+            int markerY = (getHeight() - 15) / 2;
+            g.setColor(isSelected() ? AppTheme.ACCENT : AppTheme.TEXT_SECONDARY);
+            if (isSelected()) {
+                g.fillOval(markerX, markerY, 15, 15);
+                g.setColor(AppTheme.TEXT_ON_ACCENT);
+                g.fillOval(markerX + 5, markerY + 5, 5, 5);
+            } else {
+                g.drawOval(markerX, markerY, 15, 15);
+            }
+            g.setColor(AppTheme.TEXT_PRIMARY);
+            float baseline = (getHeight() - textHeight) / 2f;
+            for (java.awt.font.TextLayout line : lines) {
+                baseline += line.getAscent();
+                line.draw(g, getWidth() - 42 - line.getAdvance(), baseline);
+                baseline += line.getDescent() + line.getLeading();
+            }
+            g.dispose();
         }
     }
 
@@ -487,11 +544,11 @@ public class ExerciseAttemptView {
         JPanel grid = new JPanel(new GridLayout(0, 2, 12, 8));
         grid.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         grid.setOpaque(false);
-        grid.setMinimumSize(new Dimension(0, 0));
-        grid.setMaximumSize(new Dimension(558, Integer.MAX_VALUE));
-
-        grid.add(matchingHeading("فارسی"));
-        grid.add(matchingHeading("اردو معنی"));
+        JPanel headings = new JPanel(new GridLayout(1, 2, 12, 0));
+        headings.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        headings.setOpaque(false);
+        headings.add(matchingHeading("فارسی"));
+        headings.add(matchingHeading("اردو معنی"));
         List<String> options = new ArrayList<>();
         options.add("");
         options.addAll(meanings);
@@ -536,7 +593,13 @@ public class ExerciseAttemptView {
             matchingCombos.add(combo);
             grid.add(combo);
         }
-        matchingPanel.add(answerScroll(grid), BorderLayout.CENTER);
+        JPanel pairColumn = new JPanel(new BorderLayout(0, 8));
+        pairColumn.setOpaque(false);
+        pairColumn.setMinimumSize(new Dimension(0, 0));
+        pairColumn.setMaximumSize(new Dimension(558, Integer.MAX_VALUE));
+        pairColumn.add(headings, BorderLayout.NORTH);
+        pairColumn.add(grid, BorderLayout.CENTER);
+        matchingPanel.add(answerScroll(pairColumn), BorderLayout.CENTER);
         matchingPanel.revalidate();
         matchingPanel.repaint();
     }
@@ -767,6 +830,7 @@ public class ExerciseAttemptView {
             questionTypeLabel.setText(typeLabel(type));
         }
         if (promptArea != null) {
+            promptArea.setRows(type == ExerciseType.MULTIPLE_CHOICE || type == ExerciseType.VOCABULARY_MATCHING ? 2 : 3);
             promptArea.setText(q.getPrompt());
             promptArea.setCaretPosition(0);
         }
