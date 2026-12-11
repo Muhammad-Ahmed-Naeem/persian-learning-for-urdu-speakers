@@ -297,7 +297,7 @@ public class ChapterView implements Observer {
         AppTheme.styleScrollPane(overviewScroll);
         overview.add(overviewScroll, BorderLayout.CENTER);
         tabs.setName("chapter.tabs");
-        AppTheme.styleWorkspaceTabs(tabs);
+        AppTheme.styleWorkspaceTabs(tabs, true);
         tabs.addTab("Overview", overview);
         tabs.addTab("Structure", structureTab);
         tabs.addTab("Content", contentTab);

@@ -152,6 +152,20 @@ public class ExerciseResultView implements Observer {
         resultsTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         resultsTable.setRowHeight(Math.max(46, resultsTable.getFontMetrics(resultsTable.getFont()).getHeight() + 8));
         resultsTable.getTableHeader().setFont(AppTheme.FONT_RTL.deriveFont(Font.BOLD));
+        resultsTable.getTableHeader().setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        resultsTable.getTableHeader().setDefaultRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean selected, boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+                setFont(table.getTableHeader().getFont());
+                setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                setHorizontalAlignment(column == 1 ? JLabel.RIGHT : JLabel.CENTER);
+                setBackground(AppTheme.ACCENT_LIGHT);
+                setForeground(AppTheme.ACCENT);
+                setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 6));
+                return this;
+            }
+        });
         useTabTraversal(resultsTable);
         resultsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         resultsTable.getTableHeader().setReorderingAllowed(false);
@@ -159,9 +173,7 @@ public class ExerciseResultView implements Observer {
         for (int column : new int[]{7, 6, 4, 3, 2}) {
             resultsTable.removeColumn(resultsTable.getColumnModel().getColumn(column));
         }
-        resultsTable.getColumnModel().getColumn(0).setPreferredWidth(35);
-        resultsTable.getColumnModel().getColumn(1).setPreferredWidth(150);
-        resultsTable.getColumnModel().getColumn(2).setPreferredWidth(65);
+        int indexWidth = configureIndexColumns();
         resultsTable.getAccessibleContext().setAccessibleName("سوال وار نتیجہ");
         resultsTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) showSelection();
@@ -180,10 +192,10 @@ public class ExerciseResultView implements Observer {
         questions.getViewport().setBackground(AppTheme.BG_PANEL);
         AppTheme.applySlimScrollBars(questions);
         index.add(questions, BorderLayout.CENTER);
-        index.setMinimumSize(new Dimension(185, 100));
+        index.setMinimumSize(new Dimension(indexWidth + 36, 100));
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, index, feedbackPanel());
-        split.setDividerLocation(280);
+        split.setDividerLocation(Math.max(290, index.getMinimumSize().width));
         split.setBorder(null);
         split.setContinuousLayout(true);
         mainPanel.add(split, BorderLayout.CENTER);
@@ -212,6 +224,33 @@ public class ExerciseResultView implements Observer {
                 }
             });
         }
+    }
+
+    private int configureIndexColumns() {
+        java.awt.FontMetrics body = resultsTable.getFontMetrics(resultsTable.getFont());
+        java.awt.FontMetrics header = resultsTable.getTableHeader().getFontMetrics(
+                resultsTable.getTableHeader().getFont());
+        int[] bodyWidths = {body.stringWidth("۹۹"), body.stringWidth("کثیر الانتخاب"),
+                body.stringWidth("۱۰۰٪")};
+        int total = 0;
+        for (int index = 0; index < bodyWidths.length; index++) {
+            javax.swing.table.TableColumn column = resultsTable.getColumnModel().getColumn(index);
+            int minimum = Math.max(header.stringWidth(column.getHeaderValue().toString()), bodyWidths[index]) + 16;
+            column.setMinWidth(minimum);
+            column.setPreferredWidth(minimum + (index == 1 ? 22 : 2));
+            final int alignment = index == 1 ? JLabel.RIGHT : JLabel.CENTER;
+            column.setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+                @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                        boolean selected, boolean focused, int row, int column) {
+                    super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+                    setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                    setHorizontalAlignment(alignment);
+                    return this;
+                }
+            });
+            total += minimum;
+        }
+        return total;
     }
 
     // Arrow keys browse rows or text; Tab moves to the next control.

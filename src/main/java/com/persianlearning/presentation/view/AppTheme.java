@@ -424,6 +424,10 @@ public class AppTheme {
     }
 
     static void styleWorkspaceTabs(JTabbedPane tabs) {
+        styleWorkspaceTabs(tabs, false);
+    }
+
+    static void styleWorkspaceTabs(JTabbedPane tabs, boolean fillWidth) {
         tabs.setFont(FONT_BUTTON.deriveFont(15f));
         tabs.setBackground(BG_PAGE);
         tabs.setForeground(TEXT_PRIMARY);
@@ -432,6 +436,25 @@ public class AppTheme {
                 super.installDefaults();
                 tabInsets = new Insets(8, 12, 8, 12);
                 selectedTabPadInsets = new Insets(0, 0, 0, 0);
+            }
+
+            @Override protected int calculateTabWidth(int placement, int index, FontMetrics metrics) {
+                int natural = super.calculateTabWidth(placement, index, metrics);
+                if (!fillWidth) return natural;
+                Insets outer = tabPane.getInsets();
+                Insets strip = getTabAreaInsets(placement);
+                int available = tabPane.getWidth() - outer.left - outer.right - strip.left - strip.right;
+                int count = tabPane.getTabCount();
+                int total = 0;
+                int widest = 0;
+                for (int tab = 0; tab < count; tab++) {
+                    int width = super.calculateTabWidth(placement, tab, metrics);
+                    total += width;
+                    widest = Math.max(widest, width);
+                }
+                if (available >= count * widest) return available / count + (index < available % count ? 1 : 0);
+                int extra = available - total;
+                return extra > 0 ? natural + extra / count + (index < extra % count ? 1 : 0) : natural;
             }
 
             @Override protected int calculateTabHeight(int placement, int index, int fontHeight) {
