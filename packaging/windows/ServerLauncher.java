@@ -1,5 +1,6 @@
 package com.persianlearning.packaging;
 
+import com.persianlearning.server.ServerConfig;
 import com.persianlearning.server.ServerMain;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -13,7 +14,10 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 
 public final class ServerLauncher {
     private final Path app;
@@ -29,38 +33,46 @@ public final class ServerLauncher {
     }
 
     public static void main(String[] args) {
-        try {
-            Path app = Path.of(ServerLauncher.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
-            Path home = Path.of(System.getenv("LOCALAPPDATA"), "Persian Learning", "Server");
-            Files.createDirectories(home);
-            try (FileChannel channel = FileChannel.open(home.resolve("server.lock"),
-                    StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-                 FileLock lock = channel.tryLock()) {
-                if (lock == null) throw new IOException("Persian Learning Server is already running for this user.");
-                new ServerLauncher(app, home).run(args);
+        SwingUtilities.invokeLater(() -> {
+            try {
+                Path app = Path.of(ServerLauncher.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
+                Path home = Path.of(System.getenv("LOCALAPPDATA"), "Persian Learning", "Server");
+                Files.createDirectories(home);
+                ServerLauncher launcher = new ServerLauncher(app, home);
+                if (args.length == 1 && "--configure".equals(args[0])) {
+                    ServerDashboard.editSettings(null, launcher.settingsFile());
+                } else {
+                    new ServerDashboard(launcher, launcher.settingsFile()).open();
+                }
+            } catch (Exception failure) {
+                JOptionPane.showMessageDialog(null, failure.getMessage(), "Persian Learning Server", JOptionPane.ERROR_MESSAGE);
             }
-        } catch (Exception failure) {
-            System.err.println("Persian Learning Server could not start. " + failure.getMessage());
-            System.err.println("Database and startup logs are in %LOCALAPPDATA%\\Persian Learning\\Server.");
-            System.exit(1);
+        });
+    }
+
+    void run(CountDownLatch stopRequest, ServerDashboard dashboard) throws Exception {
+        try (FileChannel channel = FileChannel.open(home.resolve("server.lock"),
+                StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+             FileLock lock = channel.tryLock()) {
+            if (lock == null) throw new IOException("Persian Learning Server is already running for this Windows user.");
+            runLocked(stopRequest, dashboard);
         }
     }
 
-    private void run(String[] args) throws Exception {
-        Path config = home.resolve("server.properties");
-        if (Files.notExists(config)) {
-            Files.writeString(config, "rmi.server.hostname=localhost\nrmi.registry.port=1099\n"
-                    + "rmi.service.port=1100\nrmi.service.name=PersianLearningFacade\n");
-        }
-        if (args.length == 1 && "--configure".equals(args[0])) {
-            new ProcessBuilder("notepad.exe", config.toString()).start();
-            return;
-        }
+    private Path settingsFile() {
+        return home.resolve("server.properties");
+    }
 
+    private void runLocked(CountDownLatch stopRequest, ServerDashboard dashboard) throws Exception {
+        Path config = settingsFile();
+        String settings = Files.exists(config) ? Files.readString(config) : "";
+        System.setProperty("persian.server.config", config.toString());
+        ServerConfig rmi = ServerConfig.load();
+        dashboard.endpoint(rmi);
         String rootPassword = password("mysql-root.secret");
         String appPassword = password("mysql-app.secret");
         if (Files.notExists(data)) {
-            System.out.println("Preparing the local MySQL database...");
+            dashboard.activity("Initializing MySQL for this Windows profile.");
             Process init = mysqlServer("--initialize-insecure");
             if (!init.waitFor(90, TimeUnit.SECONDS) || init.exitValue() != 0) {
                 init.destroyForcibly();
@@ -81,12 +93,14 @@ public final class ServerLauncher {
             options.add("--init-file=" + setup);
         }
         Process mysql = mysqlServer(options.toArray(String[]::new));
+        dashboard.activity("Starting bundled MySQL on 127.0.0.1:" + port + ".");
         Thread shutdown = new Thread(() -> stop(mysql, port, rootPassword), "stop-bundled-mysql");
         Runtime.getRuntime().addShutdownHook(shutdown);
         try {
             waitForMySql(mysql, port, rootPassword);
             Files.deleteIfExists(setup);
             if (Files.notExists(ready)) {
+                dashboard.activity("Installing the schema and five demo chapters.");
                 importSql(port, rootPassword, app.resolve("database/schema.sql"));
                 importSql(port, rootPassword, app.resolve("database/demo-lessons.sql"));
                 runSql(port, rootPassword, "GRANT SELECT, INSERT, UPDATE, DELETE ON persian_learning.* "
@@ -94,12 +108,22 @@ public final class ServerLauncher {
                 Files.createFile(ready);
             }
             Path effective = home.resolve("database.properties");
-            Files.writeString(effective, Files.readString(config) + "\ndb.url=jdbc:mysql://127.0.0.1:" + port
+            Files.writeString(effective, settings + "\ndb.url=jdbc:mysql://127.0.0.1:" + port
                     + "/persian_learning?sslMode=DISABLED&allowPublicKeyRetrieval=true&characterEncoding=UTF-8"
                     + "\ndb.username=persian_app\ndb.password=" + appPassword + "\n");
             System.setProperty("persian.server.config", effective.toString());
-            System.out.println("Database ready. Keep this window open while the apps are in use.");
-            ServerMain.main(args);
+            dashboard.database(port);
+            if (stopRequest.getCount() == 0) return;
+            ServerMain server = new ServerMain(rmi);
+            server.start();
+            try {
+                dashboard.ready(stopRequest);
+                while (!stopRequest.await(1, TimeUnit.SECONDS)) {
+                    if (!mysql.isAlive()) throw new IOException("MySQL stopped unexpectedly. Open the logs for details, then restart the server.");
+                }
+            } finally {
+                server.stop();
+            }
         } finally {
             stop(mysql, port, rootPassword);
             Runtime.getRuntime().removeShutdownHook(shutdown);
