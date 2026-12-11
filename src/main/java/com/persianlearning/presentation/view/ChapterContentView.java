@@ -260,7 +260,7 @@ public class ChapterContentView implements Observer {
         mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Instructional Content - Persian Learning App");
+            frame = AppTheme.frame("Manage Instructional Content - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(860, 580);
             frame.setLocationRelativeTo(null);

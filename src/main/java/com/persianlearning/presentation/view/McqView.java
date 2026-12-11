@@ -151,7 +151,7 @@ public class McqView implements Observer {
         applyMcqState();
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Multiple-Choice Questions - Persian Learning App");
+            frame = AppTheme.frame("Multiple-Choice Questions - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(860, 640);
             frame.setLocationRelativeTo(null);

@@ -122,7 +122,7 @@ public class SentenceCompletionView implements Observer {
         updateQuestionActions();
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Sentence Completion - Persian Learning App");
+            frame = AppTheme.frame("Sentence Completion - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.setSize(900, 690);
             frame.setMinimumSize(new Dimension(730, 625));

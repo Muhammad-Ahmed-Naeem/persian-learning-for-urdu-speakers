@@ -318,7 +318,7 @@ public class PersianTypingView implements Observer {
         mainPanel.add(splitPane, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Persian-Typing Questions - Persian Learning App");
+            frame = AppTheme.frame("Manage Persian-Typing Questions - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.setSize(960, 620);
             frame.setLocationRelativeTo(null);

@@ -310,7 +310,7 @@ public class TranslationView implements Observer {
         mainPanel.add(splitPane, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Translation Questions - Persian Learning App");
+            frame = AppTheme.frame("Translation Questions - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(880, 620);
             frame.setLocationRelativeTo(null);

@@ -280,7 +280,7 @@ public class LearnerChapterView implements Observer {
         showPage(false);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("فارسی کی پہلی کتاب - مطالعہ اسباق (Learner Portal)");
+            frame = AppTheme.frame("فارسی کی پہلی کتاب - مطالعہ اسباق (Learner Portal)");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.setSize(1240, 800);
             frame.setLocationRelativeTo(null);

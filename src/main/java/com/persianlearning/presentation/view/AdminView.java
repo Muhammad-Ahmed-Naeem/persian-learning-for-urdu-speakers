@@ -88,7 +88,7 @@ public class AdminView implements Observer {
         mainPanel.add(bottomBar, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Administrator Dashboard - Persian Learning App");
+            frame = AppTheme.frame("Administrator Dashboard - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.setSize(540, 480);
             frame.setLocationRelativeTo(null);

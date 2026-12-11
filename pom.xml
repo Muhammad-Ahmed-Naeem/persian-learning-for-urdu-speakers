@@ -146,6 +146,7 @@
                 <include>com/persianlearning/patterns/**</include>
                 <include>com/persianlearning/deploy/**</include>
                 <include>server.properties.example</include>
+                <include>images/app-icon-*.png</include>
               </includes>
               <excludes>
                 <exclude>config.properties</exclude>

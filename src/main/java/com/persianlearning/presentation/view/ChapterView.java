@@ -357,7 +357,7 @@ public class ChapterView implements Observer {
         mainPanel.add(workspace, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Chapters - Persian Learning App");
+            frame = AppTheme.frame("Manage Chapters - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.addWindowListener(new java.awt.event.WindowAdapter() {
                 @Override public void windowClosing(java.awt.event.WindowEvent event) {

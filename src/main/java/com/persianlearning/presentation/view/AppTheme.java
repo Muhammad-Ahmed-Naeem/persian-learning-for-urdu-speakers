@@ -1,5 +1,6 @@
 package com.persianlearning.presentation.view;
 
+import com.persianlearning.deploy.AppIcon;
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.plaf.basic.BasicButtonUI;
@@ -100,6 +101,12 @@ public class AppTheme {
     }
 
     // Component builders
+    public static JFrame frame(String title) {
+        JFrame frame = new JFrame(title);
+        AppIcon.apply(frame);
+        return frame;
+    }
+
 
     /** Consistent back control for screen headers (top-left). */
     public static JButton backButton() {

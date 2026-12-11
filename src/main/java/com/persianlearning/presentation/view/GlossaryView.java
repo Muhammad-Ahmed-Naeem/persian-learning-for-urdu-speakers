@@ -382,7 +382,7 @@ public class GlossaryView implements Observer {
         mainPanel = new JPanel(new BorderLayout());
         mainPanel.setBackground(AppTheme.BG_PAGE);
         if (!java.awt.GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Chapter Glossary - Persian Learning App");
+            frame = AppTheme.frame("Manage Chapter Glossary - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.addWindowListener(new WindowAdapter() {
                 @Override public void windowClosing(WindowEvent e) { goBack(); }

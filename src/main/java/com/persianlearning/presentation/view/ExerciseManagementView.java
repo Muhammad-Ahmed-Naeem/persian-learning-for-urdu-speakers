@@ -238,7 +238,7 @@ public class ExerciseManagementView implements Observer {
         mainPanel.add(sections, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Manage Chapter Exercises - Persian Learning App");
+            frame = AppTheme.frame("Manage Chapter Exercises - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(740, 680);
             frame.setMinimumSize(new Dimension(640, 620));

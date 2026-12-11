@@ -211,7 +211,7 @@ public class ExerciseResultView implements Observer {
         mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("فارسی کی پہلی کتاب - نتائج مشق (Exercise Results)");
+            frame = AppTheme.frame("فارسی کی پہلی کتاب - نتائج مشق (Exercise Results)");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.setMinimumSize(new Dimension(720, 480));
             frame.setSize(1180, 760);

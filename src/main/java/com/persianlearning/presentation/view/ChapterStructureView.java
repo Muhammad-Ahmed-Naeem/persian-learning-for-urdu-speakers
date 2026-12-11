@@ -493,7 +493,7 @@ public class ChapterStructureView implements Observer {
             return;
         }
         if (frame == null) {
-            frame = new JFrame("Chapter Structure - Persian Learning App");
+            frame = AppTheme.frame("Chapter Structure - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.setContentPane(editorPanel);
             frame.getRootPane().setDefaultButton(saveButton);

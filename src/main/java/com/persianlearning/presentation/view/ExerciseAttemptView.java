@@ -239,7 +239,7 @@ public class ExerciseAttemptView {
         mainPanel.add(footer, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("مشق حل کریں - Persian Language Learning");
+            frame = AppTheme.frame("مشق حل کریں - Persian Language Learning");
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.addWindowListener(new WindowAdapter() {
                 @Override

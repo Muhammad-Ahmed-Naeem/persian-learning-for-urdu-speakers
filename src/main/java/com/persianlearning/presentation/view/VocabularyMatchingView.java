@@ -235,7 +235,7 @@ public class VocabularyMatchingView implements Observer {
         mainPanel.add(south, BorderLayout.SOUTH);
 
         if (!GraphicsEnvironment.isHeadless()) {
-            frame = new JFrame("Vocabulary Matching Questions - Persian Learning App");
+            frame = AppTheme.frame("Vocabulary Matching Questions - Persian Learning App");
             frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
             frame.setSize(1100, 720);
             frame.setLocationRelativeTo(null);
