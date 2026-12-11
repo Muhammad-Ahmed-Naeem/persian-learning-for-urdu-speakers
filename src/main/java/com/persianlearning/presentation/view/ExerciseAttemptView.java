@@ -378,7 +378,12 @@ public class ExerciseAttemptView {
         aligned.add(Box.createHorizontalGlue());
         aligned.add(answers);
 
-        JPanel surface = new JPanel(new BorderLayout());
+        JPanel surface = new JPanel(new BorderLayout()) {
+            @Override public Dimension getPreferredSize() {
+                Dimension size = super.getPreferredSize();
+                return new Dimension(0, size.height);
+            }
+        };
         surface.setBackground(AppTheme.BG_PANEL);
         surface.setBorder(BorderFactory.createEmptyBorder(10, 0, 12, 0));
         surface.add(aligned, BorderLayout.NORTH);
@@ -472,6 +477,77 @@ public class ExerciseAttemptView {
         matchingPanel = new JPanel(new BorderLayout());
         matchingPanel.setOpaque(false);
         matchingCombos = new ArrayList<>();
+    }
+
+    private void showMatching(List<String> terms, List<String> meanings, LearnerResponseDTO savedResponse) {
+        matchingCombos.clear();
+        currentLeftItems = terms;
+        matchingPanel.removeAll();
+
+        JPanel grid = new JPanel(new GridLayout(0, 2, 12, 8));
+        grid.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        grid.setOpaque(false);
+        grid.setMinimumSize(new Dimension(0, 0));
+        grid.setMaximumSize(new Dimension(558, Integer.MAX_VALUE));
+
+        grid.add(matchingHeading("فارسی"));
+        grid.add(matchingHeading("اردو معنی"));
+        List<String> options = new ArrayList<>();
+        options.add("");
+        options.addAll(meanings);
+        for (String term : terms) {
+            JLabel word = new JLabel(term, JLabel.RIGHT);
+            word.setFont(AppTheme.FONT_RTL.deriveFont(19f));
+            word.setForeground(AppTheme.TEXT_PRIMARY);
+            word.setBackground(AppTheme.ACCENT_LIGHT);
+            word.setOpaque(true);
+            word.setToolTipText(term);
+            word.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+            grid.add(word);
+
+            JComboBox<String> combo = new JComboBox<>(options.toArray(new String[0]));
+            AppTheme.styleComboBox(combo);
+            combo.setMaximumRowCount(8);
+            combo.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            combo.getAccessibleContext().setAccessibleName(term);
+            word.setLabelFor(combo);
+            combo.setRenderer(new javax.swing.DefaultListCellRenderer() {
+                @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                        int index, boolean selected, boolean focused) {
+                    JLabel item = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focused);
+                    item.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                    item.setHorizontalAlignment(JLabel.RIGHT);
+                    item.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+                    boolean placeholder = value == null || "".equals(value);
+                    item.setText(placeholder ? "معنی منتخب کریں" : value.toString());
+                    if (!selected) item.setForeground(placeholder ? AppTheme.TEXT_SECONDARY : AppTheme.TEXT_PRIMARY);
+                    return item;
+                }
+            });
+            if (savedResponse != null && savedResponse.getMatchingPairs() != null) {
+                String selected = savedResponse.getMatchingPairs().get(term);
+                if (selected != null) combo.setSelectedItem(selected);
+            }
+            combo.addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent event) {
+                    combo.scrollRectToVisible(new java.awt.Rectangle(combo.getSize()));
+                }
+            });
+            matchingCombos.add(combo);
+            grid.add(combo);
+        }
+        matchingPanel.add(answerScroll(grid), BorderLayout.CENTER);
+        matchingPanel.revalidate();
+        matchingPanel.repaint();
+    }
+
+    private static JLabel matchingHeading(String text) {
+        JLabel heading = AppTheme.subheadingLabel(text);
+        heading.setHorizontalAlignment(JLabel.RIGHT);
+        heading.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT),
+                BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+        return heading;
     }
 
     private static JTextField answerField() {
@@ -704,56 +780,7 @@ public class ExerciseAttemptView {
             showMultipleChoice(options, savedResp);
             inputCardLayout.show(inputCardPanel, ExerciseType.MULTIPLE_CHOICE.name());
         } else if (type == ExerciseType.VOCABULARY_MATCHING) {
-            matchingCombos.clear();
-            currentLeftItems = leftItems;
-            matchingPanel.removeAll();
-            JPanel grid = new JPanel(new GridLayout(leftItems.size(), 2, 8, 8));
-            grid.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-            grid.setOpaque(false);
-
-            List<String> rightOptions = new ArrayList<>();
-            rightOptions.add("");
-            rightOptions.addAll(rightChoices);
-
-            for (String left : leftItems) {
-                JLabel lblLeft = new JLabel(left);
-                lblLeft.setFont(AppTheme.FONT_RTL);
-                lblLeft.setHorizontalAlignment(JLabel.LEFT);
-                grid.add(lblLeft);
-
-                JComboBox<String> combo = new JComboBox<>(rightOptions.toArray(new String[0]));
-                combo.setFont(AppTheme.FONT_RTL);
-                if (savedResp != null && savedResp.getMatchingPairs() != null) {
-                    String selected = savedResp.getMatchingPairs().get(left);
-                    if (selected != null) {
-                        combo.setSelectedItem(selected);
-                    }
-                }
-                combo.setRenderer(new javax.swing.DefaultListCellRenderer() {
-                    @Override public Component getListCellRendererComponent(JList<?> list, Object value,
-                            int index, boolean selected, boolean focused) {
-                        JLabel item = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focused);
-                        item.setHorizontalAlignment(JLabel.RIGHT);
-                        item.setText("".equals(value) ? "معنی منتخب کریں" : String.valueOf(value));
-                        return item;
-                    }
-                });
-                combo.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-                combo.getAccessibleContext().setAccessibleName(left);
-                lblLeft.setLabelFor(combo);
-                matchingCombos.add(combo);
-                grid.add(combo);
-            }
-            JPanel rows = new JPanel(new BorderLayout());
-            rows.setBackground(AppTheme.BG_PANEL);
-            rows.add(grid, BorderLayout.NORTH);
-            JScrollPane matchingScroll = new JScrollPane(rows,
-                    JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                    JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-            AppTheme.styleScrollPane(matchingScroll);
-            matchingPanel.add(matchingScroll, BorderLayout.CENTER);
-            matchingPanel.revalidate();
-            matchingPanel.repaint();
+            showMatching(leftItems, rightChoices, savedResp);
             inputCardLayout.show(inputCardPanel, ExerciseType.VOCABULARY_MATCHING.name());
         } else if (type == ExerciseType.SENTENCE_COMPLETION) {
             incompleteSentenceArea.setText(q.getIncompleteSentence());
