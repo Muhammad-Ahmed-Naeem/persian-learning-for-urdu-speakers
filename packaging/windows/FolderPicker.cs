@@ -16,6 +16,11 @@ internal static class FolderPicker
     {
         try
         {
+            if (args.Length == 2 && args[0] == "--validate-mysql-path")
+            {
+                Encoding codePage = Encoding.Default;
+                return codePage.GetString(codePage.GetBytes(args[1])) == args[1] ? 0 : 3;
+            }
             var owner = new IntPtr(long.Parse(args[0]));
             var dialog = (IFileDialog)new FileOpenDialog();
             uint options;

@@ -143,7 +143,7 @@ public final class ServerLauncher {
     private Process mysqlServer(String... options) throws IOException {
         Path mysql = app.resolve("mysql");
         List<String> command = new ArrayList<>(List.of(mysql.resolve("bin/mysqld.exe").toString(),
-                "--no-defaults", "--basedir=" + mysql, "--datadir=" + data));
+                "--no-defaults", "--no-monitor", "--console", "--basedir=" + mysql, "--datadir=" + data));
         command.addAll(List.of(options));
         return new ProcessBuilder(command).redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start();

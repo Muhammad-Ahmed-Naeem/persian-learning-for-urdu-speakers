@@ -12,6 +12,8 @@ The installers support Windows 10 and 11 on x64. Each contains its own Java 21 r
 
 The installer uses a per-user program directory. If you installed the previous MSI draft, stop its server and uninstall its program entry in Windows Settings before running the new setup. The database and saved connection settings live under `%LOCALAPPDATA%\Persian Learning` and remain available to the new version.
 
+The server setup checks that bundled MySQL can read the selected path using the Windows system code page. If the path is rejected, choose a folder with characters supported by your system language settings.
+
 ## Run the server
 
 The server window shows the current status, the student connection address, MySQL status, and the activity log. Use **Stop server** to shut down RMI and MySQL. Closing the window also stops the server.

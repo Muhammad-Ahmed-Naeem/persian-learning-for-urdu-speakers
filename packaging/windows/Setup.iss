@@ -117,8 +117,28 @@ begin
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
+#if Role == "Server"
+var
+  PathStatus: Integer;
+#endif
 begin
   Result := True;
+#if Role == "Server"
+  if CurPageID = wpSelectDir then
+  begin
+    ExtractTemporaryFile('FolderPicker.exe');
+    if not Exec(ExpandConstant('{tmp}\FolderPicker.exe'),
+        '--validate-mysql-path ' + QuotedArgument(WizardForm.DirEdit.Text), '',
+        SW_HIDE, ewWaitUntilTerminated, PathStatus) then
+      PathStatus := 2;
+    if PathStatus <> 0 then
+    begin
+      SuppressibleMsgBox('Bundled MySQL cannot use this installation path with the current Windows language settings. Choose a folder with a name Windows can represent, such as a name using English letters.', mbError, MB_OK, IDOK);
+      Result := False;
+      Exit;
+    end;
+  end;
+#endif
   if (CurPageID = wpFinished) and not WizardSilent then
   begin
     if DesktopShortcut.Checked then
