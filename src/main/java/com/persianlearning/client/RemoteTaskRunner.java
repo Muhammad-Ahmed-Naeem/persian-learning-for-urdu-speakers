@@ -2,6 +2,7 @@ package com.persianlearning.client;
 
 import com.persianlearning.contract.RemoteAccessException;
 import com.persianlearning.contract.RemoteBusinessFacade;
+import com.persianlearning.contract.RemoteLearnerFacade;
 import java.rmi.RemoteException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
@@ -19,14 +20,23 @@ public final class RemoteTaskRunner {
         T invoke(RemoteBusinessFacade service) throws RemoteException;
     }
 
-    private final ClientGateway gateway;
+    @FunctionalInterface
+    public interface LearnerOperation<T> {
+        T invoke(RemoteLearnerFacade service) throws RemoteException;
+    }
+
+    private final Callable<? extends RemoteLearnerFacade> connectService;
     private final Consumer<Status> statusChanged;
     private Status status = Status.DISCONNECTED;
-    private RemoteBusinessFacade service;
+    private RemoteLearnerFacade service;
     private long generation;
 
     public RemoteTaskRunner(ClientGateway gateway, Consumer<Status> statusChanged) {
-        this.gateway = gateway;
+        this(gateway, statusChanged, false);
+    }
+
+    RemoteTaskRunner(ClientGateway gateway, Consumer<Status> statusChanged, boolean learner) {
+        this.connectService = learner ? gateway::connectLearner : gateway::connect;
         this.statusChanged = statusChanged;
     }
 
@@ -42,7 +52,7 @@ public final class RemoteTaskRunner {
         }
         generation++;
         changeStatus(Status.CONNECTING);
-        background(gateway::connect, connected -> {
+        background(connectService, connected -> {
             service = connected;
             changeStatus(Status.CONNECTED);
         }, error -> {
@@ -52,20 +62,28 @@ public final class RemoteTaskRunner {
     }
 
     public <T> Future<?> read(Operation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
-        return invoke(operation, false, success, failure);
+        return invoke(s -> operation.invoke((RemoteBusinessFacade) s), false, success, failure);
     }
 
     public <T> void write(Operation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
+        invoke(s -> operation.invoke((RemoteBusinessFacade) s), true, success, failure);
+    }
+
+    public <T> Future<?> readLesson(LearnerOperation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
+        return invoke(operation, false, success, failure);
+    }
+
+    public <T> void submitLesson(LearnerOperation<T> operation, Consumer<T> success, Consumer<Exception> failure) {
         invoke(operation, true, success, failure);
     }
 
-    private <T> Future<?> invoke(Operation<T> operation, boolean write, Consumer<T> success, Consumer<Exception> failure) {
+    private <T> Future<?> invoke(LearnerOperation<T> operation, boolean write, Consumer<T> success, Consumer<Exception> failure) {
         requireEdt();
         if (status != Status.CONNECTED) {
             failure.accept(new RemoteAccessException("Connect to the server before trying this operation."));
             return null;
         }
-        RemoteBusinessFacade target = service;
+        RemoteLearnerFacade target = service;
         long started = generation;
         return background(() -> operation.invoke(target), result -> {
             if (!write && (started != generation || status != Status.CONNECTED)) {

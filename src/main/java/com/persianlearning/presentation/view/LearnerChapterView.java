@@ -89,12 +89,18 @@ public class LearnerChapterView implements Observer {
     private DefaultListModel<Chapter> chaptersModel;
     private JList<Chapter> chaptersList;
     private JLabel chapterListStatusLabel;
+    private final CardLayout libraryCards = new CardLayout();
+    private final JPanel libraryRows = new JPanel(libraryCards);
+    private final JLabel libraryNotice = statusLabel(" ");
 
     private JLabel selectedChapterLabel;
     private JTextPane readingPane;
     private JTextPane followingSections;
     private JPanel sections;
     private JPanel glossaryPanel;
+    private JPanel bookGlossary;
+    private JButton readingMode;
+    private boolean continuousReading;
     private JScrollPane pageScroll;
     private final java.util.List<java.awt.Component> bookPages = new java.util.ArrayList<>();
     private int currentSpreadIndex = 0;
@@ -109,7 +115,10 @@ public class LearnerChapterView implements Observer {
     private final CardLayout pages = new CardLayout();
     private final JPanel pageContainer = new JPanel(pages);
     private JButton openChapter;
+    private final JLabel coverTitle = new JLabel("کتابِ فارسی", SwingConstants.RIGHT);
+    private final JLabel coverCaption = new JLabel("فارسی برائے اردو داں", SwingConstants.RIGHT);
     private JButton retryChapterList;
+    private final JButton refreshLibrary = AppTheme.secondaryButton("فہرست تازہ کریں");
     private boolean reading;
     private static final String LIBRARY = "library";
     private static final String READER = "reader";
@@ -177,10 +186,11 @@ public class LearnerChapterView implements Observer {
         exercise.setOnAllChapters(this::showAllChapters);
         connection = new ConnectionStatusPanel(gateway, () -> {
             if (portalOpen) loadChapters();
-        });
+        }, true);
         exercise.setRemoteSubmission(connection, results);
         remoteTasks = connection.getTasks();
         JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
         top.add(((BorderLayout) mainPanel.getLayout()).getLayoutComponent(BorderLayout.NORTH), BorderLayout.CENTER);
         connectionHeader = top;
         mainPanel.add(top, BorderLayout.NORTH);
@@ -189,9 +199,9 @@ public class LearnerChapterView implements Observer {
         connection.connect();
     }
 
-    private <T> Future<?> read(Callable<T> local, RemoteTaskRunner.Operation<T> remote,
+    private <T> Future<?> read(Callable<T> local, RemoteTaskRunner.LearnerOperation<T> remote,
                           Consumer<T> success, Consumer<Exception> failure) {
-        if (remoteTasks != null) return remoteTasks.read(remote, success, failure);
+        if (remoteTasks != null) return remoteTasks.readLesson(remote, success, failure);
         return RemoteTaskRunner.background(local, success, failure);
     }
 
@@ -214,13 +224,16 @@ public class LearnerChapterView implements Observer {
 
         JLabel brand = AppTheme.headingLabel("فارسی کی پہلی کتاب");
         brand.setHorizontalAlignment(SwingConstants.RIGHT);
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
+        JPanel header = AppTheme.bindingHeader();
+        header.setBackground(AppTheme.ACCENT);
         header.add(brand, BorderLayout.EAST);
-        header.add(AppTheme.subheadingLabel("مطالعہ گاہ"), BorderLayout.WEST);
+        brand.setForeground(AppTheme.BG_PANEL);
+        JLabel room = AppTheme.subheadingLabel("مطالعہ گاہ");
+        room.setForeground(AppTheme.FOCUS_HAZE);
+        header.add(room, BorderLayout.WEST);
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT),
-                BorderFactory.createEmptyBorder(0, 0, 10, 0)));
+                BorderFactory.createEmptyBorder(4, 20, 8, 20)));
         mainPanel.add(header, BorderLayout.NORTH);
 
         java.net.URL resource = LearnerChapterView.class.getResource("/images/chapter-courtyard.jpg");
@@ -230,16 +243,17 @@ public class LearnerChapterView implements Observer {
         mainPanel.add(pageContainer, BorderLayout.CENTER);
 
         chapterListStatusLabel = statusLabel(SELECT_CHAPTER);
-        chapterListStatusLabel.addPropertyChangeListener("text", e ->
-                chapterListStatusLabel.setVisible(!reading || LOAD_ERROR.equals(e.getNewValue()) || STALE_LIST.equals(e.getNewValue())));
+        chapterListStatusLabel.addPropertyChangeListener("text", e -> updateLibraryNotice());
         exerciseStatusLabel = statusLabel(" ");
         JPanel notices = new JPanel(new BorderLayout());
         notices.setOpaque(false);
         notices.add(chapterListStatusLabel, BorderLayout.NORTH);
         notices.add(exerciseStatusLabel, BorderLayout.SOUTH);
-        btnBack = AppTheme.secondaryButton("صفحۂ انتخاب پر واپس جائیں");
+        btnBack = AppTheme.secondaryButton("بند کریں");
         btnBack.addActionListener(e -> goBack());
         openChapter = AppTheme.primaryButton("سبق کھولیں");
+        AppTheme.withIcon(openChapter, AppTheme.Symbol.BOOK);
+        openChapter.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         openChapter.addActionListener(e -> openSelectedChapter());
         openChapter.setEnabled(false);
         btnProceedToExercise = AppTheme.primaryButton("مشق شروع کریں");
@@ -260,8 +274,8 @@ public class LearnerChapterView implements Observer {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_LIGHT),
                 BorderFactory.createEmptyBorder(10, 0, 0, 0)));
         footer.add(notices, BorderLayout.NORTH);
-        footer.add(actions, BorderLayout.WEST);
-        footer.add(btnBack, BorderLayout.EAST);
+        footer.add(actions, BorderLayout.EAST);
+        footer.add(btnBack, BorderLayout.WEST);
         mainPanel.add(footer, BorderLayout.SOUTH);
         showPage(false);
 
@@ -271,6 +285,14 @@ public class LearnerChapterView implements Observer {
             frame.setSize(1240, 800);
             frame.setLocationRelativeTo(null);
             frame.setContentPane(mainPanel);
+            frame.addWindowFocusListener(new WindowAdapter() {
+                private boolean previouslyFocused;
+                @Override public void windowGainedFocus(WindowEvent event) {
+                    if (previouslyFocused && portalOpen && !reading && chapterLoader == null
+                            && remoteTasks != null && remoteTasks.isConnected()) loadChapters();
+                    previouslyFocused = true;
+                }
+            });
             frame.addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowClosing(WindowEvent e) {
@@ -293,7 +315,7 @@ public class LearnerChapterView implements Observer {
         AppTheme.styleList(chaptersList);
         chaptersList.setFont(AppTheme.FONT_RTL.deriveFont(23f));
         chaptersList.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        chaptersList.setFixedCellHeight(62);
+        chaptersList.setFixedCellHeight(68);
         chaptersList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chaptersList.getAccessibleContext().setAccessibleName("اسباق کی فہرست");
         chaptersList.setCellRenderer(new DefaultListCellRenderer() {
@@ -302,7 +324,13 @@ public class LearnerChapterView implements Observer {
                 Chapter chapter = (Chapter) value;
                 super.getListCellRendererComponent(list, chapter.getTitle(), index, selected, focused);
                 setHorizontalAlignment(SwingConstants.RIGHT);
-                setBorder(BorderFactory.createEmptyBorder(4, 16, 4, 16));
+                setIconTextGap(16);
+                setIcon(new ChapterNumber(index + 1, selected));
+                setFont(AppTheme.FONT_URDU_READING);
+                setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, selected ? 4 : 0,
+                                selected ? AppTheme.ACCENT : AppTheme.BORDER_LIGHT),
+                        BorderFactory.createEmptyBorder(3, 16, 3, 16)));
                 return this;
             }
         });
@@ -321,22 +349,66 @@ public class LearnerChapterView implements Observer {
             }
         });
         JPanel list = new JPanel(new BorderLayout(0, 12));
-        list.setOpaque(false);
+        list.setBackground(AppTheme.BG_PANEL);
+        list.setBorder(BorderFactory.createCompoundBorder(AppTheme.panelBorder(),
+                BorderFactory.createEmptyBorder(14, 20, 16, 20)));
         JLabel title = AppTheme.headingLabel("اسباق کی فہرست");
         title.setHorizontalAlignment(SwingConstants.RIGHT);
-        list.add(title, BorderLayout.NORTH);
+        JPanel listHeader = new JPanel(new BorderLayout(12, 0));
+        listHeader.setOpaque(false);
+        AppTheme.withIcon(refreshLibrary, AppTheme.Symbol.REFRESH);
+        refreshLibrary.setName("learner.refreshLibrary");
+        refreshLibrary.addActionListener(event -> loadChapters());
+        JPanel refreshSlot = new JPanel(new java.awt.GridBagLayout());
+        refreshSlot.setOpaque(false);
+        refreshSlot.add(refreshLibrary);
+        listHeader.add(refreshSlot, BorderLayout.WEST);
+        listHeader.add(title, BorderLayout.CENTER);
+        list.add(listHeader, BorderLayout.NORTH);
         JScrollPane chaptersScroll = new JScrollPane(chaptersList,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         AppTheme.styleScrollPane(chaptersScroll);
-        list.add(chaptersScroll, BorderLayout.CENTER);
+        libraryNotice.setHorizontalAlignment(JLabel.CENTER);
+        libraryNotice.setFont(AppTheme.FONT_URDU_READING);
+        libraryRows.setOpaque(false);
+        libraryRows.add(chaptersScroll, "chapters");
+        libraryRows.add(libraryNotice, "notice");
+        list.add(libraryRows, BorderLayout.CENTER);
         return illustratedPage(list, artwork);
     }
 
-    private static JPanel illustratedPage(JPanel content, Image artwork) {
+    private static final class ChapterNumber implements javax.swing.Icon {
+        private final String number;
+        private final boolean selected;
+
+        ChapterNumber(int index, boolean selected) {
+            number = String.format(java.util.Locale.forLanguageTag("fa"), "%02d", index);
+            this.selected = selected;
+        }
+
+        public int getIconWidth() { return 44; }
+        public int getIconHeight() { return 40; }
+
+        public void paintIcon(java.awt.Component c, Graphics g, int x, int y) {
+            java.awt.Graphics2D ink = (java.awt.Graphics2D) g.create();
+            ink.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            ink.setColor(selected ? AppTheme.ACCENT : AppTheme.ACCENT_LIGHT);
+            ink.fillRoundRect(x, y, 44, 40, 10, 10);
+            ink.setFont(AppTheme.FONT_RTL.deriveFont(19f));
+            ink.setColor(selected ? AppTheme.BG_PANEL : AppTheme.ACCENT);
+            java.awt.FontMetrics metrics = ink.getFontMetrics();
+            ink.drawString(number, x + (44 - metrics.stringWidth(number)) / 2,
+                    y + (40 - metrics.getHeight()) / 2 + metrics.getAscent());
+            ink.dispose();
+        }
+    }
+
+    private JPanel illustratedPage(JPanel content, Image artwork) {
         JPanel page = new JPanel(new java.awt.GridBagLayout());
         page.setOpaque(false);
-        JPanel cover = new JPanel() {
+        JPanel cover = new JPanel(new BorderLayout()) {
             @Override protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 if (artwork == null) return;
@@ -345,20 +417,46 @@ public class LearnerChapterView implements Observer {
                 int w = (int)Math.ceil(artwork.getWidth(this) * scale);
                 int h = (int)Math.ceil(artwork.getHeight(this) * scale);
                 g.drawImage(artwork, (getWidth()-w)/2, (getHeight()-h)/2, w, h, this);
+                java.awt.Graphics2D wash = (java.awt.Graphics2D) g.create();
+                wash.setPaint(new java.awt.GradientPaint(0, getHeight() * .48f, new java.awt.Color(16, 31, 47, 0),
+                        0, getHeight(), new java.awt.Color(16, 31, 47, 245)));
+                wash.fillRect(0, 0, getWidth(), getHeight());
+                wash.dispose();
+                g.setColor(new java.awt.Color(255, 241, 202, 180));
+                g.drawRect(10, 10, getWidth() - 21, getHeight() - 21);
+                g.drawRect(14, 14, getWidth() - 29, getHeight() - 29);
             }
         };
         cover.setBackground(AppTheme.ACCENT);
+        cover.setPreferredSize(new Dimension(1, 1));
+        cover.setMinimumSize(new Dimension(1, 1));
+        JPanel inscription = new JPanel(new BorderLayout());
+        inscription.setOpaque(false);
+        inscription.setBorder(BorderFactory.createEmptyBorder(0, 26, 22, 26));
+        coverCaption.setForeground(AppTheme.FOCUS_HAZE);
+        coverCaption.setFont(AppTheme.FONT_RTL);
+        coverTitle.setForeground(AppTheme.TEXT_ON_ACCENT);
+        coverTitle.setFont(AppTheme.FONT_URDU_HEADING);
+        coverTitle.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        inscription.add(coverCaption, BorderLayout.NORTH);
+        inscription.add(coverTitle, BorderLayout.CENTER);
+        cover.add(inscription, BorderLayout.SOUTH);
         java.awt.GridBagConstraints cell = new java.awt.GridBagConstraints();
         cell.fill = java.awt.GridBagConstraints.BOTH;
         cell.weighty = 1;
-        cell.weightx = 0.20;
+        cell.weightx = 0.36;
         cell.insets = new java.awt.Insets(0, 0, 0, 22);
         page.add(cover, cell);
-        cell.weightx = 0.80;
+        cell.weightx = 0.64;
         cell.insets = new java.awt.Insets(0, 0, 0, 0);
         content.setPreferredSize(new Dimension(1, 1));
         content.setMinimumSize(new Dimension(1, 1));
         page.add(content, cell);
+        page.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                cover.setVisible(page.getWidth() >= 680);
+            }
+        });
         return page;
     }
 
@@ -404,38 +502,38 @@ public class LearnerChapterView implements Observer {
         JPanel titleBar = new JPanel(new BorderLayout(12, 0));
         titleBar.setOpaque(false);
         titleBar.add(selectedChapterLabel, BorderLayout.EAST);
-        titleBar.add(bookPageIndicator, BorderLayout.WEST);
+        JPanel readingTools = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        readingTools.setOpaque(false);
+        readingMode = AppTheme.secondaryButton("مسلسل مطالعہ");
+        readingMode.addActionListener(e -> {
+            continuousReading = !continuousReading;
+            updateReaderBody();
+        });
+        readingTools.add(readingMode);
+        readingTools.add(bookPageIndicator);
+        titleBar.add(readingTools, BorderLayout.WEST);
         reader.add(titleBar, BorderLayout.NORTH);
 
         readingPane = readingText();
         followingSections = readingText();
         followingSections.setVisible(false);
         readingStatusLabel = statusLabel(" ");
-        glossaryPanel = new JPanel(new BorderLayout(0, 8));
-        glossaryPanel.setOpaque(false);
-        JLabel glossaryHeading = AppTheme.subheadingLabel("فرہنگ");
-        glossaryHeading.setHorizontalAlignment(SwingConstants.RIGHT);
-        glossaryHeading.setForeground(AppTheme.ACCENT);
-        glossaryPanel.add(glossaryHeading, BorderLayout.NORTH);
         glossaryModel = new DefaultTableModel(new String[]{"فارسی لفظ", "اردو معنی"}, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
         };
         glossaryTable = new JTable(glossaryModel);
-        AppTheme.styleTable(glossaryTable);
-        glossaryTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        glossaryTable.getAccessibleContext().setAccessibleName("سبق کی فرہنگ");
-        DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
-        renderer.setHorizontalAlignment(JLabel.RIGHT);
-        glossaryTable.setDefaultRenderer(Object.class, renderer);
-        JScrollPane glossaryScroll = new JScrollPane(glossaryTable,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        AppTheme.styleScrollPane(glossaryScroll);
-        glossaryPanel.add(glossaryScroll, BorderLayout.CENTER);
         glossaryStatusLabel = statusLabel(" ");
-        glossaryPanel.add(glossaryStatusLabel, BorderLayout.SOUTH);
-
+        glossaryPanel = glossarySection(glossaryTable, glossaryStatusLabel);
+        JLabel bookStatus = statusLabel(" ");
+        glossaryStatusLabel.addPropertyChangeListener("text", e -> bookStatus.setText(glossaryStatusLabel.getText()));
+        bookGlossary = glossarySection(new JTable(glossaryModel), bookStatus);
         sections = new ReadingPage();
+        sections.setBackground(AppTheme.BG_PANEL);
+        sections.setOpaque(true);
+        sections.setBorder(BorderFactory.createEmptyBorder(16, 26, 20, 26));
+        sections.add(readingPane);
+        sections.add(glossaryPanel);
+        sections.add(followingSections);
         pageScroll = new JScrollPane(sections, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         pageScroll.getViewport().setBackground(AppTheme.BG_PAGE);
@@ -469,11 +567,37 @@ public class LearnerChapterView implements Observer {
         loading.setName("reader.loading");
         loading.setHorizontalAlignment(SwingConstants.CENTER);
         readerBody.setOpaque(false);
-        readerBody.add(bookContainer, "content");
+        readerBody.add(bookContainer, "book");
+        readerBody.add(pageScroll, "continuous");
+        readerBody.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                updateReaderBody();
+            }
+        });
         readerBody.add(loading, "loading");
         reader.add(readerBody, BorderLayout.CENTER);
         showReadingMessage(SELECT_CHAPTER);
         return reader;
+    }
+
+    private JPanel glossarySection(JTable table, JLabel status) {
+        JPanel section = new JPanel(new BorderLayout(0, 6));
+        section.setOpaque(false);
+        JLabel heading = AppTheme.subheadingLabel("فرہنگ");
+        heading.setHorizontalAlignment(JLabel.RIGHT);
+        section.add(heading, BorderLayout.NORTH);
+        AppTheme.styleTable(table);
+        table.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        table.getAccessibleContext().setAccessibleName("سبق کی فرہنگ");
+        DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
+        renderer.setHorizontalAlignment(JLabel.RIGHT);
+        table.setDefaultRenderer(Object.class, renderer);
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setPreferredSize(new Dimension(160, 160));
+        AppTheme.styleScrollPane(scroll);
+        section.add(scroll, BorderLayout.CENTER);
+        section.add(status, BorderLayout.SOUTH);
+        return section;
     }
 
     private JPanel createBookPageSlot(boolean isLeftPage) {
@@ -499,33 +623,23 @@ public class LearnerChapterView implements Observer {
     }
 
     private void flipForward() {
-        if ((currentSpreadIndex + 1) * 2 < bookPages.size()) {
-            java.awt.image.BufferedImage oldLeft = captureSlot(leftBookSlot);
-            java.awt.image.BufferedImage oldRight = captureSlot(rightBookSlot);
-            currentSpreadIndex++;
-            renderBookSpread();
-            bookSpreadPanel.doLayout();
-            leftBookSlot.doLayout();
-            rightBookSlot.doLayout();
-            java.awt.image.BufferedImage newLeft = captureSlot(leftBookSlot);
-            java.awt.image.BufferedImage newRight = captureSlot(rightBookSlot);
-            bookSpreadPanel.animateFlip(true, oldLeft, oldRight, newLeft, newRight);
-        }
+        turnPage(1);
     }
 
     private void flipBackward() {
-        if (currentSpreadIndex > 0) {
-            java.awt.image.BufferedImage oldLeft = captureSlot(leftBookSlot);
-            java.awt.image.BufferedImage oldRight = captureSlot(rightBookSlot);
-            currentSpreadIndex--;
-            renderBookSpread();
-            bookSpreadPanel.doLayout();
-            leftBookSlot.doLayout();
-            rightBookSlot.doLayout();
-            java.awt.image.BufferedImage newLeft = captureSlot(leftBookSlot);
-            java.awt.image.BufferedImage newRight = captureSlot(rightBookSlot);
-            bookSpreadPanel.animateFlip(false, oldLeft, oldRight, newLeft, newRight);
-        }
+        turnPage(-1);
+    }
+
+    private void turnPage(int direction) {
+        int next = currentSpreadIndex + direction;
+        if (next < 0 || next * 2 >= bookPages.size()) return;
+        java.awt.image.BufferedImage oldLeft = captureSlot(leftBookSlot);
+        java.awt.image.BufferedImage oldRight = captureSlot(rightBookSlot);
+        currentSpreadIndex = next;
+        renderBookSpread();
+        bookSpreadPanel.validate();
+        bookSpreadPanel.animateFlip(direction > 0, oldLeft, oldRight,
+                captureSlot(leftBookSlot), captureSlot(rightBookSlot));
     }
 
     private static java.awt.image.BufferedImage captureSlot(JPanel slot) {
@@ -533,7 +647,7 @@ public class LearnerChapterView implements Observer {
             return null;
         }
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(
-                slot.getWidth(), slot.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                slot.getWidth(), slot.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
         java.awt.Graphics2D g2 = img.createGraphics();
         slot.paint(g2);
         g2.dispose();
@@ -623,6 +737,7 @@ public class LearnerChapterView implements Observer {
     }
 
     private static final class BookSpreadPanel extends JPanel {
+        private java.awt.image.BufferedImage turnSurface;
         private float flipProgress = 0f;
         private boolean flipForwardDir = true;
         private javax.swing.Timer flipTimer;
@@ -655,9 +770,10 @@ public class LearnerChapterView implements Observer {
             this.oldRightImg = oldRight;
             this.newLeftImg = newLeft;
             this.newRightImg = newRight;
-            this.flipProgress = 0.02f;
+            this.flipProgress = 0f;
+            final long started = System.nanoTime();
             flipTimer = new javax.swing.Timer(16, e -> {
-                flipProgress += 0.045f;
+                flipProgress = (System.nanoTime() - started) / 320_000_000f;
                 if (flipProgress >= 1f) {
                     flipProgress = 0f;
                     oldLeftImg = null;
@@ -668,12 +784,31 @@ public class LearnerChapterView implements Observer {
                 }
                 repaint();
             });
+            repaint();
             flipTimer.start();
         }
 
         @Override
         protected void paintChildren(Graphics g) {
-            super.paintChildren(g);
+            if (oldLeftImg == null) {
+                super.paintChildren(g);
+                paintSpread(g);
+                return;
+            }
+            // Compose at the book's logical resolution, then transfer one opaque image
+            // to the display. This avoids repeated device-scale blends on HiDPI screens.
+            if (turnSurface == null || turnSurface.getWidth() != getWidth()
+                    || turnSurface.getHeight() != getHeight()) {
+                turnSurface = new java.awt.image.BufferedImage(getWidth(), getHeight(),
+                        java.awt.image.BufferedImage.TYPE_INT_RGB);
+            }
+            java.awt.Graphics2D paper = turnSurface.createGraphics();
+            paintSpread(paper);
+            paper.dispose();
+            g.drawImage(turnSurface, 0, 0, null);
+        }
+
+        private void paintSpread(Graphics g) {
             java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
             g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
                     java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -681,8 +816,8 @@ public class LearnerChapterView implements Observer {
             int h = getHeight();
             int midX = w / 2;
 
-            // Flexible curved paper-bend page-turn animation using sliced vertical strips + smoothstep easing
-            if (flipProgress > 0f && flipProgress < 1f && oldLeftImg != null) {
+            // Ease the leaf through a half turn around the spine.
+            if (oldLeftImg != null) {
                 double t = flipProgress * flipProgress * (3.0 - 2.0 * flipProgress);
                 int halfW = Math.max(1, midX);
                 if (flipForwardDir) {
@@ -692,11 +827,11 @@ public class LearnerChapterView implements Observer {
                     if (t < 0.5) {
                         double angle = t * Math.PI;
                         int leafW = Math.max(4, (int) Math.round(halfW * Math.cos(angle)));
-                        drawCurvedPageLeaf(g2, oldLeftImg, midX, leafW, h, angle, true, true, w);
+                        drawCurvedPageLeaf(g2, oldLeftImg, midX, leafW, h, angle, true);
                     } else {
                         double angle = (1.0 - t) * Math.PI;
                         int leafW = Math.max(4, (int) Math.round((w - midX) * Math.cos(angle)));
-                        drawCurvedPageLeaf(g2, newRightImg, midX, leafW, h, angle, false, false, w);
+                        drawCurvedPageLeaf(g2, newRightImg, midX, leafW, h, angle, false);
                     }
                 } else {
                     g2.drawImage(oldLeftImg, 0, 0, midX, h, null);
@@ -705,11 +840,11 @@ public class LearnerChapterView implements Observer {
                     if (t < 0.5) {
                         double angle = t * Math.PI;
                         int leafW = Math.max(4, (int) Math.round((w - midX) * Math.cos(angle)));
-                        drawCurvedPageLeaf(g2, oldRightImg, midX, leafW, h, angle, false, true, w);
+                        drawCurvedPageLeaf(g2, oldRightImg, midX, leafW, h, angle, false);
                     } else {
                         double angle = (1.0 - t) * Math.PI;
                         int leafW = Math.max(4, (int) Math.round(halfW * Math.cos(angle)));
-                        drawCurvedPageLeaf(g2, newLeftImg, midX, leafW, h, angle, true, false, w);
+                        drawCurvedPageLeaf(g2, newLeftImg, midX, leafW, h, angle, true);
                     }
                 }
             }
@@ -739,81 +874,34 @@ public class LearnerChapterView implements Observer {
                                                int leafW,
                                                int h,
                                                double angle,
-                                               boolean onLeftSide,
-                                               boolean lifting,
-                                               int totalW) {
-            int strips = 24;
-            int imgW = img.getWidth();
-            int imgH = img.getHeight();
-            double liftAmp = Math.sin(angle);
-
-            // Soft drop shadow cast underneath the outer edge of the turning page
-            int shadowW = (int) (36 * liftAmp) + 8;
-            int shadowAlpha = (int) (80 * liftAmp);
-            if (onLeftSide) {
-                int outerX = midX - leafW;
-                int sx = Math.max(0, outerX - shadowW);
-                g2.setPaint(new java.awt.GradientPaint(
-                        sx, 0, new java.awt.Color(0, 0, 0, 0),
-                        outerX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha)));
-                g2.fillRect(sx, 0, outerX - sx, h);
-            } else {
-                int outerX = midX + leafW;
-                int sxEnd = Math.min(totalW, outerX + shadowW);
-                g2.setPaint(new java.awt.GradientPaint(
-                        outerX, 0, new java.awt.Color(0x18, 0x24, 0x20, shadowAlpha),
-                        sxEnd, 0, new java.awt.Color(0, 0, 0, 0)));
-                g2.fillRect(outerX, 0, sxEnd - outerX, h);
-            }
-
-            // Draw page in vertical strips with curved paper arch & subtle specular fold highlight
-            for (int s = 0; s < strips; s++) {
-                double f0 = (double) s / strips;        // 0 = spine, 1 = outer edge
-                double f1 = (double) (s + 1) / strips;
-                double curve0 = Math.sin(f0 * Math.PI * 0.5);
-                double curve1 = Math.sin(f1 * Math.PI * 0.5);
-
-                // Vertical lift/arch as the outer edge rises off the book
-                int arch = (int) Math.round(16 * liftAmp * curve0);
-                int dstY0 = Math.max(0, arch / 3);
-                int dstY1 = Math.min(h, h - arch);
-
-                int dx0, dx1, sx0, sx1;
-                if (onLeftSide) {
-                    dx1 = midX - (int) Math.round(leafW * f0);
-                    dx0 = midX - (int) Math.round(leafW * f1);
-                    sx1 = imgW - (int) Math.round(imgW * f0);
-                    sx0 = imgW - (int) Math.round(imgW * f1);
-                } else {
-                    dx0 = midX + (int) Math.round(leafW * f0);
-                    dx1 = midX + (int) Math.round(leafW * f1);
-                    sx0 = (int) Math.round(imgW * f0);
-                    sx1 = (int) Math.round(imgW * f1);
-                }
-
-                if (dx1 > dx0 && sx1 > sx0) {
-                    g2.drawImage(img, dx0, dstY0, dx1, dstY1, sx0, 0, sx1, imgH, null);
-
-                    // Paper curl shading: bright highlight near the bend crest, warm shadow near spine
-                    double bend = Math.sin(f0 * Math.PI);
-                    int alpha = (int) ((lifting ? 42 : 30) * liftAmp * (1.0 - bend * 0.5));
-                    g2.setColor(lifting
-                            ? new java.awt.Color(0xD4, 0xC8, 0xB0, Math.max(0, alpha))
-                            : new java.awt.Color(0xFF, 0xFD, 0xF7, Math.max(0, alpha)));
-                    g2.fillRect(dx0, dstY0, dx1 - dx0, dstY1 - dstY0);
-                }
-            }
-
-            // Crisp curved outer paper edge
-            int outerX = onLeftSide ? (midX - leafW) : (midX + leafW);
-            int outerArch = (int) Math.round(16 * liftAmp);
-            g2.setColor(new java.awt.Color(0x8C, 0x84, 0x74, 135));
-            g2.drawLine(outerX, outerArch / 3, outerX, h - outerArch);
+                                               boolean onLeftSide) {
+            double lift = Math.sin(angle);
+            int outer = onLeftSide ? midX - leafW : midX + leafW;
+            int x = Math.min(midX, outer);
+            int shadow = 1 + (int) (26 * lift);
+            int shadowEdge = outer + (onLeftSide ? -shadow : shadow);
+            g2.setPaint(new java.awt.GradientPaint(outer, 0, new java.awt.Color(24, 34, 45, (int)(52 * lift)),
+                    shadowEdge, 0, new java.awt.Color(24, 34, 45, 0)));
+            g2.fillRect(Math.min(outer, shadowEdge), 0, shadow, h);
+            // Axis-aligned blits also use the fast scale path on software-rendered desktops.
+            int rise = (int) Math.round(8 * lift);
+            g2.drawImage(img, x, rise, leafW, h - rise, null);
+            int crease = Math.min(leafW, 1 + (int) (26 * lift));
+            int creaseEdge = midX + (onLeftSide ? -crease : crease);
+            g2.setPaint(new java.awt.GradientPaint(midX, 0, new java.awt.Color(33, 35, 49, (int)(64 * lift)),
+                    creaseEdge, 0, new java.awt.Color(33, 35, 49, 0)));
+            g2.fillRect(Math.min(midX, creaseEdge), rise, crease, h - rise);
         }
     }
 
     private void updateReaderBody() {
-        readerCards.show(readerBody, readingLoader != null || glossaryLoader != null ? "loading" : "content");
+        boolean wide = readerBody.getWidth() >= 900 && readerBody.getHeight() >= 290;
+        boolean book = wide && !continuousReading;
+        readingMode.setVisible(wide);
+        readingMode.setText(book ? "مسلسل مطالعہ" : "کتابی منظر");
+        bookPageIndicator.setVisible(book);
+        String mode = book ? "book" : "continuous";
+        readerCards.show(readerBody, readingLoader != null || glossaryLoader != null ? "loading" : mode);
     }
 
     private void openSelectedChapter() {
@@ -827,9 +915,9 @@ public class LearnerChapterView implements Observer {
         pages.show(pageContainer, reader ? READER : LIBRARY);
         openChapter.setVisible(!reader);
         btnProceedToExercise.setVisible(reader);
-        btnBack.setText(reader ? "اسباق کی فہرست پر واپس جائیں" : "صفحۂ انتخاب پر واپس جائیں");
+        btnBack.setText(reader ? "اسباق کی فہرست پر واپس جائیں" : "بند کریں");
         exerciseStatusLabel.setVisible(reader);
-        chapterListStatusLabel.setVisible(!reader || LOAD_ERROR.equals(chapterListStatusLabel.getText()) || STALE_LIST.equals(chapterListStatusLabel.getText()));
+        updateLibraryNotice();
     }
 
     public void showSelectedChapter() {
@@ -878,6 +966,7 @@ public class LearnerChapterView implements Observer {
             return;
         }
 
+        refreshLibrary.setEnabled(false);
         retryChapterList.setVisible(false);
         chapterListStatusLabel.setText("اسباق لوڈ ہو رہے ہیں…");
         ReadRequest request = new ReadRequest();
@@ -885,13 +974,24 @@ public class LearnerChapterView implements Observer {
         request.task = read(() -> facade.getLearnerChapters(), r -> r.getLearnerChapters().stream().map(c -> new Chapter(c.getChapterId(), c.getTitle())).collect(Collectors.toList()), value -> {
             if (chapterLoader != request) return;
             chapterLoader = null;
+            refreshLibrary.setEnabled(true);
             displayChapters(value);
         }, error -> {
             if (chapterLoader != request) return;
             chapterLoader = null;
+            refreshLibrary.setEnabled(true);
             retryChapterList.setVisible(remoteTasks != null && remoteTasks.isConnected());
             chapterListStatusLabel.setText(remoteTasks == null || chaptersModel.isEmpty() ? LOAD_ERROR : STALE_LIST);
         });
+    }
+
+    private void updateLibraryNotice() {
+        boolean empty = chaptersModel.isEmpty();
+        String message = chapterListStatusLabel.getText();
+        libraryNotice.setText(message);
+        libraryCards.show(libraryRows, empty ? "notice" : "chapters");
+        boolean listProblem = LOAD_ERROR.equals(message) || STALE_LIST.equals(message);
+        chapterListStatusLabel.setVisible(reading ? listProblem : !empty && (listProblem || selectedChapterId == null));
     }
 
     private void displayChapters(List<Chapter> chapters) {
@@ -925,6 +1025,8 @@ public class LearnerChapterView implements Observer {
 
     private void onChapterSelected() {
         Chapter chapter = chaptersList.getSelectedValue();
+        coverCaption.setText(chapter == null ? "فارسی برائے اردو داں" : "منتخب سبق");
+        coverTitle.setText(chapter == null ? "کتابِ فارسی" : chapter.getTitle());
         openChapter.setEnabled(chapter != null);
         if (chapter == null) {
             showPage(false);
@@ -945,6 +1047,7 @@ public class LearnerChapterView implements Observer {
         selectedChapterId = chapter.getChapterId();
         selectedChapterTitle = chapter.getTitle();
         selectedChapterLabel.setText(selectedChapterTitle);
+        updateLibraryNotice();
         checkExerciseAvailability(selectedChapterId);
         loadChapterContent(selectedChapterId);
         loadChapterGlossary(selectedChapterId);
@@ -1014,7 +1117,7 @@ public class LearnerChapterView implements Observer {
         for (ChapterComponent component : components) {
             if (component.getType() == ComponentType.GLOSSARY) {
                 target = followingSections;
-                bookPages.add(glossaryPanel);
+                bookPages.add(bookGlossary);
                 continue;
             }
             hasReading = true;
@@ -1030,8 +1133,8 @@ public class LearnerChapterView implements Observer {
             bookPages.addAll(createPaginatedSectionPages(componentHeading(component.getType()), content));
         }
 
-        if (!bookPages.contains(glossaryPanel)) {
-            bookPages.add(glossaryPanel);
+        if (!bookPages.contains(bookGlossary)) {
+            bookPages.add(bookGlossary);
         }
 
         if (!hasReading) {
@@ -1090,7 +1193,7 @@ public class LearnerChapterView implements Observer {
         page.add(h, BorderLayout.NORTH);
 
         JTextPane pane = readingText();
-        pane.setFocusable(false);
+        pane.setFocusable(true);
         try {
             SimpleAttributeSet attr = new SimpleAttributeSet();
             attr.addAttribute(java.awt.font.TextAttribute.FONT, AppTheme.FONT_URDU_READING);
@@ -1099,7 +1202,10 @@ public class LearnerChapterView implements Observer {
         } catch (BadLocationException ignored) {
             pane.setText(bodyText);
         }
-        page.add(pane, BorderLayout.CENTER);
+        JScrollPane textScroll = new JScrollPane(pane, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        AppTheme.styleScrollPane(textScroll);
+        page.add(textScroll, BorderLayout.CENTER);
         return page;
     }
 

@@ -4,7 +4,7 @@ A textbook-style Persian language learning application designed specifically for
 
 ## Running the Iteration 4 Swing client
 
-Start the WP-02 server, then run `com.persianlearning.client.ClientMain` as a Java application. Choose the learner or administrator portal from the opening screen. Both use the RMI gateway. The existing `com.persianlearning.main.AppMain` starts the local desktop application.
+Start the RMI server, then run `scripts/start-client.ps1` on a student computer to open the chapter library. On the trusted server computer, run `scripts/start-teacher.ps1` for chapter and exercise authoring. The teacher registry and service listen on loopback. Anyone with local access to that machine can use the teacher tools. Deploy the updated server and clients together. The legacy single-machine launcher `com.persianlearning.main.AppMain` opens the library by default and accepts `--teacher` for authoring.
 
 For a server on another computer, copy `client.properties.example` to `client.properties` in the client working directory and set the host, registry port and service name to match the server. The defaults are `localhost`, `1099` and `PersianLearningFacade`. Use the client configuration file for network coordinates only.
 

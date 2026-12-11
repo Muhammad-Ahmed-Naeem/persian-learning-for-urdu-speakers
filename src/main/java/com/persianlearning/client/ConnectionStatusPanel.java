@@ -1,5 +1,6 @@
 package com.persianlearning.client;
 
+import com.persianlearning.presentation.view.AppTheme;
 import java.awt.FlowLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -16,11 +17,19 @@ public final class ConnectionStatusPanel extends JPanel {
     }
 
     public ConnectionStatusPanel(ClientGateway gateway, Runnable connected) {
-        super(new FlowLayout(FlowLayout.LEADING));
+        this(gateway, connected, false);
+    }
+
+    public ConnectionStatusPanel(ClientGateway gateway, Runnable connected, boolean learner) {
+        super(new FlowLayout(FlowLayout.LEADING, 8, 2));
+        setOpaque(false);
+        label.setForeground(AppTheme.TEXT_SECONDARY);
+        label.setFont(AppTheme.FONT_SMALL);
         tasks = new RemoteTaskRunner(gateway, status -> {
             showStatus(status);
+            if (learner) setVisible(status != RemoteTaskRunner.Status.CONNECTED);
             if (status == RemoteTaskRunner.Status.CONNECTED) connected.run();
-        });
+        }, learner);
         add(label);
         reconnect.setName("connection.reconnect");
         add(reconnect);
@@ -41,6 +50,7 @@ public final class ConnectionStatusPanel extends JPanel {
             case CONNECTING: label.setText("Connecting…"); break;
             case DISCONNECTED: label.setText("Disconnected"); break;
         }
+        reconnect.setVisible(status == RemoteTaskRunner.Status.DISCONNECTED);
         reconnect.setEnabled(status == RemoteTaskRunner.Status.DISCONNECTED);
     }
 }

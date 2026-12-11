@@ -97,7 +97,7 @@ public class PersianTypingView implements Observer {
         JButton backBtn = AppTheme.backButton();
         backBtn.addActionListener(e -> goBack());
         chapterTitleLabel = AppTheme.captionLabel("No chapter selected");
-        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Persian Typing Questions (سوالات تایپ فارسی)"), chapterTitleLabel, backBtn);
+        JPanel headerPanel = AppTheme.adminHeader(AppTheme.headingLabel("Persian typing questions"), chapterTitleLabel, backBtn);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
         // Center split pane: left list, right editor
@@ -114,7 +114,7 @@ public class PersianTypingView implements Observer {
                 BorderFactory.createEmptyBorder(10, 10, 10, 10)
         ));
 
-        JLabel listHeader = AppTheme.subheadingLabel("Chapter Persian-Typing Questions");
+        JLabel listHeader = AppTheme.subheadingLabel("Saved questions");
         leftPanel.add(listHeader, BorderLayout.NORTH);
 
         questionsModel = new DefaultTableModel(new String[]{"ID", "Order", "Prompt", "Model Answer", "Alts"}, 0) {
@@ -176,7 +176,7 @@ public class PersianTypingView implements Observer {
         formFields.setLayout(new BoxLayout(formFields, BoxLayout.Y_AXIS));
         formFields.setOpaque(false);
 
-        JLabel formHeader = AppTheme.subheadingLabel("Question Editor (تدوین سوال)");
+        JLabel formHeader = AppTheme.subheadingLabel("Question editor");
         formHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(formHeader);
         formFields.add(Box.createVerticalStrut(8));
@@ -188,7 +188,7 @@ public class PersianTypingView implements Observer {
         promptField.setName("typing.prompt");
         promptField.setFont(AppTheme.FONT_RTL);
         promptField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        promptField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        promptField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         promptField.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblPrompt);
         formFields.add(promptField);
@@ -201,13 +201,13 @@ public class PersianTypingView implements Observer {
         modelAnswerField.setName("typing.model");
         modelAnswerField.setFont(AppTheme.FONT_RTL);
         modelAnswerField.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        modelAnswerField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        modelAnswerField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         modelAnswerField.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblModel);
         formFields.add(modelAnswerField);
         formFields.add(Box.createVerticalStrut(12));
 
-        JLabel lblAlts = AppTheme.subheadingLabel("Accepted Alternative Answers (متبادل قابل قبول جوابات)");
+        JLabel lblAlts = AppTheme.subheadingLabel("Accepted alternatives");
         lblAlts.setAlignmentX(Component.LEFT_ALIGNMENT);
         formFields.add(lblAlts);
         formFields.add(Box.createVerticalStrut(4));
@@ -239,7 +239,7 @@ public class PersianTypingView implements Observer {
 
         JPanel addAltPanel = new JPanel(new BorderLayout(6, 0));
         addAltPanel.setOpaque(false);
-        addAltPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        addAltPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         addAltPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         newAltField = new JTextField();
@@ -314,6 +314,7 @@ public class PersianTypingView implements Observer {
 
         splitPane.setLeftComponent(leftPanel);
         splitPane.setRightComponent(rightPanel);
+        AppTheme.adaptQuestionEditor(splitPane);
         mainPanel.add(splitPane, BorderLayout.CENTER);
 
         if (!GraphicsEnvironment.isHeadless()) {

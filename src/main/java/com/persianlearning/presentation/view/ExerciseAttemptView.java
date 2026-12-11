@@ -1,6 +1,7 @@
 package com.persianlearning.presentation.view;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -43,6 +44,10 @@ import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -154,15 +159,17 @@ public class ExerciseAttemptView {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
+        JPanel header = AppTheme.bindingHeader();
+        header.setBorder(BorderFactory.createEmptyBorder(3, 16, 5, 16));
         mainPanel.add(header, BorderLayout.NORTH);
 
         JPanel centerPanel = new JPanel(new BorderLayout(0, 5));
-        centerPanel.setOpaque(false);
+        centerPanel.setBackground(AppTheme.BG_PANEL);
+        centerPanel.setBorder(BorderFactory.createCompoundBorder(AppTheme.panelBorder(),
+                BorderFactory.createEmptyBorder(12, 16, 12, 16)));
         chapterTitleLabel = AppTheme.headingLabel("مشق");
         chapterTitleLabel.setHorizontalAlignment(JLabel.RIGHT);
+        chapterTitleLabel.setForeground(AppTheme.TEXT_ON_ACCENT);
         questionIndexLabel = AppTheme.captionLabel("");
         questionIndexLabel.setVisible(false);
         questionIndexLabel.setHorizontalAlignment(JLabel.RIGHT);
@@ -192,11 +199,7 @@ public class ExerciseAttemptView {
         initTranslationPanel();
         initTypingPanel();
 
-        JScrollPane mcqScroll = new JScrollPane(mcqPanel,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        AppTheme.styleScrollPane(mcqScroll);
-        inputCardPanel.add(mcqScroll, ExerciseType.MULTIPLE_CHOICE.name());
+        inputCardPanel.add(answerScroll(mcqPanel), ExerciseType.MULTIPLE_CHOICE.name());
         inputCardPanel.add(matchingPanel, ExerciseType.VOCABULARY_MATCHING.name());
         inputCardPanel.add(completionPanel, ExerciseType.SENTENCE_COMPLETION.name());
         inputCardPanel.add(translationPanel, ExerciseType.TRANSLATION.name());
@@ -253,7 +256,8 @@ public class ExerciseAttemptView {
                         JRadioButton option = (JRadioButton) component;
                         boolean tabStop = option.isSelected()
                                 || (mcqGroup.getSelection() == null && option == mcqRadioButtons.get(0));
-                        if (!tabStop) return false;
+                        // LayoutFocusTraversalPolicy otherwise accepts only the first radio in a group.
+                        return tabStop && option.isShowing() && option.isEnabled() && option.isFocusable();
                     }
                     return super.accept(component);
                 }
@@ -341,7 +345,7 @@ public class ExerciseAttemptView {
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setFont(AppTheme.FONT_RTL);
-        area.setBackground(AppTheme.BG_PAGE);
+        area.setBackground(AppTheme.BG_PANEL);
         area.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         area.getAccessibleContext().setAccessibleName(name);
         return area;
@@ -357,16 +361,256 @@ public class ExerciseAttemptView {
 
     private void initMcqPanel() {
         mcqPanel = new JPanel();
-        mcqPanel.setLayout(new BoxLayout(mcqPanel, BoxLayout.Y_AXIS));
+        mcqPanel.setLayout(new java.awt.GridBagLayout());
         mcqPanel.setBackground(AppTheme.BG_PANEL);
-        mcqPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
+        mcqPanel.addComponentListener(new ComponentAdapter() {
+            @Override public void componentResized(ComponentEvent event) {
+                sizeChoices();
+            }
+        });
         mcqRadioButtons = new ArrayList<>();
+    }
+
+    private static JScrollPane answerScroll(JPanel answers) {
+        JPanel aligned = new JPanel();
+        aligned.setLayout(new BoxLayout(aligned, BoxLayout.LINE_AXIS));
+        aligned.setOpaque(false);
+        aligned.add(Box.createHorizontalGlue());
+        aligned.add(answers);
+
+        JPanel surface = new JPanel(new BorderLayout()) {
+            @Override public Dimension getPreferredSize() {
+                Dimension size = super.getPreferredSize();
+                return new Dimension(0, size.height);
+            }
+        };
+        surface.setBackground(AppTheme.BG_PANEL);
+        surface.setBorder(BorderFactory.createEmptyBorder(10, 0, 12, 0));
+        surface.add(aligned, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(surface, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        AppTheme.styleScrollPane(scroll);
+        return scroll;
+    }
+
+    private void showMultipleChoice(List<McqChoiceDTO> options, LearnerResponseDTO savedResponse) {
+        mcqPanel.removeAll();
+        mcqRadioButtons.clear();
+        mcqGroup = new ButtonGroup();
+
+        int width = 244;
+        for (McqChoiceDTO option : options) {
+            ChoiceButton choice = new ChoiceButton(option.getOptionText());
+            choice.setFocusTraversalKeysEnabled(true);
+            choice.setFocusPainted(false);
+            choice.setBorderPainted(true);
+            choice.setFont(AppTheme.FONT_RTL.deriveFont(19f));
+            choice.setForeground(AppTheme.TEXT_PRIMARY);
+            choice.setOpaque(true);
+            choice.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            choice.putClientProperty("optionId", option.getOptionId());
+            choice.addItemListener(event -> styleChoice(choice));
+            choice.addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent event) {
+                    styleChoice(choice);
+                    choice.scrollRectToVisible(new java.awt.Rectangle(choice.getSize()));
+                }
+
+                @Override public void focusLost(FocusEvent event) {
+                    styleChoice(choice);
+                }
+            });
+            styleChoice(choice);
+            mcqGroup.add(choice);
+            if (savedResponse != null && option.getOptionId().equals(savedResponse.getSelectedOptionId())) {
+                choice.setSelected(true);
+            }
+            width = Math.max(width, choice.getPreferredSize().width + 24);
+            mcqRadioButtons.add(choice);
+            java.awt.GridBagConstraints row = new java.awt.GridBagConstraints();
+            row.gridx = 0;
+            row.gridy = mcqRadioButtons.size() - 1;
+            row.weightx = 1;
+            row.fill = java.awt.GridBagConstraints.HORIZONTAL;
+            row.insets = new java.awt.Insets(row.gridy == 0 ? 0 : 7, 0, 0, 0);
+            mcqPanel.add(choice, row);
+        }
+
+        mcqPanel.setMinimumSize(new Dimension(0, 0));
+        mcqPanel.setMaximumSize(new Dimension(Math.min(width, 560), Integer.MAX_VALUE));
+        sizeChoices();
+        mcqPanel.revalidate();
+        mcqPanel.repaint();
+    }
+
+    private static void styleChoice(JRadioButton choice) {
+        java.awt.Color frameColor = choice.hasFocus() ? AppTheme.BORDER_FOCUS
+                : choice.isSelected() ? AppTheme.ACCENT : AppTheme.BORDER_LIGHT;
+        choice.setBackground(choice.isSelected() ? AppTheme.SELECTION_BG : AppTheme.BG_PANEL);
+        choice.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(frameColor, choice.hasFocus() ? 2 : 1, true),
+                BorderFactory.createEmptyBorder(choice.hasFocus() ? 7 : 8, choice.hasFocus() ? 13 : 14,
+                        choice.hasFocus() ? 7 : 8, choice.hasFocus() ? 13 : 14)));
+    }
+
+    private void sizeChoices() {
+        int limit = mcqPanel.getMaximumSize().width;
+        int width = mcqPanel.getWidth() > 0 ? Math.min(mcqPanel.getWidth(), limit) : limit;
+        for (JRadioButton choice : mcqRadioButtons) ((ChoiceButton) choice).wrapTo(width);
+    }
+
+    private static final class ChoiceButton extends JRadioButton {
+        private static final int TEXT_INSETS = 56;
+        private final List<java.awt.font.TextLayout> lines = new ArrayList<>();
+        private int textHeight;
+
+        ChoiceButton(String text) {
+            super(text);
+        }
+
+        void wrapTo(int width) {
+            lines.clear();
+            textHeight = 0;
+            for (String paragraph : getText().split("\\R", -1)) {
+                java.text.AttributedString text = new java.text.AttributedString(paragraph.isEmpty() ? " " : paragraph);
+                text.addAttribute(java.awt.font.TextAttribute.FONT, getFont());
+                text.addAttribute(java.awt.font.TextAttribute.RUN_DIRECTION,
+                        java.awt.font.TextAttribute.RUN_DIRECTION_RTL);
+                java.text.AttributedCharacterIterator characters = text.getIterator();
+                java.awt.font.LineBreakMeasurer measure = new java.awt.font.LineBreakMeasurer(
+                        characters, getFontMetrics(getFont()).getFontRenderContext());
+                float height = 0;
+                while (measure.getPosition() < characters.getEndIndex()) {
+                    java.awt.font.TextLayout line = measure.nextLayout(Math.max(1, width - TEXT_INSETS));
+                    lines.add(line);
+                    height += line.getAscent() + line.getDescent() + line.getLeading();
+                }
+                textHeight += (int) Math.ceil(height);
+            }
+            revalidate();
+            repaint();
+        }
+
+        @Override public Dimension getPreferredSize() {
+            java.awt.FontMetrics metrics = getFontMetrics(getFont());
+            int width = 0;
+            for (String line : getText().split("\\R", -1)) width = Math.max(width, metrics.stringWidth(line));
+            return new Dimension(width + TEXT_INSETS, Math.max(42, textHeight + 18));
+        }
+
+        @Override public Dimension getMinimumSize() { return new Dimension(0, getPreferredSize().height); }
+
+        @Override public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        @Override protected void paintComponent(java.awt.Graphics graphics) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(getBackground());
+            g.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+            int markerX = getWidth() - 31;
+            int markerY = (getHeight() - 15) / 2;
+            g.setColor(isSelected() ? AppTheme.ACCENT : AppTheme.TEXT_SECONDARY);
+            if (isSelected()) {
+                g.fillOval(markerX, markerY, 15, 15);
+                g.setColor(AppTheme.TEXT_ON_ACCENT);
+                g.fillOval(markerX + 5, markerY + 5, 5, 5);
+            } else {
+                g.drawOval(markerX, markerY, 15, 15);
+            }
+            g.setColor(AppTheme.TEXT_PRIMARY);
+            float baseline = (getHeight() - textHeight) / 2f;
+            for (java.awt.font.TextLayout line : lines) {
+                baseline += line.getAscent();
+                line.draw(g, getWidth() - 42 - line.getAdvance(), baseline);
+                baseline += line.getDescent() + line.getLeading();
+            }
+            g.dispose();
+        }
     }
 
     private void initMatchingPanel() {
         matchingPanel = new JPanel(new BorderLayout());
         matchingPanel.setOpaque(false);
         matchingCombos = new ArrayList<>();
+    }
+
+    private void showMatching(List<String> terms, List<String> meanings, LearnerResponseDTO savedResponse) {
+        matchingCombos.clear();
+        currentLeftItems = terms;
+        matchingPanel.removeAll();
+
+        JPanel grid = new JPanel(new GridLayout(0, 2, 12, 8));
+        grid.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        grid.setOpaque(false);
+        JPanel headings = new JPanel(new GridLayout(1, 2, 12, 0));
+        headings.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        headings.setOpaque(false);
+        headings.add(matchingHeading("فارسی"));
+        headings.add(matchingHeading("اردو معنی"));
+        List<String> options = new ArrayList<>();
+        options.add("");
+        options.addAll(meanings);
+        for (String term : terms) {
+            JLabel word = new JLabel(term, JLabel.RIGHT);
+            word.setFont(AppTheme.FONT_RTL.deriveFont(19f));
+            word.setForeground(AppTheme.TEXT_PRIMARY);
+            word.setBackground(AppTheme.ACCENT_LIGHT);
+            word.setOpaque(true);
+            word.setToolTipText(term);
+            word.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+            grid.add(word);
+
+            JComboBox<String> combo = new JComboBox<>(options.toArray(new String[0]));
+            AppTheme.styleComboBox(combo);
+            combo.setMaximumRowCount(8);
+            combo.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            combo.getAccessibleContext().setAccessibleName(term);
+            word.setLabelFor(combo);
+            combo.setRenderer(new javax.swing.DefaultListCellRenderer() {
+                @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                        int index, boolean selected, boolean focused) {
+                    JLabel item = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focused);
+                    item.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                    item.setHorizontalAlignment(JLabel.RIGHT);
+                    item.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+                    boolean placeholder = value == null || "".equals(value);
+                    item.setText(placeholder ? "معنی منتخب کریں" : value.toString());
+                    if (!selected) item.setForeground(placeholder ? AppTheme.TEXT_SECONDARY : AppTheme.TEXT_PRIMARY);
+                    return item;
+                }
+            });
+            if (savedResponse != null && savedResponse.getMatchingPairs() != null) {
+                String selected = savedResponse.getMatchingPairs().get(term);
+                if (selected != null) combo.setSelectedItem(selected);
+            }
+            combo.addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent event) {
+                    combo.scrollRectToVisible(new java.awt.Rectangle(combo.getSize()));
+                }
+            });
+            matchingCombos.add(combo);
+            grid.add(combo);
+        }
+        JPanel pairColumn = new JPanel(new BorderLayout(0, 8));
+        pairColumn.setOpaque(false);
+        pairColumn.setMinimumSize(new Dimension(0, 0));
+        pairColumn.setMaximumSize(new Dimension(558, Integer.MAX_VALUE));
+        pairColumn.add(headings, BorderLayout.NORTH);
+        pairColumn.add(grid, BorderLayout.CENTER);
+        matchingPanel.add(answerScroll(pairColumn), BorderLayout.CENTER);
+        matchingPanel.revalidate();
+        matchingPanel.repaint();
+    }
+
+    private static JLabel matchingHeading(String text) {
+        JLabel heading = AppTheme.subheadingLabel(text);
+        heading.setHorizontalAlignment(JLabel.RIGHT);
+        heading.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT),
+                BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+        return heading;
     }
 
     private static JTextField answerField() {
@@ -394,7 +638,10 @@ public class ExerciseAttemptView {
         answerRow.add(answer, BorderLayout.EAST);
         answerRow.add(field, BorderLayout.CENTER);
         form.add(answerRow, source == null ? BorderLayout.NORTH : BorderLayout.SOUTH);
-        return form;
+        JPanel content = new JPanel(new BorderLayout());
+        content.setOpaque(false);
+        content.add(form, BorderLayout.NORTH);
+        return content;
     }
 
     private void initCompletionPanel() {
@@ -583,6 +830,7 @@ public class ExerciseAttemptView {
             questionTypeLabel.setText(typeLabel(type));
         }
         if (promptArea != null) {
+            promptArea.setRows(type == ExerciseType.MULTIPLE_CHOICE || type == ExerciseType.VOCABULARY_MATCHING ? 2 : 3);
             promptArea.setText(q.getPrompt());
             promptArea.setCaretPosition(0);
         }
@@ -593,63 +841,10 @@ public class ExerciseAttemptView {
 
 
         if (type == ExerciseType.MULTIPLE_CHOICE) {
-            mcqPanel.removeAll();
-            mcqRadioButtons.clear();
-            mcqGroup = new ButtonGroup();
-
-            for (McqChoiceDTO opt : options) {
-                JRadioButton rb = new JRadioButton(opt.getOptionText());
-                rb.setFont(AppTheme.FONT_RTL);
-                rb.setBackground(AppTheme.BG_PANEL);
-                rb.setAlignmentX(Component.RIGHT_ALIGNMENT);
-                rb.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-                rb.putClientProperty("optionId", opt.getOptionId());
-                if (savedResp != null && opt.getOptionId().equals(savedResp.getSelectedOptionId())) {
-                    rb.setSelected(true);
-                }
-                mcqGroup.add(rb);
-                mcqRadioButtons.add(rb);
-                mcqPanel.add(rb);
-            }
-            mcqPanel.revalidate();
-            mcqPanel.repaint();
+            showMultipleChoice(options, savedResp);
             inputCardLayout.show(inputCardPanel, ExerciseType.MULTIPLE_CHOICE.name());
         } else if (type == ExerciseType.VOCABULARY_MATCHING) {
-            matchingCombos.clear();
-            currentLeftItems = leftItems;
-            matchingPanel.removeAll();
-            JPanel grid = new JPanel(new GridLayout(leftItems.size(), 2, 8, 8));
-            grid.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-            grid.setOpaque(false);
-
-            List<String> rightOptions = new ArrayList<>();
-            rightOptions.add("");
-            rightOptions.addAll(rightChoices);
-
-            for (String left : leftItems) {
-                JLabel lblLeft = new JLabel(left);
-                lblLeft.setFont(AppTheme.FONT_RTL);
-                lblLeft.setHorizontalAlignment(JLabel.RIGHT);
-                grid.add(lblLeft);
-
-                JComboBox<String> combo = new JComboBox<>(rightOptions.toArray(new String[0]));
-                combo.setFont(AppTheme.FONT_RTL);
-                if (savedResp != null && savedResp.getMatchingPairs() != null) {
-                    String selected = savedResp.getMatchingPairs().get(left);
-                    if (selected != null) {
-                        combo.setSelectedItem(selected);
-                    }
-                }
-                matchingCombos.add(combo);
-                grid.add(combo);
-            }
-            JScrollPane matchingScroll = new JScrollPane(grid,
-                    JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                    JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-            AppTheme.styleScrollPane(matchingScroll);
-            matchingPanel.add(matchingScroll, BorderLayout.CENTER);
-            matchingPanel.revalidate();
-            matchingPanel.repaint();
+            showMatching(leftItems, rightChoices, savedResp);
             inputCardLayout.show(inputCardPanel, ExerciseType.VOCABULARY_MATCHING.name());
         } else if (type == ExerciseType.SENTENCE_COMPLETION) {
             incompleteSentenceArea.setText(q.getIncompleteSentence());
@@ -803,7 +998,7 @@ public class ExerciseAttemptView {
         statusLabel.setText("آپ کے جوابات جانچے جا رہے ہیں…");
         if (clientAttempt != null) {
             ExerciseSubmissionDTO submission = clientAttempt.submission();
-            connection.getTasks().write(service -> service.submitExercise(submission), result -> {
+            connection.getTasks().submitLesson(service -> service.submitExercise(submission), result -> {
                 try {
                     if (!clientAttempt.matchesResult(result)) {
                         throw new IllegalStateException("Result does not match the submitted exercise.");

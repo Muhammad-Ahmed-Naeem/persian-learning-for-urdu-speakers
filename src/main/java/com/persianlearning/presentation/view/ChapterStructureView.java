@@ -328,12 +328,8 @@ public class ChapterStructureView implements Observer {
         selectedModel  = new DefaultListModel<>();
 
         availableList = componentList(availableModel, "structure.available", false);
-        AppTheme.styleList(availableList);
-
         selectedList  = componentList(selectedModel,  "structure.selected",  true);
-        AppTheme.styleList(selectedList);
 
-       
         addButton    = AppTheme.secondaryButton("Add to Structure");
         addButton.setName("structure.add");
 
@@ -451,6 +447,7 @@ public class ChapterStructureView implements Observer {
     private JList<ComponentType> componentList(
             DefaultListModel<ComponentType> model, String name, boolean ordered) {
         JList<ComponentType> list = new JList<>(model);
+        AppTheme.styleList(list);
         list.setName(name);
         list.setFont(new Font("SansSerif", Font.PLAIN, 14));
         list.setFixedCellHeight(34);

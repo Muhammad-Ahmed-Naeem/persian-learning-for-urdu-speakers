@@ -97,12 +97,14 @@ public class ExerciseResultView implements Observer {
         mainPanel.setBackground(AppTheme.BG_PAGE);
         mainPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        JPanel header = new JPanel(new BorderLayout(18, 0));
-        header.setOpaque(false);
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
+        JPanel header = AppTheme.bindingHeader();
+        header.setBackground(AppTheme.ACCENT);
+        header.setBorder(BorderFactory.createEmptyBorder(10, 22, 12, 22));
         chapterTitleLabel = AppTheme.headingLabel("مشق کا نتیجہ");
         chapterTitleLabel.setHorizontalAlignment(JLabel.RIGHT);
         summaryLabel = AppTheme.captionLabel("کل سوالات");
+        chapterTitleLabel.setForeground(AppTheme.BG_PANEL);
+        summaryLabel.setForeground(AppTheme.FOCUS_HAZE);
         summaryLabel.setHorizontalAlignment(JLabel.RIGHT);
         JPanel chapter = new JPanel(new BorderLayout());
         chapter.setOpaque(false);
@@ -110,7 +112,7 @@ public class ExerciseResultView implements Observer {
         chapter.add(summaryLabel, BorderLayout.SOUTH);
         overallScoreLabel = new JLabel("۰٪");
         overallScoreLabel.setFont(new Font(Font.SERIF, Font.PLAIN, 48));
-        overallScoreLabel.setForeground(AppTheme.ACCENT);
+        overallScoreLabel.setForeground(AppTheme.BG_PANEL);
         JPanel overall = new JPanel(new BorderLayout());
         overall.setOpaque(false);
         overall.add(overallScoreLabel, BorderLayout.CENTER);
@@ -121,13 +123,15 @@ public class ExerciseResultView implements Observer {
         scoreMeter.setPreferredSize(new Dimension(120, 5));
         scoreMeter.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         scoreMeter.setBackground(AppTheme.BORDER_LIGHT);
-        scoreMeter.setForeground(AppTheme.ACCENT);
+        scoreMeter.setForeground(AppTheme.FOCUS_HAZE);
         scoreMeter.getAccessibleContext().setAccessibleName("مجموعی اسکور");
         scoreMeter.setVisible(false);
         JPanel scoreFooter = new JPanel(new BorderLayout(0, 2));
         scoreFooter.setOpaque(false);
         scoreFooter.add(scoreMeter, BorderLayout.NORTH);
-        scoreFooter.add(AppTheme.captionLabel("مجموعی اسکور"), BorderLayout.SOUTH);
+        JLabel scoreCaption = AppTheme.captionLabel("مجموعی اسکور");
+        scoreCaption.setForeground(AppTheme.BG_PANEL);
+        scoreFooter.add(scoreCaption, BorderLayout.SOUTH);
         overall.add(scoreFooter, BorderLayout.SOUTH);
         header.add(overall, BorderLayout.WEST);
         header.add(chapter, BorderLayout.CENTER);
@@ -148,6 +152,20 @@ public class ExerciseResultView implements Observer {
         resultsTable.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         resultsTable.setRowHeight(Math.max(46, resultsTable.getFontMetrics(resultsTable.getFont()).getHeight() + 8));
         resultsTable.getTableHeader().setFont(AppTheme.FONT_RTL.deriveFont(Font.BOLD));
+        resultsTable.getTableHeader().setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        resultsTable.getTableHeader().setDefaultRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean selected, boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+                setFont(table.getTableHeader().getFont());
+                setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                setHorizontalAlignment(column == 1 ? JLabel.RIGHT : JLabel.CENTER);
+                setBackground(AppTheme.ACCENT_LIGHT);
+                setForeground(AppTheme.ACCENT);
+                setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 6));
+                return this;
+            }
+        });
         useTabTraversal(resultsTable);
         resultsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         resultsTable.getTableHeader().setReorderingAllowed(false);
@@ -155,9 +173,7 @@ public class ExerciseResultView implements Observer {
         for (int column : new int[]{7, 6, 4, 3, 2}) {
             resultsTable.removeColumn(resultsTable.getColumnModel().getColumn(column));
         }
-        resultsTable.getColumnModel().getColumn(0).setPreferredWidth(35);
-        resultsTable.getColumnModel().getColumn(1).setPreferredWidth(150);
-        resultsTable.getColumnModel().getColumn(2).setPreferredWidth(65);
+        int indexWidth = configureIndexColumns();
         resultsTable.getAccessibleContext().setAccessibleName("سوال وار نتیجہ");
         resultsTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) showSelection();
@@ -176,10 +192,10 @@ public class ExerciseResultView implements Observer {
         questions.getViewport().setBackground(AppTheme.BG_PANEL);
         AppTheme.applySlimScrollBars(questions);
         index.add(questions, BorderLayout.CENTER);
-        index.setMinimumSize(new Dimension(185, 100));
+        index.setMinimumSize(new Dimension(indexWidth + 36, 100));
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, index, feedbackPanel());
-        split.setDividerLocation(280);
+        split.setDividerLocation(Math.max(290, index.getMinimumSize().width));
         split.setBorder(null);
         split.setContinuousLayout(true);
         mainPanel.add(split, BorderLayout.CENTER);
@@ -208,6 +224,33 @@ public class ExerciseResultView implements Observer {
                 }
             });
         }
+    }
+
+    private int configureIndexColumns() {
+        java.awt.FontMetrics body = resultsTable.getFontMetrics(resultsTable.getFont());
+        java.awt.FontMetrics header = resultsTable.getTableHeader().getFontMetrics(
+                resultsTable.getTableHeader().getFont());
+        int[] bodyWidths = {body.stringWidth("۹۹"), body.stringWidth("کثیر الانتخاب"),
+                body.stringWidth("۱۰۰٪")};
+        int total = 0;
+        for (int index = 0; index < bodyWidths.length; index++) {
+            javax.swing.table.TableColumn column = resultsTable.getColumnModel().getColumn(index);
+            int minimum = Math.max(header.stringWidth(column.getHeaderValue().toString()), bodyWidths[index]) + 16;
+            column.setMinWidth(minimum);
+            column.setPreferredWidth(minimum + (index == 1 ? 22 : 2));
+            final int alignment = index == 1 ? JLabel.RIGHT : JLabel.CENTER;
+            column.setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+                @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                        boolean selected, boolean focused, int row, int column) {
+                    super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+                    setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                    setHorizontalAlignment(alignment);
+                    return this;
+                }
+            });
+            total += minimum;
+        }
+        return total;
     }
 
     // Arrow keys browse rows or text; Tab moves to the next control.
@@ -255,14 +298,31 @@ public class ExerciseResultView implements Observer {
         meta.add(details, BorderLayout.EAST);
         meta.add(values, BorderLayout.SOUTH);
         panel.add(meta, BorderLayout.NORTH);
-        JPanel sections = new JPanel(new GridLayout(3, 1, 0, 10));
+        JPanel sections = new JPanel(new GridLayout(2, 1, 0, 10));
+        GridLayout comparisonLayout = new GridLayout(1, 2, 12, 8);
+        JPanel comparison = new JPanel(comparisonLayout);
+        comparison.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        comparison.setOpaque(false);
+        comparison.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                int rows = comparison.getWidth() < 520 ? 2 : 1;
+                if (rows != comparisonLayout.getRows()) {
+                    comparisonLayout.setRows(rows);
+                    comparison.revalidate();
+                }
+            }
+        });
         sections.setOpaque(false);
         for (JTextArea area : new JTextArea[]{prompt, learnerAnswer, modelAnswer}) {
             JPanel block = new JPanel(new BorderLayout(0, 4));
-            block.setOpaque(false);
+            block.setBackground(AppTheme.BG_PANEL);
+            block.setBorder(BorderFactory.createCompoundBorder(AppTheme.panelBorder(),
+                    BorderFactory.createEmptyBorder(4, 10, 5, 10)));
             JLabel caption = AppTheme.subheadingLabel(area.getAccessibleContext().getAccessibleName());
             caption.setHorizontalAlignment(JLabel.RIGHT);
             caption.setLabelFor(area);
+            caption.setForeground(AppTheme.ACCENT);
+            caption.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER_LIGHT));
             block.add(caption, BorderLayout.NORTH);
             JScrollPane scroll = new JScrollPane(area, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                     JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -280,11 +340,14 @@ public class ExerciseResultView implements Observer {
                 answerCards.setOpaque(false);
                 answerCards.add(block, "answer");
                 answerCards.add(hintPanel, "unanswered");
-                sections.add(answerCards);
+                comparison.add(answerCards);
+            } else if (area == modelAnswer) {
+                comparison.add(block);
             } else {
                 sections.add(block);
             }
         }
+        sections.add(comparison);
         panel.add(sections, BorderLayout.CENTER);
         return panel;
     }

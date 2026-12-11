@@ -1,5 +1,6 @@
 package com.persianlearning.client;
 
+import com.persianlearning.presentation.view.AppTheme;
 import com.persianlearning.presentation.view.LearnerChapterView;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -10,8 +11,9 @@ public final class LearnerReaderMain {
         try {
             ClientGateway gateway = new RmiClientGateway(ClientConfig.load());
             SwingUtilities.invokeLater(() -> {
+                AppTheme.apply();
                 LearnerChapterView reader = new LearnerChapterView();
-                reader.setOnBack(() -> reader.setVisible(false));
+                reader.setOnBack(() -> System.exit(0));
                 reader.openRemoteLibrary(gateway);
             });
         } catch (Exception error) {

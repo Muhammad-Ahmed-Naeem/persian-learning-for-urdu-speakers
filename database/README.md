@@ -33,3 +33,17 @@ Once executed:
 1. Make a copy of `src/main/resources/config.properties.example` and name it `config.properties`.
 2. Set your MySQL `db.username` and `db.password`.
 
+## Optional demo lessons
+
+After setting up the schema, run [demo-lessons.sql](demo-lessons.sql) to add five beginner lessons for Urdu speakers. Each has a Persian dialogue and reading, Urdu explanations and examples, seven glossary entries, and six questions covering all five exercise types.
+
+From the project root in Command Prompt, substitute your MySQL username if needed.
+
+```cmd
+mysql --default-character-set=utf8mb4 -u root -p < database\demo-lessons.sql
+```
+
+Use the normal stop-on-error behavior for the import. The script adds the curriculum in a transaction and skips a demo lesson if its ID or title is already present. If a custom glossary already uses one of the demo terms, the schema's global glossary uniqueness rule rejects the import and the transaction rolls back when the client exits.
+
+Refresh the chapter library to find the lessons numbered **۰۱** through **۰۵**.
+

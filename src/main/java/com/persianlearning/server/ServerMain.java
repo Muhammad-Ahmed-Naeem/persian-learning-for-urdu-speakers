@@ -1,5 +1,6 @@
 package com.persianlearning.server;
 
+import java.rmi.Remote;
 import java.rmi.NoSuchObjectException;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
@@ -26,6 +27,7 @@ import com.persianlearning.business.bo.TranslationBO;
 import com.persianlearning.business.facade.BusinessFacade;
 import com.persianlearning.business.facade.IBusinessFacade;
 import com.persianlearning.contract.ContractVersion;
+import com.persianlearning.contract.TeacherEndpoint;
 import com.persianlearning.dal.facade.DALFacade;
 import com.persianlearning.dal.facade.IDALFacade;
 import com.persianlearning.dal.factory.AbstractDAOFactory;
@@ -38,6 +40,8 @@ public class ServerMain {
 
     private final ServerConfig config;
     private Registry registry;
+    private Registry teacherRegistry;
+    private LearnerRmiService learnerService;
     private BusinessFacadeRmiService exportedService;
 
     public ServerMain(ServerConfig config) {
@@ -70,10 +74,19 @@ public class ServerMain {
         System.setProperty("java.rmi.server.hostname", config.getServerHostname());
 
         IBusinessFacade businessFacade = createBusinessFacade();
-        exportedService = new BusinessFacadeRmiService(businessFacade, config.getServicePort(), true);
-
-        registry = createOrGetRegistry(config.getRegistryPort());
-        registry.rebind(config.getServiceName(), exportedService);
+        TeacherEndpoint sockets = new TeacherEndpoint();
+        try {
+            teacherRegistry = LocateRegistry.createRegistry(TeacherEndpoint.registryPort(), sockets, sockets);
+            exportedService = new BusinessFacadeRmiService(businessFacade, 0, true, sockets);
+            teacherRegistry.rebind(TeacherEndpoint.NAME, exportedService);
+            learnerService = new LearnerRmiService(exportedService);
+            Remote learnerStub = UnicastRemoteObject.exportObject(learnerService, config.getServicePort());
+            registry = LocateRegistry.createRegistry(config.getRegistryPort());
+            registry.rebind(config.getServiceName(), learnerStub);
+        } catch (RemoteException | RuntimeException failure) {
+            stop();
+            throw failure;
+        }
 
         LOGGER.info(String.format(
                 "Persian Learning RMI Server ready [host=%s, registryPort=%d, servicePort=%d, binding=%s, contract=%s]",
@@ -86,30 +99,18 @@ public class ServerMain {
     }
 
     public void stop() {
-        if (registry != null && exportedService != null) {
-            try {
-                registry.unbind(config.getServiceName());
-            } catch (Exception ignored) {
+        for (Remote object : new Remote[]{registry, teacherRegistry, learnerService, exportedService}) {
+            if (object != null) {
+                try {
+                    UnicastRemoteObject.unexportObject(object, true);
+                } catch (NoSuchObjectException ignored) { }
             }
         }
-        if (exportedService != null) {
-            try {
-                UnicastRemoteObject.unexportObject(exportedService, true);
-            } catch (NoSuchObjectException ignored) {
-            }
-            exportedService = null;
-        }
+        registry = null;
+        teacherRegistry = null;
+        learnerService = null;
+        exportedService = null;
         LOGGER.info("Persian Learning RMI Server stopped cleanly.");
-    }
-
-    private Registry createOrGetRegistry(int port) throws RemoteException {
-        try {
-            return LocateRegistry.createRegistry(port);
-        } catch (RemoteException alreadyRunning) {
-            Registry existing = LocateRegistry.getRegistry(port);
-            existing.list();
-            return existing;
-        }
     }
 
     public static IBusinessFacade createBusinessFacade() {
