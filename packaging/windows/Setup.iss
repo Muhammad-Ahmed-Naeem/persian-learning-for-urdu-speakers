@@ -8,6 +8,7 @@ DefaultDirName={localappdata}\Programs\Persian Learning\{#Role}
 DefaultGroupName=Persian Learning
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
+DisableDirPage=no
 PrivilegesRequired=lowest
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
@@ -44,6 +45,9 @@ Name: "{group}\Configure Persian Learning Server"; Filename: "{app}\Configure Pe
 
 [UninstallDelete]
 Type: files; Name: "{userdesktop}\Persian Learning {#Role}.lnk"
+#if Role == "Server"
+Type: files; Name: "{userdesktop}\Persian Learning Teacher.lnk"
+#endif
 
 [Code]
 var
@@ -93,7 +97,11 @@ begin
   WizardForm.DirBrowseButton.OnClick := @BrowseForInstallFolder;
   DesktopShortcut := TNewCheckBox.Create(WizardForm);
   DesktopShortcut.Parent := WizardForm.FinishedPage;
+#if Role == "Server"
+  DesktopShortcut.Caption := 'Create desktop shortcuts (Server and Teacher)';
+#else
   DesktopShortcut.Caption := 'Create a desktop shortcut';
+#endif
   DesktopShortcut.Visible := False;
   LaunchAfterSetup := TNewCheckBox.Create(WizardForm);
   LaunchAfterSetup.Parent := WizardForm.FinishedPage;
@@ -147,6 +155,11 @@ begin
         CreateShellLink(ExpandConstant('{userdesktop}\Persian Learning {#Role}.lnk'),
           'Persian Learning {#Role}', ExpandConstant('{app}\Persian Learning {#Role}.exe'),
           '', ExpandConstant('{app}'), '', 0, SW_SHOWNORMAL);
+#if Role == "Server"
+        CreateShellLink(ExpandConstant('{userdesktop}\Persian Learning Teacher.lnk'),
+          'Persian Learning Teacher', ExpandConstant('{app}\Persian Learning Teacher.exe'),
+          '', ExpandConstant('{app}'), '', 0, SW_SHOWNORMAL);
+#endif
       except
         MsgBox('Setup could not create the desktop shortcut. The app is available in the Start menu.', mbInformation, MB_OK);
       end;
